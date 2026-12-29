@@ -24,6 +24,8 @@ A small logo flies along and shows where OpenDive clicks, listens and works. Cli
 
 **Windows:** download `OpenDive-Setup.exe` from [Releases](https://github.com/jayden-ff/OpenDive/releases) and open it. Windows SmartScreen warns about unsigned apps. Compare the SHA-256 on the release page first if you want to be sure.
 
+**Updates:** OpenDive looks for a new version every six hours, downloads it and checks its SHA-256. It is installed when you quit, or at once with **Install and restart** under **Settings → Updates**. You don't have to download anything again.
+
 **From source:** install [Rust](https://rustup.rs), then run
 
 ```sh
@@ -50,6 +52,8 @@ The installed program is `%LOCALAPPDATA%\Programs\OpenDive\opendive.exe`. Then a
 **2. Let OpenDive use Claude Code.** Install and sign in to [Claude Code](https://code.claude.com/docs), then choose **Claude Code** in OpenDive under **Settings → Providers**. This gives you voice control and the notch. OpenDive starts the unmodified `claude` program on your computer.
 
 Anthropic [does not allow](https://code.claude.com/docs/en/legal-and-compliance) other apps to offer a Claude login or to route requests through plan credentials for their users. The first way keeps Claude in charge and is the safer choice. If you build a product on top of OpenDive, use an API key.
+
+**Which Claude model?** **Automatic** is the default: Haiku for quick tasks, Sonnet when you ask it to compare, summarize or research something, Opus for larger work such as a presentation. If a task gets stuck, the next stronger model helps. You can also choose one model under **Settings → Model**.
 
 ## Other models and APIs
 
@@ -117,6 +121,18 @@ Measured on a Windows desktop at GitHub with a simulated voice (150 words per mi
 | *The speaker finishes* | *4.0 s* |
 | The page scrolls | 4.5 s |
 
+**Claude plans while you speak, too.** For everything else, OpenDive asks Claude for a complete plan each time a few more words arrive, up to two at a time. Claude marks the steps that stay right however the sentence goes on. Harmless ones, such as opening a page, run at once. Steps that type, change or send something wait until you have finished. The plan for the whole sentence is often on its way before OpenDive is sure that you have stopped. When the words change, only the reply is interrupted, so Claude keeps running.
+
+Measured on Linux with a simulated voice (150 words per minute) and a stand-in for Claude that starts its reply after 0.9 s. A real reply took 0.6 to 1.8 s to start on one Windows laptop:
+
+| | Before | Planning ahead |
+| --- | ---: | ---: |
+| “Finde heraus wie hoch der Eiffelturm ist · und zeig mir dann Hotels in der Nähe” (6.0 s): search opens | 5.1–6.5 s | 4.4 s |
+| Same sentence: hotels open | 8.1–8.8 s | 7.7 s |
+| “Ich brauche einen günstigen Flug von Köln nach Rom im März” (4.4 s): flights open | 7.0–7.1 s | 6.0 s |
+
+This uses more of your plan's limits, at most 9 short requests for one sentence. Turn it off with **Settings → Model → Plan while you speak**. It works with Claude Code only so far.
+
 With a real German recording and the real recognizer on that computer, without a graphics card, Wikipedia opens after 1.1–1.2 s. A sentence with three parts that takes 3.3 s to say is done after 4.6–5.1 s.
 
 Most of the waiting in computer control is model round trips, so OpenDive avoids them:
@@ -182,5 +198,9 @@ OpenDive steuert deinen Computer per Sprache oder Text, mit der KI, die du schon
 4. **Alt+Umschalt+Leertaste** zum Sprechen, **Esc** zum Stoppen.
 
 OpenDive handelt schon, während du sprichst: Bei „Öffne YouTube und such nach Katzen und dann öffne den Rechner“ startet jeder Teil, sobald der nächste beginnt.
+
+Freie Aufgaben plant Claude ebenfalls schon beim Sprechen. Harmlose Schritte wie das Öffnen einer Seite passieren sofort, alles andere wartet, bis du ausgeredet hast. Das verbraucht mehr von deinem Claude-Limit und lässt sich unter **Settings → Model** abschalten. Dort steht auch das Modell: **Automatic** nimmt Haiku und bei schweren Aufgaben Sonnet oder Opus.
+
+Neue Versionen lädt OpenDive selbst herunter und installiert sie beim Beenden oder über **Settings → Updates**.
 
 Ohne Modell und damit sofort gehen zum Beispiel „Öffne den Taschenrechner“, „Scroll runter“, „Tab schließen“, „Mach den Ton aus“, „Stell einen Timer auf 5 Minuten“ und „Spiel Bohemian Rhapsody auf YouTube“. Ein kleines Logo fliegt mit und zeigt, wo OpenDive gerade arbeitet.
