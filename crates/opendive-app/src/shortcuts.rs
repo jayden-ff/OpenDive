@@ -62,20 +62,11 @@ pub fn summary(all: &Shortcuts) -> String {
 pub fn portable(steps: &Value, screen: Option<&UiSnapshot>) -> Result<Value, String> {
     let mut steps = steps.clone();
     for (i, step) in steps.as_array_mut().into_iter().flatten().enumerate() {
-        let toggles = step["tool"] == "toggle";
         let Some(args) = step.get_mut("args").and_then(Value::as_object_mut) else { continue };
         let fail = |id: &str| format!("Step {} can't be saved: use the name of the control instead of {id}.", i + 1);
         for key in ["from_id", "to_id", "watch_id"] {
             if let Some(id) = args.get(key).and_then(Value::as_str) {
                 return Err(fail(id));
-            }
-        }
-        // "Tick the box" must not untick it the next time, when it is already ticked.
-        if toggles && !args.contains_key("expect_checked") {
-            let node = screen.and_then(|s| s.find_node(args.get("id").and_then(Value::as_str), args.get("name").and_then(Value::as_str)));
-            let states = node.and_then(|n| n.state.as_deref()).unwrap_or("");
-            if let Some(state) = states.split(',').find(|s| matches!(*s, "checked" | "unchecked")) {
-                args.insert("expect_checked".into(), (state == "unchecked").into());
             }
         }
         let Some(id) = args.get("id").and_then(Value::as_str).map(str::to_string) else { continue };
@@ -89,6 +80,15 @@ pub fn portable(steps: &Value, screen: Option<&UiSnapshot>) -> Result<Value, Str
         args.insert("name".into(), name.into());
     }
     Ok(steps)
+}
+
+/// Saves what each box was switched to, so that "tick the box" does not untick it the next time.
+pub fn remember_switches(steps: &mut Value, switched: &[(usize, bool)]) {
+    for &(i, on) in switched {
+        if let Some(args) = steps[i]["args"].as_object_mut() {
+            args.entry("expect_checked").or_insert(on.into());
+        }
+    }
 }
 
 /// Fields may still hold the values of the last run, so the first text for each field replaces them.
@@ -160,14 +160,10 @@ mod tests {
 
     #[test]
     fn a_second_run_does_not_depend_on_what_the_first_one_left() {
-        use opendive_uia::UiNode;
-        let screen = UiSnapshot {
-            nodes: vec![UiNode { id: "e1".into(), role: "chk".into(), name: "Gift".into(), state: Some("unchecked".into()), ..Default::default() }],
-            ..Default::default()
-        };
         let steps = serde_json::json!([{"tool": "toggle", "args": {"name": "Gift"}}, {"tool": "type_text", "args": {"name": "To", "text": "a"}},
             {"tool": "type_text", "args": {"name": "to", "text": "b"}}, {"tool": "type_text", "args": {"text": "c"}}]);
-        let mut saved = portable(&steps, Some(&screen)).unwrap();
+        let mut saved = portable(&steps, None).unwrap();
+        remember_switches(&mut saved, &[(0, true)]);
         assert_eq!(saved[0]["args"]["expect_checked"], true);
         replace_old_values(&mut saved);
         assert_eq!(saved[1]["args"]["clear"], true);

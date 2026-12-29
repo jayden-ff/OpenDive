@@ -305,6 +305,8 @@ async fn settled(executor: &ToolExecutor, mut screen: Option<UiSnapshot>) -> Opt
 /// a single action. The screen read after one step is reused for the next, which saves a full read.
 async fn run_steps(
     executor: &ToolExecutor, hub: &SteeringHub, cfg: &AppConfig, observed: &ObservedScreen, steps: &[(String, Value)],
+    // Which toggles were switched, and to what.
+    switched: &mut Vec<(usize, bool)>,
 ) -> Value {
     hub.reset_for_run();
     let started = Instant::now();
@@ -382,6 +384,12 @@ async fn run_steps(
             Err(e) => Err(e),
         };
         let chained = can_chain(&steps[i], steps.get(i + 1));
+        if let (Ok(args), "toggle", Some(now)) = (&ready, tool.as_str(), &screen) {
+            let state = now.find_node(args["id"].as_str(), args["name"].as_str()).and_then(|n| n.state.as_deref());
+            if let Some(state) = state.and_then(|s| s.split(',').find(|s| matches!(*s, "checked" | "unchecked"))) {
+                switched.push((i, state == "unchecked"));
+            }
+        }
         let result = match ready {
             Ok(args) => executor
                 .execute_cancellable(tool, &args, screen.as_ref(), cfg, !chained, hub.clone())
@@ -485,8 +493,10 @@ async fn run_batch(
         crate::shortcuts::replace_old_values(&mut steps);
     }
     let steps = parse_steps(&json!({ "steps": steps }))?;
-    let mut result = run_steps(executor, hub, cfg, observed, &steps).await;
-    if let Some((save_as, steps)) = save {
+    let mut switched = Vec::new();
+    let mut result = run_steps(executor, hub, cfg, observed, &steps, &mut switched).await;
+    if let Some((save_as, mut steps)) = save {
+        crate::shortcuts::remember_switches(&mut steps, &switched);
         let note = if result["isError"] == true {
             "Not saved, because a step failed.".to_string()
         } else {
@@ -600,7 +610,7 @@ async fn dispatch_tool_call(
                 return tool_text_result("Missing required string field 'tool'.", true);
             };
             let step = args.get("args").filter(|a| a.is_object()).cloned().unwrap_or_else(|| json!({}));
-            run_steps(executor, hub, cfg, observed, &[(tool.to_string(), step)]).await
+            run_steps(executor, hub, cfg, observed, &[(tool.to_string(), step)], &mut Vec::new()).await
         }
         "desktop_run" => match run_batch(executor, hub, cfg, observed, args).await {
             Ok(result) => result,
