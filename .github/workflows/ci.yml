@@ -29,6 +29,9 @@ jobs:
 
   test-macos:
     name: Test macOS (Apple Silicon)
+    # GitHub often has no free Mac and then cancels the job. Pull requests and manual runs still test
+    # it, and "Publish OpenDive for macOS" tests everything before it adds the app to a release.
+    if: github.event_name != 'push'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4

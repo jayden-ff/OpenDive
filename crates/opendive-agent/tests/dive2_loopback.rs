@@ -203,7 +203,8 @@ async fn streams_jsonl_actions_once_reuses_readiness_cache_and_records_metrics()
 
 #[cfg_attr(target_os = "linux", ignore = "Needs isolated display and session bus")]
 #[tokio::test(flavor = "multi_thread")]
-async fn unreachable_endpoint_blocks_local_launch_with_clear_network_diagnosis() {
+async fn unreachable_endpoint_stops_model_work_with_a_clear_diagnosis_but_not_local_actions() {
+    let _guard = desktop_guard().await;
     let hub = SteeringHub::new();
     let traces = TraceStore::new();
     let harness = AgentHarness::new(
@@ -223,8 +224,12 @@ async fn unreachable_endpoint_blocks_local_launch_with_clear_network_diagnosis()
     // Allow hardware wheel scroll against whatever foreground window is active in CI/desktop.
     cfg.pointer_independent_mode = false;
 
+    // A key press needs no model, so an unreachable one must not hold it back.
+    let local = harness.run_task("Press escape", cfg.clone(), None).await.unwrap();
+    assert!(local.success, "a local action needs no model: {}", local.summary);
+
     let out = harness
-        .run_task("Open Calculator", cfg, None)
+        .run_task("Summarize what is on the screen", cfg, None)
         .await
         .unwrap();
     assert!(!out.success, "unreachable provider must not report success");
@@ -233,7 +238,7 @@ async fn unreachable_endpoint_blocks_local_launch_with_clear_network_diagnosis()
         run.events
             .iter()
             .all(|e| !matches!(e.kind, TraceEventKind::ToolCall | TraceEventKind::StreamAction)),
-        "zero desktop actions may dispatch when readiness fails"
+        "nothing may happen on the desktop when the model that has to plan it is unreachable"
     );
     assert!(
         out.summary.contains("Network") || out.summary.contains("connect") || out.summary.contains("unreachable"),
