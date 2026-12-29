@@ -1,0 +1,37 @@
+name: Test on a real Windows desktop
+
+on:
+  push:
+    branches: [desktop-test]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  released:
+    if: contains(github.event.head_commit.message, '[released]')
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Get the published installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v0.1.0 --pattern OpenDive-Setup.exe
+      - name: Test the setup program
+        shell: pwsh
+        continue-on-error: true
+        run: ./scripts/test-setup.ps1 -Setup OpenDive-Setup.exe
+      - name: Use real programs
+        shell: pwsh
+        run: |
+          Copy-Item OpenDive-Setup.exe opendive.exe
+          python scripts/desktop-test.py ./opendive.exe results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop
+          path: results
