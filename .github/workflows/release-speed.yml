@@ -1,0 +1,16 @@
+name: Measure the installer build
+on:
+  push:
+    branches: [release-speed]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: ./scripts/package.ps1
