@@ -214,6 +214,7 @@ pub struct CompanionState {
     gemini_key_edit: TextEdit,
     freebuff_key_edit: TextEdit,
     gemini_url_edit: TextEdit,
+    request_options_edit: TextEdit,
     #[cfg(target_os = "linux")]
     jev_key: jev::KeyForm,
 
@@ -293,6 +294,7 @@ impl CompanionState {
             gemini_key_edit: TextEdit::new(&cfg.api().gemini_api_key),
             freebuff_key_edit: TextEdit::new(&cfg.api().freebuff_api_key),
             gemini_url_edit: TextEdit::new(&cfg.api().gemini_base_url),
+            request_options_edit: TextEdit::new(&cfg.api().request_options),
             #[cfg(target_os = "linux")]
             jev_key: jev::KeyForm::new(),
             recording_hotkey: false,
@@ -438,6 +440,7 @@ impl CompanionState {
             gemini_key_edit: TextEdit::new(""),
             freebuff_key_edit: TextEdit::new(""),
             gemini_url_edit: TextEdit::new(""),
+            request_options_edit: TextEdit::new(""),
             #[cfg(target_os = "linux")]
             jev_key: jev::KeyForm::new(),
             recording_hotkey: false,
@@ -1195,6 +1198,7 @@ impl CompanionState {
         api.gemini_api_key = self.gemini_key_edit.text.trim().to_string();
         api.freebuff_api_key = self.freebuff_key_edit.text.trim().to_string();
         api.gemini_base_url = self.gemini_url_edit.text.trim().to_string();
+        api.request_options = self.request_options_edit.text.trim().to_string();
 
         if let Some(ref deps) = self.deps {
             let account = self.cfg_snapshot.account_id(&self.cfg_snapshot.provider);
@@ -2348,7 +2352,7 @@ mod tests {
 
     #[test]
     fn sidebar_shows_v5_brand_and_feedback_button_below_model_selection() {
-        assert_eq!(APP_SHORT_VERSION, "v0.1");
+        assert_eq!(APP_SHORT_VERSION, "v0.2");
         assert_eq!(FEEDBACK_FORM_URL, "https://github.com/jayden-ff/OpenDive/issues/new");
         let mut rt = preview_runtime(CompanionState::preview_demo(), (1140., 720.), 1.);
         rt.frame(0.);

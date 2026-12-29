@@ -8,30 +8,56 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  released:
-    if: contains(github.event.head_commit.message, '[released]')
+  desktop:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Get the published installer
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release download v0.1.0 --pattern OpenDive-Setup.exe
-      - name: Test the setup program
-        shell: pwsh
-        continue-on-error: true
-        run: ./scripts/test-setup.ps1 -Setup OpenDive-Setup.exe
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: desktop-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
+          restore-keys: desktop-${{ hashFiles('Cargo.lock') }}-
+      - run: cargo build --locked -p opendive-app
       - name: Use real programs
         shell: pwsh
         run: |
-          Copy-Item OpenDive-Setup.exe opendive.exe
-          python scripts/desktop-test.py ./opendive.exe results
+          # Without this, Edge starts with its first-run setup.
+          New-Item -Force HKLM:\SOFTWARE\Policies\Microsoft\Edge | Out-Null
+          Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Edge HideFirstRunExperience 1
+          python scripts/desktop-test.py target/debug/opendive.exe results
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: desktop
           path: results
+  pictures:
+    # The newest screenshots, so a failed step can be looked at in the repository.
+    needs: desktop
+    if: always() && github.ref == 'refs/heads/desktop-test'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop
+          path: results
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd results && git init -q -b desktop-results && git add -A
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Desktop test ${{ github.sha }}"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}" desktop-results

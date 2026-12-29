@@ -30,6 +30,76 @@ pub(crate) fn is_opencode_gateway(base: &str) -> bool {
 }
 
 /// Identifies OpenDive to gateways that ask clients to send their own user agent.
+/// The user's own headers and body fields for an API request.
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct RequestOptions {
+    headers: reqwest::header::HeaderMap,
+    body: serde_json::Map<String, Value>,
+}
+
+impl RequestOptions {
+    pub(crate) fn parse(byok: &ByokConfig) -> Result<Self> {
+        let raw = byok.request_options.trim();
+        if raw.is_empty() {
+            return Ok(Self::default());
+        }
+        // Errors never repeat the text, because a header can hold a secret.
+        let help = r#"Extra request options must look like {"headers": {"X-Name": "value"}, "body": {"top_p": 0.9}}"#;
+        let options: serde_json::Map<String, Value> = serde_json::from_str(raw).map_err(|_| anyhow!(help))?;
+        let mut parsed = Self::default();
+        for (key, value) in options {
+            match (key.as_str(), value) {
+                ("headers", Value::Object(headers)) => {
+                    for (name, value) in headers {
+                        let name = reqwest::header::HeaderName::try_from(name.as_str()).map_err(|_| anyhow!(help))?;
+                        let mut value = reqwest::header::HeaderValue::try_from(value.as_str().ok_or_else(|| anyhow!(help))?)
+                            .map_err(|_| anyhow!(help))?;
+                        value.set_sensitive(true);
+                        parsed.headers.insert(name, value);
+                    }
+                }
+                ("body", Value::Object(body)) => parsed.body = body,
+                _ => return Err(anyhow!(help)),
+            }
+        }
+        Ok(parsed)
+    }
+
+    /// Fields replace OpenDive's own, objects are merged, and `null` removes a field.
+    pub(crate) fn apply_body(&self, body: &mut Value) {
+        fn merge(into: &mut Value, extra: &serde_json::Map<String, Value>) {
+            for (key, value) in extra {
+                match (value, into.get_mut(key)) {
+                    (Value::Null, _) => {
+                        into.as_object_mut().map(|o| o.remove(key));
+                    }
+                    (Value::Object(extra), Some(current)) if current.is_object() => merge(current, extra),
+                    _ => into[key] = value.clone(),
+                }
+            }
+        }
+        merge(body, &self.body);
+    }
+
+    /// Replaces a header of the same name, so a gateway can use its own sign-in header.
+    pub(crate) fn headers(&self) -> reqwest::header::HeaderMap {
+        self.headers.clone()
+    }
+}
+
+/// The key for an OpenAI-compatible API. Local servers and gateways may need none.
+pub(crate) fn openai_key(byok: &ByokConfig) -> Result<&str> {
+    let key = byok.openai_api_key.trim();
+    if key.is_empty() && byok.openai_base_url.trim().is_empty() {
+        return Err(anyhow!("OpenAI API key is empty — set it in Settings"));
+    }
+    Ok(key)
+}
+
+pub(crate) fn with_bearer(request: reqwest::RequestBuilder, key: &str) -> reqwest::RequestBuilder {
+    if key.is_empty() { request } else { request.bearer_auth(key) }
+}
+
 pub(crate) fn opendive_user_agent() -> String {
     format!("opendive/{}", env!("CARGO_PKG_VERSION"))
 }
@@ -257,10 +327,8 @@ impl WarmByokClient {
         session_id: &str,
         delta_tx: Option<&mpsc::UnboundedSender<TurnDelta>>,
     ) -> Result<(String, String)> {
-        let key = byok.openai_api_key.trim();
-        if key.is_empty() {
-            return Err(anyhow!("OpenAI API key is empty — set it in Settings"));
-        }
+        let key = openai_key(byok)?;
+        let options = RequestOptions::parse(byok)?;
         let base = if byok.openai_base_url.trim().is_empty() {
             "https://api.openai.com/v1"
         } else {
@@ -309,16 +377,15 @@ impl WarmByokClient {
             }
         }
 
-        let mut request = self
-            .http
-            .post(format!("{}/chat/completions", base))
-            .bearer_auth(key)
+        options.apply_body(&mut body);
+
+        let mut request = with_bearer(self.http.post(format!("{}/chat/completions", base)), key)
             .header("User-Agent", opendive_user_agent())
             .json(&body);
         if is_opencode_gateway(base) {
             request = request.header("x-opencode-session", session_id);
         }
-        let resp = request.send().await?;
+        let resp = request.headers(options.headers()).send().await?;
         let resp = ensure_success(resp, key).await?;
 
         read_sse_or_json(resp, SseVendor::OpenAi, delta_tx).await
@@ -335,6 +402,7 @@ impl WarmByokClient {
         if key.is_empty() {
             return Err(anyhow!("Anthropic API key is empty — set it in Settings"));
         }
+        let options = RequestOptions::parse(byok)?;
         let base = if byok.anthropic_base_url.trim().is_empty() {
             "https://api.anthropic.com"
         } else {
@@ -388,11 +456,14 @@ impl WarmByokClient {
             }]);
         }
 
+        options.apply_body(&mut body);
+
         let resp = self
             .http
             .post(endpoint)
             .header("x-api-key", key)
             .header("anthropic-version", "2023-06-01")
+            .headers(options.headers())
             .json(&body)
             .send()
             .await?;
@@ -412,6 +483,7 @@ impl WarmByokClient {
         if key.is_empty() {
             return Err(anyhow!("Gemini API key is empty — set it in Settings"));
         }
+        let options = RequestOptions::parse(byok)?;
         let base = if byok.gemini_base_url.trim().is_empty() {
             "https://generativelanguage.googleapis.com"
         } else {
@@ -455,8 +527,9 @@ impl WarmByokClient {
                 }
             }
             let url = format!("{base}/v1beta/models/{model}:streamGenerateContent?alt=sse");
+            options.apply_body(&mut body);
             let patience = (!last).then_some(self.gemini_patience);
-            let (answer, started) = self.ask_gemini(&url, key, &body, delta_tx, patience).await;
+            let (answer, started) = self.ask_gemini(&url, key, &options, &body, delta_tx, patience).await;
             let refusal = match &answer {
                 Ok((text, _)) if text.trim().is_empty() => Some("empty answer".to_string()),
                 // After the first word its actions may already run, so an error stands.
@@ -488,6 +561,7 @@ impl WarmByokClient {
         &self,
         url: &str,
         key: &str,
+        options: &RequestOptions,
         body: &Value,
         delta_tx: Option<&mpsc::UnboundedSender<TurnDelta>>,
         patience: Option<Duration>,
@@ -495,7 +569,7 @@ impl WarmByokClient {
         let (tx, mut rx) = mpsc::unbounded_channel();
         let answer = async {
             // reqwest errors include the URL, so the key must not be part of it.
-            let resp = self.http.post(url).header("x-goog-api-key", key).json(body).send().await?;
+            let resp = self.http.post(url).header("x-goog-api-key", key).headers(options.headers()).json(body).send().await?;
             read_sse_or_json(ensure_success(resp, key).await?, SseVendor::Gemini, Some(&tx)).await
         };
         let silence = tokio::time::sleep(patience.unwrap_or_default());
@@ -1328,6 +1402,7 @@ mod tests {
             gemini_api_key: "AIza-test".into(),
             gemini_base_url: format!("http://{}", listener.local_addr().unwrap()),
             gemini_free_key: true,
+            request_options: String::new(),
             ..Default::default()
         };
         let seen = Arc::new(Mutex::new(Vec::new()));
@@ -1529,6 +1604,7 @@ mod tests {
                     freebuff_api_key: String::new(),
                     gemini_base_url: base,
                     gemini_free_key: false,
+                    request_options: String::new(),
                 };
                 let request = TurnRequest {
                     system_prompt: String::new(),
@@ -1617,6 +1693,7 @@ mod tests {
                 freebuff_api_key: String::new(),
                 gemini_base_url: base,
                 gemini_free_key: false,
+                request_options: String::new(),
             };
             let request = TurnRequest {
                 system_prompt: String::new(),
@@ -1640,5 +1717,27 @@ mod tests {
             assert_eq!(diag, expected_diag, "wrong diagnosis for {provider_name} raw={shown} msg={msg}");
             assert!(msg.contains(expected_hint), "unexpected msg for {provider_name}: {msg} (raw={shown})");
         }
+    }
+
+    #[test]
+    fn request_options_add_replace_and_remove_fields_without_leaking_values() {
+        let with = |raw: &str| RequestOptions::parse(&ByokConfig { request_options: raw.into(), ..Default::default() });
+        let options = with(r#"{"headers":{"X-Team":"dive"},"body":{"temperature":null,"top_p":0.5,"provider":{"sort":"throughput"}}}"#).unwrap();
+        let mut body = json!({"model": "m", "temperature": 0.1, "provider": {"only": ["groq"]}});
+        options.apply_body(&mut body);
+        assert_eq!(body, json!({"model": "m", "top_p": 0.5, "provider": {"only": ["groq"], "sort": "throughput"}}));
+        assert_eq!(options.headers()["x-team"], "dive");
+        assert_eq!(with(" ").unwrap(), RequestOptions::default());
+        for bad in [r#"{"headers":{"X-Key":"se\ncret"}}"#, r#"{"header":{"X-Key":"secret"}}"#, "secret"] {
+            assert!(!format!("{:#}", with(bad).unwrap_err()).contains("cret"), "{bad}");
+        }
+    }
+
+    #[test]
+    fn only_openai_itself_needs_a_key() {
+        let mut byok = ByokConfig::default();
+        assert!(openai_key(&byok).is_err());
+        byok.openai_base_url = "http://127.0.0.1:11434/v1".into();
+        assert_eq!(openai_key(&byok).unwrap(), "");
     }
 }

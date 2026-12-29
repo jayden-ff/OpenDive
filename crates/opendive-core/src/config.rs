@@ -619,6 +619,9 @@ pub struct ByokConfig {
     /// The key has the small limits of Google's free tier, so requests are saved
     #[serde(default)]
     pub gemini_free_key: bool,
+    /// JSON with extra `headers` and `body` fields for every request, for gateways and new model options
+    #[serde(default)]
+    pub request_options: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

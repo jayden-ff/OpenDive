@@ -49,6 +49,7 @@ impl ReadinessKey {
 fn endpoint_fingerprint(kind: &ProviderKind, byok: &ByokConfig) -> u64 {
     let mut h = DefaultHasher::new();
     kind.id().hash(&mut h);
+    byok.request_options.trim().hash(&mut h);
     match kind {
         ProviderKind::OpenAiByok => {
             byok.openai_base_url.trim().hash(&mut h);

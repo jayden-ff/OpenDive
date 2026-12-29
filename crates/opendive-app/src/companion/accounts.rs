@@ -28,6 +28,7 @@ impl CompanionState {
         self.gemini_key_edit = TextEdit::new(&api.gemini_api_key);
         self.freebuff_key_edit = TextEdit::new(&api.freebuff_api_key);
         self.gemini_url_edit = TextEdit::new(&api.gemini_base_url);
+        self.request_options_edit = TextEdit::new(&api.request_options);
         self.remove_confirm = false;
         self.signout_confirm = None;
         self.connection_note = None;

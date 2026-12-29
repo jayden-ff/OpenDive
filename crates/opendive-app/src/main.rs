@@ -9,6 +9,7 @@ mod install;
 mod companion;
 mod instance;
 mod mcp;
+mod shortcuts;
 mod notch;
 mod startup;
 #[cfg(target_os = "linux")]
@@ -165,6 +166,15 @@ enum Commands {
         /// Optional Streamable HTTP bind address (e.g. `127.0.0.1:8787`); omits for stdio
         #[arg(long, num_args = 0..=1, default_missing_value = "127.0.0.1:8787")]
         http: Option<String>,
+    },
+    /// Run a saved shortcut without a model, or list all shortcuts when no name is given
+    Shortcut {
+        name: Option<String>,
+        /// Text for the shortcut's placeholders, such as `customer=Mia`
+        values: Vec<String>,
+        /// Delete the shortcut instead of running it
+        #[arg(long)]
+        delete: bool,
     },
     /// Register OpenDive MCP server in Claude Code, Codex, Antigravity, Cursor, or OpenCode
     Connect {
@@ -353,6 +363,23 @@ fn main() -> Result<()> {
             Some(addr) => rt.block_on(mcp::run_http_server(&addr)),
             None => rt.block_on(mcp::run_stdio_server()),
         },
+        Commands::Shortcut { name: None, .. } => {
+            let all = shortcuts::load().map_err(anyhow::Error::msg)?;
+            println!("{}", if all.is_empty() { "No saved shortcuts.".into() } else { shortcuts::summary(&all) });
+            Ok(())
+        }
+        Commands::Shortcut { name: Some(name), delete: true, .. } => {
+            anyhow::ensure!(shortcuts::remove(&name).map_err(anyhow::Error::msg)?, "There is no saved shortcut \"{name}\"");
+            println!("Deleted \"{name}\".");
+            Ok(())
+        }
+        Commands::Shortcut { name: Some(name), values, .. } => {
+            let values = values.iter()
+                .map(|v| v.split_once('=').map(|(k, v)| (k.trim().to_string(), v.into()))
+                    .ok_or_else(|| anyhow::anyhow!("\"{v}\" is not name=value")))
+                .collect::<Result<serde_json::Map<_, _>>>()?;
+            run_desktop_task(&rt, mcp::run_shortcut(name, values.into()))
+        }
         Commands::Connect { client, dry_run } => connect::run_connect(&client, dry_run),
         Commands::ReleaseKeygen { out } => {
             let pub_hex = updates::generate_signing_keypair(Path::new(&out))?;

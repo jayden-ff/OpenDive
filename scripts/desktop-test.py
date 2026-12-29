@@ -98,43 +98,83 @@ def read(path):
 
 
 def notepad(c):
-    """Write a text with umlauts and save it through the save dialog."""
+    """Write a text with umlauts and save it through the save dialog, in one call."""
     path = os.path.join(WORK, "note.txt")
-    c.run(("open_app", {"app": "notepad"}), title="notepad-open")
-    c.look("notepad")
-    c.run(("type_text", {"text": "Grüße aus OpenDive\nZeile 2: äöüß €"}), ("hotkey", {"keys": "ctrl+s"}), title="notepad-type")
-    c.look("notepad-save")
-    c.run(("type_text", {"text": path, "clear": True, "press_enter": True}), title="notepad-save")
-    time.sleep(1)
+    c.run(("open_app", {"app": "notepad"}), ("type_text", {"text": "Grüße aus OpenDive\nZeile 2: äöüß €"}),
+          ("hotkey", {"keys": "ctrl+s"}), ("type_text", {"text": path, "clear": True, "press_enter": True}), title="notepad")
+    time.sleep(0.5)
     c.look("notepad-saved")
     assert read(path).split() == "Grüße aus OpenDive Zeile 2: äöüß €".split(), read(path)
 
 
+def replace_text(c):
+    """Use a menu and its dialog to replace a word."""
+    c.run(("hotkey", {"keys": "ctrl+h"}), ("type_text", {"name": "Find what:", "text": "OpenDive", "clear": True}),
+          ("type_text", {"name": "Replace with:", "text": "Berlin", "clear": True}), ("click", {"name": "Replace All"}),
+          ("hotkey", {"keys": "escape"}), ("hotkey", {"keys": "ctrl+s"}), title="replace")
+    time.sleep(0.5)
+    c.look("replace")
+    assert "Grüße aus Berlin" in read(os.path.join(WORK, "note.txt"))
+
+
+ORDER = [("type_text", {"name": "Name", "text": "{{who}}"}), ("type_text", {"name": "Item", "text": "{{item}}"}),
+         ("type_text", {"name": "Amount", "text": "{{amount}}"}), ("toggle", {"name": "Gift wrap"}),
+         ("type_text", {"name": "Note", "text": "Bitte klingeln"}), ("click", {"name": "Place request"}),
+         ("wait", {"wait_for": "Request number", "ms": 4000})]
+
+
 def web_form(c):
-    """Fill a web form in the browser with one call and send it."""
-    c.run(("open_url", {"url": "http://127.0.0.1:8123/"}), title="web-open")
-    time.sleep(2)
+    """Fill a web form in the browser with one call, send it, and save the steps as a shortcut."""
+    c.run(("open_url", {"url": "http://127.0.0.1:8123/"}), ("wait", {"wait_for": "Order desk", "ms": 15000}), title="web-open")
     c.look("web")
-    c.run(("type_text", {"name": "Name", "text": "Mia Schäfer"}), ("type_text", {"name": "Item", "text": "Lamp"}),
-          ("type_text", {"name": "Amount", "text": "4"}), ("toggle", {"name": "Gift wrap"}),
-          ("type_text", {"name": "Note", "text": "Bitte klingeln"}), ("click", {"name": "Place request"}),
-          ("wait", {"wait_for": "Request number", "ms": 4000}), title="web-fill")
+    _, text, error = c.call("desktop_run", dict(steps=[dict(tool=t, args=a) for t, a in ORDER], save_as="Order",
+                                                values=dict(who="Mia Schäfer", item="Lamp", amount="4")), "web-fill")
     c.look("web-done")
-    assert ORDERS and ORDERS[-1] == dict(who="Mia Schäfer", item="Lamp", amount="4", gift="on", note="Bitte klingeln"), ORDERS
+    assert not error and "Saved as" in text, text[:500]
+    assert ORDERS[-1:] == [dict(who="Mia Schäfer", item="Lamp", amount="4", gift="on", note="Bitte klingeln")], ORDERS
+
+
+def shortcut(c):
+    """Replay the saved steps with other values, once through Claude's tool and once without any model."""
+    c.run(("hotkey", {"keys": "alt+left"}), ("wait", {"wait_for": "Order desk", "ms": 4000}), title="shortcut-back")
+    took, text, error = c.call("desktop_run", dict(shortcut="order", values=dict(who="Tom", item="Desk", amount="2")), "shortcut")
+    assert not error, text[:500]
+    assert ORDERS[-1]["who"] == "Tom" and ORDERS[-1]["amount"] == "2", ORDERS
+    c.run(("hotkey", {"keys": "alt+left"}), ("wait", {"wait_for": "Order desk", "ms": 4000}), title="shortcut-back")
+    start = time.time()
+    done = subprocess.run([sys.argv[1], "shortcut", "order", "who=Ida", "item=Chair", "amount=1"], capture_output=True, text=True,
+                          encoding="utf-8", timeout=60)
+    say(f"opendive shortcut: {time.time() - start:.2f} s\n{done.stdout}\n{done.stderr[-800:]}")
+    assert done.returncode == 0 and ORDERS[-1]["who"] == "Ida", ORDERS
 
 
 def two_programs(c):
-    """Take a number from the browser and save it with Notepad."""
-    text = c.look("result-page")
-    number = re.search(r"Request number (\d+)", text).group(1)
-    path = os.path.join(WORK, "number.csv")
+    """Read a table in the browser, work with it, and save the result with Notepad."""
+    c.run(("open_url", {"url": "http://127.0.0.1:8123/"}), ("wait", {"wait_for": "Order desk", "ms": 9000}), title="two-read")
+    text = c.look("two-table")
+    rows = {name: float(price) for name, price in re.findall(r'"(Lamp|Chair|Desk)"[\s\S]*?"(\d+\.\d\d)"', text)}
+    assert rows == {"Lamp": 19.9, "Chair": 84.5, "Desk": 210.0}, rows
+    path = os.path.join(WORK, "total.csv")
     c.run(("open_app", {"app": "notepad"}), ("hotkey", {"keys": "ctrl+n"}),
-          ("type_text", {"text": f"request;{number}"}), ("hotkey", {"keys": "ctrl+shift+s"}), title="two-type")
-    c.look("two-dialog")
-    c.run(("type_text", {"text": path, "clear": True, "press_enter": True}), title="two-save")
-    time.sleep(1)
+          ("type_text", {"text": f"total;{sum(rows.values()):.2f}"}), ("hotkey", {"keys": "ctrl+shift+s"}),
+          ("type_text", {"text": path, "clear": True, "press_enter": True}), title="two-write")
+    time.sleep(0.5)
     c.look("two-saved")
-    assert number in read(path)
+    assert "total;314.40" in read(path)
+
+
+def explorer(c):
+    """Make a folder and rename a file in Explorer."""
+    c.run(("open_path", {"path": WORK}), ("wait", {"wait_for": "note", "ms": 9000}), title="explorer-open")
+    c.look("explorer")
+    c.run(("hotkey", {"keys": "ctrl+shift+n"}), ("wait", {"wait_for": "New folder", "ms": 3000}),
+          ("type_text", {"text": "Rechnungen 2026", "press_enter": True}), title="explorer-folder")
+    c.run(("click", {"name": "note"}), ("hotkey", {"keys": "f2"}), ("type_text", {"text": "Notiz", "press_enter": True}),
+          title="explorer-rename")
+    time.sleep(0.5)
+    c.look("explorer-done")
+    files = os.listdir(WORK)
+    assert os.path.isdir(os.path.join(WORK, "Rechnungen 2026")) and "Notiz.txt" in files, files
 
 
 def paint(c):
@@ -165,7 +205,7 @@ def main():
     c = Client(sys.argv[1])
     c.look("start")
     results = []
-    for test in (notepad, web_form, two_programs, explorer, paint):
+    for test in (notepad, replace_text, web_form, shortcut, two_programs, explorer, paint):
         start = time.time()
         try:
             test(c)

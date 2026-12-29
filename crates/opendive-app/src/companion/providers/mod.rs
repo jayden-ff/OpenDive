@@ -103,6 +103,22 @@ pub(super) fn build_byok_config_section(s: &CompanionState, k: &Kit, stack: bool
             .build(k)
     };
 
+    let options = if s.cfg_snapshot.provider == ProviderKind::FreebuffByok {
+        col()
+    } else {
+        col().w_full().gap(4.0)
+            .child(field_label("Extra request options, JSON (optional)"))
+            .child(
+                TextInput::new(&s.request_options_edit)
+                    .width(None)
+                    .placeholder(r#"{"headers": {"X-Name": "value"}, "body": {"top_p": 0.9}}"#)
+                    .on_edit(|s: &mut CompanionState| &mut s.request_options_edit)
+                    .on_blur(|s: &mut CompanionState, _| s.commit_config(true))
+                    .label("Extra request options")
+                    .build(k),
+            )
+    };
+
     let status_el = if let Some((ok, ref msg)) = s.byok_test_status {
         text(msg.clone())
             .font(inter_style(12.5, 500.).lh(17.))
@@ -139,6 +155,7 @@ pub(super) fn build_byok_config_section(s: &CompanionState, k: &Kit, stack: bool
                 ),
         )
         .child((spec.extras)(s, k))
+        .child(options)
         .child(
             row()
                 .w_full()

@@ -345,12 +345,12 @@ pub async fn run_byok_turn(
         .timeout(Duration::from_secs(60))
         .build()?;
 
+    let options = crate::byok::RequestOptions::parse(byok)?;
+
     let raw_text = match kind {
         ProviderKind::FreebuffByok => crate::freebuff::send(byok, req, &[]).await?.0,
         ProviderKind::OpenAiByok => {
-            if byok.openai_api_key.trim().is_empty() {
-                return Err(anyhow!("OpenAI API key is empty — set it in Settings"));
-            }
+            let key = crate::byok::openai_key(byok)?;
             let base = if byok.openai_base_url.trim().is_empty() {
                 "https://api.openai.com/v1"
             } else {
@@ -363,7 +363,7 @@ pub async fn run_byok_turn(
                     "image_url": { "url": format!("data:{};base64,{}", img.mime_type, img.base64_data) }
                 }));
             }
-            let body = json!({
+            let mut body = json!({
                 "model": req.model,
                 "messages": [
                     { "role": "system", "content": req.system_prompt },
@@ -371,16 +371,14 @@ pub async fn run_byok_turn(
                 ],
                 "temperature": 0.1
             });
-            let key = byok.openai_api_key.trim();
-            let mut request = http
-                .post(format!("{}/chat/completions", base))
-                .bearer_auth(key)
+            options.apply_body(&mut body);
+            let mut request = crate::byok::with_bearer(http.post(format!("{}/chat/completions", base)), key)
                 .header("User-Agent", crate::byok::opendive_user_agent())
                 .json(&body);
             if crate::byok::is_opencode_gateway(base) {
                 request = request.header("x-opencode-session", format!("ses_{}", uuid::Uuid::new_v4().simple()));
             }
-            let resp = request.send().await?;
+            let resp = request.headers(options.headers()).send().await?;
             let resp: Value = crate::byok::ensure_success(resp, key).await?.json().await?;
             resp.pointer("/choices/0/message/content")
                 .and_then(|v| v.as_str())
@@ -412,17 +410,19 @@ pub async fn run_byok_turn(
                     }
                 }));
             }
-            let body = json!({
+            let mut body = json!({
                 "model": req.model,
                 "max_tokens": 1024,
                 "system": req.system_prompt,
                 "messages": [{ "role": "user", "content": content }]
             });
             let key = byok.anthropic_api_key.trim();
+            options.apply_body(&mut body);
             let resp = http
                 .post(endpoint)
                 .header("x-api-key", key)
                 .header("anthropic-version", "2023-06-01")
+                .headers(options.headers())
                 .json(&body)
                 .send()
                 .await?;
@@ -450,7 +450,7 @@ pub async fn run_byok_turn(
                     }
                 }));
             }
-            let body = json!({
+            let mut body = json!({
                 "system_instruction": { "parts": [{ "text": req.system_prompt }] },
                 "contents": [{ "role": "user", "parts": parts }],
                 "generationConfig": crate::byok::gemini_generation_config(&req.model, req.effort)
@@ -461,10 +461,12 @@ pub async fn run_byok_turn(
                 req.model
             );
             let key = byok.gemini_api_key.trim();
+            options.apply_body(&mut body);
             let resp = http
                 .post(url)
                 // reqwest errors include the URL, so the key must not be part of it.
                 .header("x-goog-api-key", key)
+                .headers(options.headers())
                 .json(&body)
                 .send()
                 .await?;
@@ -503,22 +505,19 @@ pub async fn test_byok_connection(
     let http = reqwest::Client::builder()
         .timeout(Duration::from_secs(15))
         .build()?;
+    let options = crate::byok::RequestOptions::parse(byok)?;
 
     match kind {
         ProviderKind::OpenAiByok => {
-            let key = byok.openai_api_key.trim();
-            if key.is_empty() {
-                return Err(anyhow!("Enter an OpenAI API key first"));
-            }
+            let key = crate::byok::openai_key(byok)?;
             let base = if byok.openai_base_url.trim().is_empty() {
                 "https://api.openai.com/v1"
             } else {
                 byok.openai_base_url.trim_end_matches('/')
             };
-            let resp = http
-                .get(format!("{}/models", base))
-                .bearer_auth(key)
+            let resp = crate::byok::with_bearer(http.get(format!("{}/models", base)), key)
                 .header("User-Agent", crate::byok::opendive_user_agent())
+                .headers(options.headers())
                 .send()
                 .await
                 .with_context(|| format!("Failed to reach {}/models", base))?;
@@ -535,15 +534,16 @@ pub async fn test_byok_connection(
             // Some OpenAI-compatible gateways disable GET /models; fallback to a 1-token ping
             if status.as_u16() == 404 || status.as_u16() == 405 {
                 let ping_model = if model.trim().is_empty() { "gpt-4.1-mini" } else { model.trim() };
-                let mut ping = http
-                    .post(format!("{}/chat/completions", base))
-                    .bearer_auth(key)
+                let mut body = json!({
+                    "model": ping_model,
+                    "max_tokens": 1,
+                    "messages": [{ "role": "user", "content": "ok" }]
+                });
+                options.apply_body(&mut body);
+                let mut ping = crate::byok::with_bearer(http.post(format!("{}/chat/completions", base)), key)
                     .header("User-Agent", crate::byok::opendive_user_agent())
-                    .json(&json!({
-                        "model": ping_model,
-                        "max_tokens": 1,
-                        "messages": [{ "role": "user", "content": "ok" }]
-                    }));
+                    .headers(options.headers())
+                    .json(&body);
                 if crate::byok::is_opencode_gateway(base) {
                     ping = ping.header("x-opencode-session", format!("ses_{}", uuid::Uuid::new_v4().simple()));
                 }
@@ -577,6 +577,7 @@ pub async fn test_byok_connection(
                 .get(&url)
                 .header("x-api-key", key)
                 .header("anthropic-version", "2023-06-01")
+                .headers(options.headers())
                 .send()
                 .await
                 .with_context(|| format!("Failed to reach {}", url))?;
@@ -612,6 +613,7 @@ pub async fn test_byok_connection(
                 .get(&url)
                 // reqwest errors include the URL, so the key must not be part of it.
                 .header("x-goog-api-key", key)
+                .headers(options.headers())
                 .send()
                 .await
                 .with_context(|| format!("Failed to reach {}/v1beta/models", base))?;
@@ -628,6 +630,7 @@ pub async fn test_byok_connection(
                         // Busy models can take most of a minute.
                         .timeout(Duration::from_secs(60))
                         .header("x-goog-api-key", key)
+                        .headers(options.headers())
                         .json(&json!({
                             "contents": [{ "role": "user", "parts": [{ "text": "Reply with OK." }] }],
                             "generationConfig": crate::byok::gemini_generation_config(model, ReasoningEffort::Low)
