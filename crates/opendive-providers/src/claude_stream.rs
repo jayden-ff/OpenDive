@@ -17,6 +17,14 @@ pub(crate) fn compact_base_prompt() -> String {
     format!("You are OpenDive, a fast {} desktop automation planner. Reply only with one raw JSON object. Never call built-in CLI tools.", opendive_core::paths::OS)
 }
 
+/// Quick requests go to the fastest model. The harness names another one when a task needs it.
+pub(crate) fn claude_model(model: &str) -> &str {
+    match model.trim() {
+        opendive_core::AUTO_MODEL => opendive_core::CLAUDE_MODELS[0],
+        named => named,
+    }
+}
+
 /// Matches the harness, which starts a new session after this many turns.
 const MAX_CLAUDE_HISTORY_TURNS: usize = 10;
 
@@ -372,7 +380,7 @@ impl WarmClaudeClient {
     /// Pre-spawns a warm standby `claude -p --input-format stream-json` process while idle so
     /// the next command starts with 0ms process startup latency!
     pub async fn prewarm_session(&self, model: &str, effort: ReasoningEffort) -> Result<()> {
-        let clean_model = model.trim();
+        let clean_model = claude_model(model);
         {
             let guard = self.standby.lock().await;
             if let Some(ref proc) = *guard {
@@ -395,7 +403,7 @@ impl WarmClaudeClient {
         delta_tx: Option<mpsc::UnboundedSender<TurnDelta>>,
     ) -> Result<TurnResponse> {
         let started = Instant::now();
-        let clean_model = req.model.trim();
+        let clean_model = claude_model(&req.model);
 
         // Record the request before anything can cancel it.
         let earlier = {
@@ -466,7 +474,7 @@ impl WarmClaudeClient {
         let (client, done, back, request) = (Arc::clone(self), Arc::clone(&ready), Arc::clone(&stopped), req.prompt.clone());
         let task = tokio::spawn(async move {
             let started = Instant::now();
-            let proc = client.lane(req.model.trim(), req.effort).await?;
+            let proc = client.lane(claude_model(&req.model), req.effort).await?;
             let mut lease = Lease { process: Some(proc), back };
             let proc = lease.process.as_mut().expect("just set");
             let mut prompt = proc.first_part(&req.system_prompt);

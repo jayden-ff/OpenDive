@@ -654,6 +654,11 @@ impl AgentHarness {
         let mut committed_prefix = String::new();
 
         let mut cfg = cfg;
+        // Which of the Claude models works on this task. It only ever gets a stronger one.
+        let mut picked = cfg.picks_model().then_some(0);
+        if picked.is_some() {
+            cfg.pick_model(0);
+        }
         if cfg.realtime_mode {
             cfg.cursor_glide_ms = 0;
         }
@@ -1067,6 +1072,13 @@ impl AgentHarness {
                     },
                 };
                 if self.hub.is_cancelled() { continue; }
+            }
+            let demand = crate::model_profile::demand(&input.text);
+            if picked.is_some_and(|now| demand > now) {
+                picked = Some(demand);
+                cfg.pick_model(demand);
+                self.traces.push_event(&run_id, TraceEvent::new(offset + steps_taken, TraceEventKind::StatusUpdate,
+                    format!("Demanding task → {}", cfg.model_display_name()), "Chosen automatically"));
             }
             round += 1;
             let continuous_mode = is_continuous_until_stop_goal(&input.text);
@@ -2368,7 +2380,7 @@ impl AgentHarness {
                     context.push_str(&format!("Already executed during this sentence: {}. Do not repeat it.\n", prev.summary));
                 }
                 let ahead = self.think_ahead(&run_id, step, &cfg, &providers, cancel_epoch, &mut exec_gate, &mut input,
-                    &mut committed_prefix, &mut steer_notes, steer_rx, &context, &last_action_report, &mut last_snap).await;
+                    &mut committed_prefix, &mut steer_notes, steer_rx, &context, &last_action_report, &mut last_snap, picked.is_some()).await;
                 task_record.ingest_utterance(&input);
                 let count = ahead.log.len();
                 if count > 0 {
@@ -2401,7 +2413,7 @@ impl AgentHarness {
                     ChainEnd::Change(change) => transition = Some(change),
                     ChainEnd::Planner | ChainEnd::Finished => {
                         if count == 0 { round = round.saturating_sub(1); }
-                        if !input.is_final { stream_early = false; }
+                        if !input.is_final && matches!(ahead.end, ChainEnd::Planner) { stream_early = false; }
                     }
                     ChainEnd::Cancelled => {}
                 }
@@ -6266,6 +6278,7 @@ impl AgentHarness {
         &self, run_id: &str, step: usize, cfg: &AppConfig, providers: &ProviderEngine, cancel_epoch: u64, exec_gate: &mut ExecutionGate,
         input: &mut SteerEvent, committed_prefix: &mut String, notes: &mut Vec<String>,
         steer_rx: &mut tokio::sync::broadcast::Receiver<SteerEvent>, context: &str, done_before: &str, snap: &mut Option<UiSnapshot>,
+        picks: bool,
     ) -> ThinkAhead {
         use crate::foresight::{Draft, Foresight, Move, same_step};
         let mut run = ThinkAhead { log: Vec::new(), action_ms: 0, first_dispatch: None, plans: 0, draft: None, adopted: false, end: ChainEnd::Planner };
@@ -6358,7 +6371,10 @@ impl AgentHarness {
                 self.apply_steer_event(run_id, step, &ev, input, committed_prefix, notes);
                 if crate::foresight::words(&input.text) != before {
                     plans.changed = Instant::now();
-                    // The words may turn out to need no model at all.
+                    // The words may turn out to need a stronger model, or none at all.
+                    if picks && crate::model_profile::demand(&input.text) > crate::model_profile::demand(&before) {
+                        break 'speech ChainEnd::Finished;
+                    }
                     if run.log.is_empty() && done_before.is_empty()
                         && (crate::chain::begins(&input.text, input.is_final, Some(&self.executor.apps))
                             || crate::local::early_launch(input, Some(&self.executor.apps)).is_some())

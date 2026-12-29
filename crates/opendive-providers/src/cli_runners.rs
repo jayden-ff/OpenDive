@@ -122,7 +122,7 @@ pub async fn run_cli_turn_with_opts(
             ]);
             if !req.model.is_empty() && req.model != "default" {
                 args.push("--model".into());
-                args.push(req.model.clone());
+                args.push(crate::claude_stream::claude_model(&req.model).into());
             }
         }
         ProviderKind::OpenCode => {

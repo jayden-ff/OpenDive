@@ -195,6 +195,19 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                 k,
             ));
         }
+        if s.cfg_snapshot.provider == ProviderKind::Claude {
+            options = options.child(toggle_row(
+                "Plan while you speak",
+                "Claude plans several times during a sentence, so harmless steps run early. This uses more of your Claude limit.",
+                s.cfg_snapshot.think_ahead,
+                "sw-think-ahead",
+                |s: &mut CompanionState| {
+                    s.cfg_snapshot.think_ahead = !s.cfg_snapshot.think_ahead;
+                    s.commit_config(true);
+                },
+                k,
+            ));
+        }
         if s.cfg_snapshot.provider.supports_cli_isolation() {
             options = options.child(toggle_row(
                 "Skip personal extensions",
