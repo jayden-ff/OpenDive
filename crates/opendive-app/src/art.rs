@@ -84,7 +84,7 @@ impl Hero {
 fn scene(spec: Hero, radius: f32) -> El {
     let Hero { voice, away, motion, calm, lit, hand } = spec;
     let settle = if motion { Spring::new(0.55, 0.12) } else { Spring::NONE };
-    let follow = if motion { Spring::new(0.14, 0.) } else { Spring::NONE };
+    let follow = if motion { Spring::new(0.22, 0.) } else { Spring::NONE };
     let level = if motion { voice.unwrap_or(0.) } else { 0. };
     let on = voice.is_some();
     let side = radius * 3.6;

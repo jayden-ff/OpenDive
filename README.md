@@ -166,6 +166,8 @@ cargo test --locked --workspace
 
 [MIT](LICENSE). OpenDive is based on [BUA Dive](https://github.com/AliSharjeell/BUADive) by Ali Sharjeel, which did most of the groundwork. OpenDive adds batched actions and screenshots over MCP, Claude Desktop setup, acting on sentences while they are spoken, everyday requests without a model, the flying logo, German voice commands, shortcuts and safeguards for typing.
 
+The interface uses [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) under the [SIL Open Font License](assets/fonts/AtkinsonHyperlegibleNext-OFL.txt).
+
 OpenDive is not affiliated with OpenAI or Anthropic. Other projects also use the name OpenDive.
 
 ---

@@ -43,8 +43,8 @@ pub(crate) fn build_models_pane(s: &CompanionState, k: &Kit, stack: bool) -> El 
             2 => super::controls::control_settings(s, k, stack),
             3 => super::super::providers::provider_settings(s, k, stack),
             4 => {
-                let ready = crate::updates::ready();
-                let busy = s.live_status.running || s.voice_ui.listening || s.test_running || s.connecting.is_some() || s.installing.is_some() || s.onejev_installing.is_some() || s.reflex_installing.is_some() || s.ultra_fast_installing.is_some();
+                let ready = s.update_ready();
+                let busy = s.restart_blocked();
                 section_card("App updates", col().w_full().gap(16.)
                     .child(row().w_full().items_center().gap(12.)
                         .child(crate::art::sidebar_mark(30.))
@@ -55,7 +55,7 @@ pub(crate) fn build_models_pane(s: &CompanionState, k: &Kit, stack: bool) -> El 
                         else { "OpenDive checks every six hours and installs updates when you quit." }))
                     .child(row().child(Button::new(if ready { "Install and restart" } else { "Check now" })
                         .disabled(s.checking || (ready && busy)).variant(ButtonVariant::Contrast)
-                        .on_press(|s: &mut CompanionState| if crate::updates::ready() {s.restart_for_update()} else {s.check_updates()})
+                        .on_press(|s: &mut CompanionState| if s.update_ready() {s.restart_for_update()} else {s.check_updates()})
                         .build(k).key("check-updates"))))
             }
             _ => model_settings(s, k, stack, &mut overlays),
