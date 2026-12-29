@@ -412,6 +412,13 @@ pub fn next(text: &str, is_final: bool, done: &[Step], apps: Option<&AppCatalog>
     if could_be_ours && (!clause.closed || compile(clause.text, true, true, previous, apps).is_some()) { Next::Wait } else { Next::Planner }
 }
 
+/// The video the current part asks for as heard so far, so that it can be looked up early.
+pub fn upcoming_video(text: &str, done: &[Step]) -> Option<String> {
+    let clauses = split(text, false);
+    let step = compile(clauses.get(done.len())?.text, true, true, done.last(), None)?;
+    (step.tool == "play_video").then(|| step.args["query"].as_str().map(str::to_string))?
+}
+
 fn sum_begins(clause: &str) -> bool {
     clause.split_whitespace().next().map(word).is_some_and(|w| matches!(w.as_str(), "rechne" | "berechne" | "calculate"))
 }
@@ -465,6 +472,15 @@ mod tests {
             }
         }
         unreachable!()
+    }
+
+    #[test]
+    fn a_video_is_looked_up_before_the_sentence_ends() {
+        let song = Some("Bohemian Rhapsody".to_string());
+        assert_eq!(upcoming_video("Spiel Bohemian Rhapsody auf YouTube", &[]), song);
+        assert_eq!(upcoming_video("Spiel Bohemian Rhapsody", &[]), None);
+        let Next::Run(first) = next("Öffne den Rechner und spiel Bohemian", false, &[], None) else { panic!() };
+        assert_eq!(upcoming_video("Öffne den Rechner und spiel Bohemian Rhapsody auf YouTube", &[first]), song);
     }
 
     fn actions(text: &str) -> Vec<String> {

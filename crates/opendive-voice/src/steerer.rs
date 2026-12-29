@@ -20,6 +20,8 @@ pub struct IncrementalWordSteerer {
     last_steered_words: Vec<String>,
     prev_hypothesis_words: Vec<String>,
     stable_prefix_words: Vec<String>,
+    /// The caller asks again with the same text after an emit, which is not a second hearing.
+    just_emitted: bool,
     has_started: bool,
     revision: u64,
     prepared_emitted: bool,
@@ -77,6 +79,7 @@ impl IncrementalWordSteerer {
             last_steered_words: Vec::new(),
             prev_hypothesis_words: Vec::new(),
             stable_prefix_words: Vec::new(),
+            just_emitted: false,
             has_started: false,
             revision: 0,
             prepared_emitted: false,
@@ -87,6 +90,7 @@ impl IncrementalWordSteerer {
         self.last_steered_words.clear();
         self.prev_hypothesis_words.clear();
         self.stable_prefix_words.clear();
+        self.just_emitted = false;
         self.has_started = false;
         self.revision = 0;
         self.prepared_emitted = false;
@@ -181,6 +185,13 @@ impl IncrementalWordSteerer {
     /// Feed a live streaming partial transcript or live text-box buffer (with `trailing_space` true when
     /// a word boundary was just completed, or `is_voice = true` for STT output).
     pub fn on_partial(&mut self, raw_text: &str, require_word_boundary: bool) -> SteerDecision {
+        let again = std::mem::take(&mut self.just_emitted);
+        let decision = self.decide(raw_text, require_word_boundary, again);
+        self.just_emitted = matches!(decision, SteerDecision::EmitPartial { .. });
+        decision
+    }
+
+    fn decide(&mut self, raw_text: &str, require_word_boundary: bool, again: bool) -> SteerDecision {
         let trimmed = raw_text.trim();
         if trimmed.is_empty() {
             return SteerDecision::None;
@@ -305,8 +316,10 @@ impl IncrementalWordSteerer {
         // "Öffne YouTube und": the first instruction is complete, so don't wait for more words.
         let closes = complete_words.len() > prev_len && ends_instruction(complete_words)
             && (self.has_started || has_actionable_starter(&complete_words[..complete_words.len() - 1]));
+        // "… und dann öffne den Rechner." heard twice: the speaker is not adding words right now.
+        let settled = self.has_started && prev_hyp_eq && !again && !require_word_boundary && complete_words.len() > prev_len;
         if complete_words.len() < prev_len + self.stride {
-            if !closes {
+            if !closes && !settled {
                 return SteerDecision::None;
             }
             let (full, delta) = (complete_words.join(" "), complete_words[prev_len..].join(" "));
@@ -611,6 +624,23 @@ fn is_complete_two_word_local(text: &str) -> bool {
                 | "desktop"
                 | "documents"
                 | "dia"
+                | "wikipedia"
+                | "netflix"
+                | "reddit"
+                | "twitch"
+                | "instagram"
+                | "linkedin"
+                | "chatgpt"
+                | "twitter"
+                | "claude"
+                | "gemini"
+                | "perplexity"
+                | "chrome"
+                | "firefox"
+                | "excel"
+                | "powerpoint"
+                | "outlook"
+                | "steam"
         );
     }
     if v == "scroll" && matches!(target, "up" | "down" | "left" | "right") {
@@ -1208,5 +1238,22 @@ mod tests {
             .unwrap();
         assert_eq!(fin2.full, "No, I said switch the account to GameSome.");
         assert!(fin2.text_changed);
+    }
+
+    #[test]
+    fn a_command_heard_twice_does_not_wait_for_more_words() {
+        let emitted = |s: &mut IncrementalWordSteerer, text: &str| {
+            let mut last = None;
+            while let (SteerDecision::EmitPartial { full, .. }, _) = s.on_partial_adaptive(text, false) {
+                last = Some(full);
+            }
+            last
+        };
+        let mut s = IncrementalWordSteerer::new(3);
+        assert_eq!(emitted(&mut s, "Öffne Wikipedia."), Some("Öffne Wikipedia.".into()));
+        // Two new words are fewer than the stride, so the first hearing waits.
+        assert_eq!(emitted(&mut s, "Öffne Wikipedia und Spotify."), None);
+        assert_eq!(emitted(&mut s, "Öffne Wikipedia und Spotify."), Some("Öffne Wikipedia und Spotify.".into()));
+        assert_eq!(emitted(&mut s, "Öffne Wikipedia und Spotify."), None);
     }
 }

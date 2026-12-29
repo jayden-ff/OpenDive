@@ -1,10 +1,7 @@
-# Adds the Mac app to the release that "Publish OpenDive" just made. It runs afterwards, so a failed
-# Mac build never blocks a Windows release. Run it by hand to retry for the latest release.
+# Adds the Mac app to the latest release. Run it by hand: GitHub often has no free Mac, and a run that
+# waits in vain ends as a failure with a mail to the owner.
 name: Publish OpenDive for macOS
 on:
-  workflow_run:
-    workflows: [Publish OpenDive for Windows]
-    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -12,7 +9,7 @@ permissions:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    if: github.ref == 'refs/heads/main'
     runs-on: macos-15
     outputs:
       tag: ${{ steps.release.outputs.tag }}

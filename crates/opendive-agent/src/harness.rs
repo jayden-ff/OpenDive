@@ -6097,11 +6097,16 @@ impl AgentHarness {
                 match chain::next(&input.text, input.is_final, done, Some(&self.executor.apps)) {
                     Next::Finished => break ChainEnd::Finished,
                     Next::Planner => break ChainEnd::Planner,
-                    Next::Wait => match await_pending_speech_or_cancel(steer_rx, input, &self.hub, Duration::from_secs(4)).await {
+                    Next::Wait => {
+                        if let Some(query) = chain::upcoming_video(&input.text, done) {
+                            tokio::spawn(async move { opendive_providers::web::first_video(&query).await });
+                        }
+                        match await_pending_speech_or_cancel(steer_rx, input, &self.hub, Duration::from_secs(4)).await {
                         PendingSpeechWake::Cancelled => break ChainEnd::Cancelled,
                         PendingSpeechWake::LostStream => break ChainEnd::Planner,
                         PendingSpeechWake::Event(ev) => heard.push(ev),
-                    },
+                        }
+                    }
                     Next::Run(next) => {
                         let began = Instant::now();
                         run.first_dispatch.get_or_insert(began);

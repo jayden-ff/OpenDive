@@ -1,9 +1,27 @@
 //! Finds the page of a video, so "play … on YouTube" needs no clicks.
 use anyhow::{Context, Result};
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tokio::sync::OnceCell;
 
-/// The address of the first normal video YouTube finds for `query`.
+type Lookup = (String, Instant, Arc<OnceCell<String>>);
+/// The latest lookup. It may start while the sentence is still being spoken.
+static LATEST: Mutex<Option<Lookup>> = Mutex::new(None);
+
+/// The address of the first normal video YouTube finds for `query`. Asking again shortly after,
+/// also while the first lookup is still running, costs no second request.
 pub async fn first_video(query: &str) -> Result<String> {
+    let cell = {
+        let mut latest = LATEST.lock().unwrap_or_else(|e| e.into_inner());
+        match &*latest {
+            Some((q, at, cell)) if q == query && at.elapsed() < Duration::from_secs(60) => cell.clone(),
+            _ => latest.insert((query.to_string(), Instant::now(), Arc::default())).2.clone(),
+        }
+    };
+    cell.get_or_try_init(|| look_up(query)).await.cloned()
+}
+
+async fn look_up(query: &str) -> Result<String> {
     let client = reqwest::Client::builder().timeout(Duration::from_millis(2500)).build()?;
     let page = client.get("https://www.youtube.com/results")
         .query(&[("search_query", query)])

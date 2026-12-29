@@ -270,6 +270,18 @@ fn can_chain(step: &(String, Value), next: Option<&(String, Value)>) -> bool {
         && target_of(&step.1).is_some_and(|t| !t.eq_ignore_ascii_case(next_target))
 }
 
+/// Whether a shortcut opens what the next step uses, such as ctrl+h and the field "Find". The next
+/// step then starts as soon as its control exists. A control that is there already may belong to the
+/// old screen, so that case still waits for the effect of the keys.
+fn opens_target(step: &(String, Value), next: Option<&(String, Value)>, screen: Option<&UiSnapshot>) -> bool {
+    let (Some(screen), Some((tool, args))) = (screen, next) else {
+        return false;
+    };
+    step.0 == "hotkey" && matches!(tool.as_str(), "click" | "type_text" | "toggle" | "select")
+        && args["id"].is_null()
+        && args["name"].as_str().is_some_and(|n| !n.trim().is_empty() && screen.find_node(None, Some(n)).is_none())
+}
+
 /// The step's arguments for the current screen, or why its control can't be used.
 fn locate(args: &Value, planned: &UiSnapshot, now: &UiSnapshot) -> Result<Value, String> {
     let args = rebind_target(args, planned, now)?;
@@ -383,7 +395,7 @@ async fn run_steps(
             Ok(args) => approve(executor, cfg, tool, &args, screen.as_ref()).await.map(|()| args),
             Err(e) => Err(e),
         };
-        let chained = can_chain(&steps[i], steps.get(i + 1));
+        let chained = can_chain(&steps[i], steps.get(i + 1)) || opens_target(&steps[i], steps.get(i + 1), screen.as_ref());
         if let (Ok(args), "toggle", Some(now)) = (&ready, tool.as_str(), &screen) {
             let state = now.find_node(args["id"].as_str(), args["name"].as_str()).and_then(|n| n.state.as_deref());
             if let Some(state) = state.and_then(|s| s.split(',').find(|s| matches!(*s, "checked" | "unchecked"))) {
