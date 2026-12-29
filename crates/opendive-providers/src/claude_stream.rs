@@ -68,7 +68,12 @@ impl LiveClaudeProcess {
         // Hooks of the user run for every request and can take longer than the model. They are made for
         // coding, like CLAUDE.md, whose text would come along each time. Login and network settings stay.
         let settings = cwd.join("opendive-settings.json");
-        let _ = std::fs::write(&settings, r#"{"disableAllHooks":true}"#);
+        const NO_HOOKS: &str = r#"{"disableAllHooks":true}"#;
+        // Another Claude may be reading it at this moment.
+        if std::fs::read_to_string(&settings).ok().as_deref() != Some(NO_HOOKS) {
+            let new = cwd.join(format!("{}.json", uuid::Uuid::new_v4()));
+            let _ = std::fs::write(&new, NO_HOOKS).and_then(|_| std::fs::rename(&new, &settings));
+        }
 
         let exe = &client.exe;
         let mut args = build_claude_stream_args(model, effort);
@@ -248,13 +253,22 @@ impl LiveClaudeProcess {
 
     /// The prompt for this process: the instructions once, then only what is new.
     fn first_part(&mut self, system_prompt: &str) -> String {
-        let send = !system_prompt.is_empty() && (self.turns_sent == 0 || self.last_system_prompt != system_prompt);
+        let send = !system_prompt.is_empty() && self.last_system_prompt != system_prompt;
         self.turns_sent += 1;
         if !send {
             return String::new();
         }
         self.last_system_prompt = system_prompt.to_string();
         format!("{system_prompt}\n\n")
+    }
+
+    /// Sends the instructions before anyone asks for something. The first reply of a process takes about
+    /// a second longer than later ones, so it had better be one nobody waits for.
+    async fn prime(&mut self, system_prompt: &str) -> Result<()> {
+        let text = format!("{system_prompt}\n\nThese are your instructions. The first request comes with the next message. Reply {{}} now.");
+        self.ask(&build_claude_user_message(&text, &[]), None).await?;
+        self.last_system_prompt = system_prompt.to_string();
+        Ok(())
     }
 
     async fn is_alive(&self) -> bool {
@@ -274,6 +288,13 @@ impl LiveClaudeProcess {
 }
 
 type Returning = tokio::task::JoinHandle<Option<LiveClaudeProcess>>;
+
+/// A process for the next draft.
+struct Spare {
+    process: Returning,
+    /// It has just been started and still reads the instructions.
+    new: bool,
+}
 
 /// A process while it answers. When the turn is dropped, the reply is stopped and the process comes back.
 struct Lease {
@@ -303,8 +324,17 @@ pub struct AheadTurn {
     ready: Arc<parking_lot::Mutex<Option<LiveClaudeProcess>>>,
     /// The process, if the reply had to be stopped.
     stopped: Arc<parking_lot::Mutex<Vec<Returning>>>,
-    spares: Arc<parking_lot::Mutex<Vec<Returning>>>,
+    spares: Arc<parking_lot::Mutex<Vec<Spare>>>,
     request: String,
+}
+
+impl AheadTurn {
+    /// Lets the next plan have the process of this one, if it has finished. The plan itself stays usable.
+    pub fn lend(&self) {
+        if let (Some(process), Ok(runtime)) = (self.ready.lock().take(), tokio::runtime::Handle::try_current()) {
+            self.spares.lock().push(Spare { process: runtime.spawn(async move { Some(process) }), new: false });
+        }
+    }
 }
 
 impl Drop for AheadTurn {
@@ -312,7 +342,7 @@ impl Drop for AheadTurn {
         let (Some(task), Ok(runtime)) = (self.task.take(), tokio::runtime::Handle::try_current()) else { return };
         task.abort();
         let (ready, stopped) = (Arc::clone(&self.ready), Arc::clone(&self.stopped));
-        self.spares.lock().push(runtime.spawn(async move {
+        let process = runtime.spawn(async move {
             let _ = task.await;
             let finished = ready.lock().take();
             let stopped = stopped.lock().pop();
@@ -321,7 +351,8 @@ impl Drop for AheadTurn {
                 (None, Some(returning)) => returning.await.ok().flatten(),
                 _ => None,
             }
-        }));
+        });
+        self.spares.lock().push(Spare { process, new: false });
     }
 }
 
@@ -336,14 +367,15 @@ pub struct WarmClaudeClient {
     use_env: bool,
     pub(crate) isolated: bool,
     active: Arc<Mutex<Option<LiveClaudeProcess>>>,
-    standby: Arc<Mutex<Option<LiveClaudeProcess>>>,
     /// The conversation lives in the process, which is killed when a turn is cancelled.
     /// Its replacement gets these turns.
     history: Mutex<Vec<PastTurn>>,
     /// The process of a turn that was dropped, on its way back.
     returning: Arc<parking_lot::Mutex<Vec<Returning>>>,
     /// Processes that planned ahead and are free again.
-    spares: Arc<parking_lot::Mutex<Vec<Returning>>>,
+    spares: Arc<parking_lot::Mutex<Vec<Spare>>>,
+    /// The model, effort and instructions the spares were started for.
+    warm_for: Arc<parking_lot::Mutex<Option<(String, ReasoningEffort, String)>>>,
 }
 
 impl WarmClaudeClient {
@@ -357,10 +389,10 @@ impl WarmClaudeClient {
             use_env: true,
             isolated: false,
             active: Arc::new(Mutex::new(None)),
-            standby: Arc::new(Mutex::new(None)),
             history: Mutex::new(Vec::new()),
             returning: Arc::default(),
             spares: Arc::default(),
+            warm_for: Arc::default(),
         })
     }
 
@@ -377,31 +409,42 @@ impl WarmClaudeClient {
             use_env: false,
             isolated: false,
             active: Arc::new(Mutex::new(None)),
-            standby: Arc::new(Mutex::new(None)),
             history: Mutex::new(Vec::new()),
             returning: Arc::default(),
             spares: Arc::default(),
+            warm_for: Arc::default(),
         }
     }
 
-    /// Pre-spawns a warm standby `claude -p --input-format stream-json` process while idle so
-    /// the next command starts with 0ms process startup latency!
-    pub async fn prewarm_session(&self, model: &str, effort: ReasoningEffort) -> Result<()> {
+    /// Starts Claude while nobody is speaking and gives it the instructions, so that the next command
+    /// neither waits for the program nor for the slow first reply.
+    pub fn prewarm_session(self: &Arc<Self>, model: &str, effort: ReasoningEffort, system_prompt: &str, count: usize) {
         let clean_model = claude_model(model);
-        {
-            let guard = self.standby.lock().await;
-            if let Some(ref proc) = *guard {
-                if proc.model == clean_model && proc.effort == effort && proc.is_alive().await {
-                    return Ok(());
-                }
+        let wanted = Some((clean_model.to_string(), effort, system_prompt.to_string()));
+        let mut spares = self.spares.lock();
+        let mut warm = self.warm_for.lock();
+        if *warm != wanted {
+            // For another model or with other instructions they are of no use.
+            spares.clear();
+            *warm = wanted;
+        }
+        while spares.len() < count {
+            spares.push(self.start_primed(clean_model, effort, system_prompt));
+        }
+    }
+
+    fn start_primed(self: &Arc<Self>, model: &str, effort: ReasoningEffort, system_prompt: &str) -> Spare {
+        let (client, model, prompt) = (Arc::clone(self), model.to_string(), system_prompt.to_string());
+        let process = tokio::spawn(async move {
+            let mut fresh = LiveClaudeProcess::spawn(&client, &model, effort).await.ok()?;
+            if !prompt.is_empty() && let Err(e) = fresh.prime(&prompt).await {
+                tracing::debug!("Claude did not take the instructions ahead: {e:#}");
+                fresh.shutdown().await;
+                return None;
             }
-        }
-        let fresh = LiveClaudeProcess::spawn(self, clean_model, effort).await?;
-        let old = self.standby.lock().await.replace(fresh);
-        if let Some(old_proc) = old {
-            old_proc.shutdown().await;
-        }
-        Ok(())
+            Some(fresh)
+        });
+        Spare { process, new: true }
     }
 
     pub async fn send_turn(
@@ -481,7 +524,7 @@ impl WarmClaudeClient {
         let (client, done, back, request) = (Arc::clone(self), Arc::clone(&ready), Arc::clone(&stopped), req.prompt.clone());
         let task = tokio::spawn(async move {
             let started = Instant::now();
-            let proc = client.lane(claude_model(&req.model), req.effort).await?;
+            let proc = client.lane(claude_model(&req.model), req.effort, &req.system_prompt).await?;
             let mut lease = Lease { process: Some(proc), back };
             let proc = lease.process.as_mut().expect("just set");
             let mut prompt = proc.first_part(&req.system_prompt);
@@ -528,32 +571,30 @@ impl WarmClaudeClient {
         self.spares.lock().clear();
     }
 
-    /// A process for planning ahead. The second one starts in the background as soon as the first is in use.
-    async fn lane(self: &Arc<Self>, model: &str, effort: ReasoningEffort) -> Result<LiveClaudeProcess> {
-        if let Some(proc) = self.take_spare(model, effort).await {
-            return Ok(proc);
-        }
-        let standby = self.standby.lock().await.take();
-        let (client, name) = (Arc::clone(self), model.to_string());
-        self.spares.lock().push(tokio::spawn(async move { LiveClaudeProcess::spawn(&client, &name, effort).await.ok() }));
-        if let Some(proc) = standby {
-            if proc.model == model && proc.effort == effort && proc.is_alive().await {
-                return Ok(proc);
+    /// A process for planning ahead. When it was the last one, another gets ready in the background.
+    async fn lane(self: &Arc<Self>, model: &str, effort: ReasoningEffort, system_prompt: &str) -> Result<LiveClaudeProcess> {
+        let ready = self.take_spare(model, effort).await;
+        {
+            let mut spares = self.spares.lock();
+            if spares.is_empty() {
+                spares.push(self.start_primed(model, effort, system_prompt));
             }
-            proc.shutdown().await;
         }
-        LiveClaudeProcess::spawn(self, model, effort).await
+        match ready {
+            Some(proc) => Ok(proc),
+            None => LiveClaudeProcess::spawn(self, model, effort).await,
+        }
     }
 
     async fn take_spare(&self, model: &str, effort: ReasoningEffort) -> Option<LiveClaudeProcess> {
         loop {
             let next = {
                 let mut spares = self.spares.lock();
-                // One that is still being stopped or started takes longer.
-                let at = spares.iter().position(|s| s.is_finished()).or_else(|| spares.len().checked_sub(1))?;
+                // One that is still being stopped takes a moment, one that has just been started takes seconds.
+                let at = (0..spares.len()).min_by_key(|&at| (!spares[at].process.is_finished(), spares[at].new))?;
                 spares.remove(at)
             };
-            let Ok(Some(proc)) = next.await else { continue };
+            let Ok(Some(proc)) = next.process.await else { continue };
             if proc.model == model && proc.effort == effort && proc.turns_sent < MAX_CLAUDE_HISTORY_TURNS && proc.is_alive().await {
                 return Some(proc);
             }
@@ -585,15 +626,6 @@ impl WarmClaudeClient {
             proc.shutdown().await;
         }
 
-        let standby = self.standby.lock().await.take();
-        if let Some(proc) = standby {
-            if proc.model == model && proc.effort == effort && proc.is_alive().await {
-                tracing::debug!("Using pre-warmed standby Claude stream-json process (0ms spawn!)");
-                return Ok(proc);
-            }
-            proc.shutdown().await;
-        }
-
         if let Some(proc) = self.take_spare(model, effort).await {
             return Ok(proc);
         }
@@ -612,9 +644,6 @@ impl WarmClaudeClient {
         self.drop_spares();
         self.returning.lock().clear();
         if let Some(proc) = self.active.lock().await.take() {
-            proc.shutdown().await;
-        }
-        if let Some(proc) = self.standby.lock().await.take() {
             proc.shutdown().await;
         }
     }
@@ -814,8 +843,8 @@ for line in sys.stdin:
 "#).unwrap();
         let exe = python_shim(&script);
         for isolated in [false, true] {
-            let client = WarmClaudeClient::for_test_exe(exe.clone()).with_isolation(isolated);
-            client.prewarm_session("sonnet", ReasoningEffort::Low).await.unwrap();
+            let client = Arc::new(WarmClaudeClient::for_test_exe(exe.clone()).with_isolation(isolated));
+            client.prewarm_session("sonnet", ReasoningEffort::Low, "", 1);
             for model in ["sonnet", "opus"] {
                 let request = TurnRequest {
                     system_prompt: String::new(),
@@ -839,6 +868,32 @@ for line in sys.stdin:
             }
             client.shutdown().await;
         }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn instructions_arrive_before_the_first_request_and_only_once() {
+        let dir = std::env::temp_dir().join(format!("opendive-prime-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = dir.join("mock_claude.py");
+        std::fs::write(&script, r#"import json, sys
+turn = 0
+for line in sys.stdin:
+    turn += 1
+    text = json.loads(line)["message"]["content"][-1]["text"]
+    print(json.dumps({"type":"result", "result":f"turn={turn} rules={'RULES' in text}"}), flush=True)
+"#).unwrap();
+        let client = Arc::new(WarmClaudeClient::for_test_exe(python_shim(&script)));
+        for _ in 0..3 {
+            client.prewarm_session("haiku", ReasoningEffort::Low, "RULES", 1);
+        }
+        assert_eq!(client.spares.lock().len(), 1, "asking again does not start more");
+        let request = TurnRequest {
+            system_prompt: "RULES".into(), prompt: "go".into(), images: vec![], model: "haiku".into(),
+            effort: ReasoningEffort::Low, codex_fast: false, new_session: true,
+        };
+        assert_eq!(client.send_turn(&request, None).await.unwrap().raw_text, "turn=2 rules=False");
+        client.shutdown().await;
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -1022,9 +1077,12 @@ for line in sys.stdin:
         drop(stuck);
         let next = client.think_ahead(request("open mail now", true), tx);
         let plan = client.adopt(plan).await.unwrap().raw_text;
-        assert!(plan.ends_with("|SYS\n\nopen mail"), "{plan}");
+        assert!(plan.ends_with("open mail"), "{plan}");
         let next = client.adopt(next).await.unwrap().raw_text;
-        assert!(next.contains("NEW DRAFT") && next.ends_with("open mail now") && !next.contains("SYS"), "{next}");
+        assert!(next.ends_with("open mail now"), "{next}");
+        // One of them took over the first process, the other one had been given the instructions ahead.
+        assert_eq!([&plan, &next].iter().filter(|r| r.contains("NEW DRAFT")).count(), 1, "{plan} {next}");
+        assert!(!plan.contains("SYS") && !next.contains("SYS"), "{plan} {next}");
         assert_ne!(pid(&plan), pid(&next));
         let on = client.send_turn(&request("go on", false), None).await.unwrap().raw_text;
         assert_eq!(on, format!("{}|go on", pid(&next)));

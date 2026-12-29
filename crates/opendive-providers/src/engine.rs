@@ -19,6 +19,7 @@ use tokio::sync::{mpsc, Mutex, Notify};
 #[derive(Clone)]
 pub struct ProviderEngine {
     isolated: bool,
+    plans_ahead: bool,
     account: Option<uuid::Uuid>,
     warm_acp: Arc<Mutex<HashMap<(ProviderKind, Option<uuid::Uuid>), Arc<WarmAcpClient>>>>,
     warm_codex: Arc<Mutex<HashMap<Option<uuid::Uuid>, Arc<WarmCodexClient>>>>,
@@ -41,6 +42,7 @@ impl Default for ProviderEngine {
     fn default() -> Self {
         Self {
             isolated: false,
+            plans_ahead: false,
             account: None,
             warm_acp: Arc::new(Mutex::new(HashMap::new())),
             warm_codex: Arc::new(Mutex::new(HashMap::new())),
@@ -80,9 +82,16 @@ impl ProviderEngine {
         self
     }
 
+    /// Whether plans are made while the user speaks, which takes two processes instead of one.
+    pub fn planning_ahead(mut self, enabled: bool) -> Self {
+        self.plans_ahead = enabled;
+        self
+    }
+
     pub fn for_account(&self, account: Option<uuid::Uuid>) -> Self {
         Self {
             isolated: self.isolated,
+            plans_ahead: self.plans_ahead,
             account,
             warm_acp: self.warm_acp.clone(),
             warm_codex: self.warm_codex.clone(),
@@ -388,7 +397,7 @@ impl ProviderEngine {
         }
         if matches!(kind, ProviderKind::Claude) {
             let client = self.get_or_create_claude().await?;
-            client.prewarm_session(model, effort).await?;
+            client.prewarm_session(model, effort, system_prompt, if self.plans_ahead { 2 } else { 1 });
             return Ok(());
         }
         if is_acp_provider(&kind) {

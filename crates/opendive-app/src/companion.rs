@@ -1093,7 +1093,7 @@ impl CompanionState {
             .harness
             .providers
             .for_account(self.cfg_snapshot.account_id(&self.cfg_snapshot.provider))
-            .with_cli_isolation(self.cfg_snapshot.cli_isolation_enabled());
+            .with_cli_isolation(self.cfg_snapshot.cli_isolation_enabled()).planning_ahead(self.cfg_snapshot.think_ahead);
         let kind = self.cfg_snapshot.provider.clone();
         let model = self.cfg_snapshot.model.clone();
         let effort = self.cfg_snapshot.reasoning_effort;

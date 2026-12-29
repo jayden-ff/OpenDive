@@ -581,7 +581,7 @@ fn run_gui(rt: tokio::runtime::Runtime, start_in_background: bool) -> Result<()>
     }
     let providers_warm = providers
         .for_account(warm_cfg.account_id(&warm_cfg.provider))
-        .with_cli_isolation(warm_cfg.cli_isolation_enabled());
+        .with_cli_isolation(warm_cfg.cli_isolation_enabled()).planning_ahead(warm_cfg.think_ahead);
     rt.spawn(async move {
         let prompt = opendive_agent::harness::standby_system_prompt(&warm_cfg);
         if let Err(e) = providers_warm
@@ -976,8 +976,12 @@ async fn speak(text: String, wav: Option<String>, words_per_minute: u64, provide
     }
     // The companion does the same as soon as it runs.
     let prompt = opendive_agent::harness::standby_system_prompt(&cfg);
-    let _ = providers.for_account(cfg.account_id(&cfg.provider)).with_cli_isolation(cfg.cli_isolation_enabled())
+    let _ = providers.for_account(cfg.account_id(&cfg.provider)).with_cli_isolation(cfg.cli_isolation_enabled()).planning_ahead(cfg.think_ahead)
         .warm_up_session(cfg.provider.clone(), &cfg.model, cfg.reasoning_effort, &prompt).await;
+    if ProviderEngine::can_think_ahead(&cfg.provider) {
+        // It reads the instructions in the background, long before someone speaks.
+        tokio::time::sleep(Duration::from_secs(4)).await;
+    }
     let mut events = hub.subscribe();
     let started;
     let speech_end;

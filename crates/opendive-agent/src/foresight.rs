@@ -211,6 +211,11 @@ impl Foresight {
         next_move(self.drafts.iter().any(|d| d.words == heard), running, self.count, worth_planning(text), self.changed.elapsed())
     }
 
+    /// The sentence has gone on, so the finished plans no longer need their processes.
+    pub fn lend(&self) {
+        self.drafts.iter().filter(|d| d.finished).for_each(|d| d.turn.lend());
+    }
+
     pub fn add(&mut self, draft: Draft) {
         self.count += 1;
         self.drafts.push(draft);

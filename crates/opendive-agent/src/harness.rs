@@ -252,7 +252,7 @@ impl AgentHarness {
     /// readiness on mic activation or filler speech ("Uh, can you...") with zero planning turns.
     pub async fn prepare_for_activation(&self, cfg: &AppConfig) {
         let account = cfg.account_id(&cfg.provider);
-        let providers = self.providers.for_account(account).with_cli_isolation(cfg.cli_isolation_enabled());
+        let providers = self.providers.for_account(account).with_cli_isolation(cfg.cli_isolation_enabled()).planning_ahead(cfg.think_ahead);
         let ctx = self
             .preparer
             .prepare_concurrent(
@@ -679,7 +679,7 @@ impl AgentHarness {
         let _observer_guard = ObserverGuard(self.observer.clone());
 
         let account = cfg.account_id(&cfg.provider);
-        let providers = self.providers.for_account(account).with_cli_isolation(cfg.cli_isolation_enabled());
+        let providers = self.providers.for_account(account).with_cli_isolation(cfg.cli_isolation_enabled()).planning_ahead(cfg.think_ahead);
         let model_signature = format!(
             "{}:{}:{}:{account:?}",
             cfg.provider.id(),
@@ -5939,6 +5939,10 @@ impl AgentHarness {
         if prewarm {
             let bg_providers = providers.clone();
             let bg_provider = cfg.provider.clone();
+            if picked.is_some() {
+                // The next task starts with the quick model again.
+                cfg.pick_model(0);
+            }
             let bg_model = cfg.model.clone();
             let bg_effort = cfg.reasoning_effort;
             let bg_prompt = build_turn_system_prompt(&cfg, &bg_model, bg_effort);
@@ -6307,6 +6311,7 @@ impl AgentHarness {
                 if next == Move::Replace {
                     plans.stop_oldest();
                 }
+                plans.lend();
                 let report = if run.log.is_empty() { done_before.to_string() } else { [done_before, &done_while_speaking(&run.log)].concat() };
                 let part = if input.is_final { &input.text } else { crate::foresight::complete_part(&input.text) };
                 let request = self.draft_request(cfg, part, context, &report, plans.latest_step(), snap.as_ref());
@@ -7824,6 +7829,8 @@ pub fn standby_system_prompt(cfg: &AppConfig) -> String {
 }
 
 fn build_turn_system_prompt(cfg: &AppConfig, model: &str, effort: opendive_core::ReasoningEffort) -> String {
+    // The same text as for the model it starts with, so Claude can be given it ahead.
+    let model = if cfg.picks_model() && model == opendive_core::AUTO_MODEL { opendive_core::CLAUDE_MODELS[0] } else { model };
     let base = crate::model_profile::ModelPromptProfile::for_model(&cfg.provider, model, effort)
         .build_system_prompt(crate::prompt::core_system_prompt());
     if cfg.shows_answers_on_screen() {

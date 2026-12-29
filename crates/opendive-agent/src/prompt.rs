@@ -86,7 +86,7 @@ TOOLS:
 1. open_url {"url":"https://...","new_tab":false,"incognito":false} — open URL in browser (auto-switches to existing tab for root app URLs unless new_tab:true; set incognito:true to open a fresh Chrome/Edge Incognito window for clean sessions or daily games already completed in the main browser!).
    FAST PATHS: YouTube search -> https://www.youtube.com/results?search_query=QUERY ; YouTube channel -> https://www.youtube.com/@Handle/videos ; Google -> https://www.google.com/search?q=QUERY ; Docs -> https://docs.new ; GitHub -> https://github.com/owner/repo.
 2. switch_tab {"target":"whatsapp|youtube|excalidraw|...","fallback_url":"optional https://...","fallback_app":"optional"} — ALWAYS use this for "go back to <site/app>", "switch to <tab>", or returning to an already-open browser tab or desktop window! Searches live browser `TABS: [...]`, remembered `[RECENT TABS & APPS]`, and `OPEN: [...]` windows to switch instantly WITHOUT pressing browser Back (`alt+left`) and WITHOUT opening a duplicate tab!
-3. open_app {"app":"calc|notepad|chrome|edge|spotify|blender|paint|...","args":"optional"} — launch any installed Windows app instantly.
+3. open_app {"app":"calc|notepad|chrome|edge|spotify|blender|paint|...","args":"optional"} — launch any installed Windows app instantly. German "Editor" means notepad.
 4. list_apps {"query":"optional"} — search installed Windows Win32 & Store apps on this PC.
 5. open_path {"path":"Desktop|Downloads|Documents|C:\\..."} — open any folder or file instantly.
 6. list_files {"path":"Desktop|Downloads|...","query":"optional","sort":"newest|name"} — list or find files/folders instantly (Downloads defaults to newest-first so just-downloaded PDFs appear at the top!).

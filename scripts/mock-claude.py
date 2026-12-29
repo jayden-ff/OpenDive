@@ -8,6 +8,8 @@ import time
 
 sys.stdin.reconfigure(encoding="utf-8")
 DELAY = 0.9
+# The first reply of a new process is slower.
+FIRST = 1.0
 SEARCH = "https://www.google.com/search?q=eiffelturm+hoehe"
 GREETING = dict(tool="type_text", args=dict(text="Hallo Welt"))
 HOTELS = "https://www.google.com/maps/search/hotels+eiffelturm"
@@ -44,7 +46,7 @@ def plan(text):
 
 
 def answer(text, mine):
-    time.sleep(DELAY)
+    time.sleep(DELAY + FIRST * (mine == 1))
     reply = plan(text)
     for at in range(0, len(reply), 16):
         if turn != mine:
