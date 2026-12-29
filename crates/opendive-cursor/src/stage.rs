@@ -54,6 +54,8 @@ struct Crew {
     /// Actions counted so far, and the ones that have not shown up as a flight yet.
     seen: usize,
     due: Vec<Instant>,
+    /// The last flight whose action has not been counted yet. Both are noticed in either order.
+    ahead: Option<Instant>,
 }
 
 impl Crew {
@@ -72,7 +74,11 @@ impl Crew {
         match work {
             Some((planned, actions)) => {
                 if actions < self.seen { self.seen = 0; }
-                for _ in self.seen..actions.min(self.seen + CREW) { self.due.push(now + PATIENCE); }
+                for _ in self.seen..actions.min(self.seen + CREW) {
+                    if self.ahead.take().is_none_or(|t| now.saturating_duration_since(t) > PATIENCE) {
+                        self.due.push(now + PATIENCE);
+                    }
+                }
                 self.seen = actions;
                 if planned >= 2 {
                     while self.members.len() < planned.min(CREW) {
@@ -158,7 +164,7 @@ impl Stage {
 
     /// Puts an arrow on its way before the next target is set. Costs nothing on the input path.
     pub fn launch(&mut self, now: Instant, to: Point, tracking: bool) {
-        if !self.crew.due.is_empty() { self.crew.due.remove(0); }
+        if self.crew.due.is_empty() { self.crew.ahead = Some(now); } else { self.crew.due.remove(0); }
         self.leave(now, to, tracking);
     }
 
@@ -434,6 +440,23 @@ mod tests {
     }
 
     #[test]
+    fn a_click_noticed_before_its_action_is_shown_once() {
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let mut s = stage();
+        s.mood = Mood::Working { planned: 1, actions: 0 };
+        run(&mut s, start, 0, 800);
+        s.launch(at(800), (100., 100.), false);
+        s.lead.target(at(800), 100, 100, 100, true);
+        s.mood = Mood::Working { planned: 1, actions: 1 };
+        run(&mut s, start, 816, 1200);
+        assert!(!s.is_due(at(1200)));
+        s.mood = Mood::Working { planned: 1, actions: 2 };
+        run(&mut s, start, 1200, 1400);
+        assert!(s.is_due(at(1400)));
+    }
+
+    #[test]
     fn it_flies_to_the_window_of_an_action_and_follows_a_new_one() {
         let start = Instant::now();
         let at = |ms| start + Duration::from_millis(ms);
@@ -481,12 +504,12 @@ mod tests {
         let many = std::env::var("OPENDIVE_SCENE").is_ok_and(|s| s == "many");
         let start = Instant::now();
         let (w, h) = (back.width() as i32, back.height() as i32);
-        let mut s = Stage { scale: 1.5, monitor: (0, 0, w, h), anchor: Some((w as f32 * 0.42, h as f32 * 0.6)), ..Default::default() };
+        let mut s = Stage { scale: 1.3, monitor: (0, 0, w, h), anchor: Some((w as f32 * 0.62, h as f32 * 0.42)), ..Default::default() };
         // Time, place and speed of each click.
         let clicks: &[(u64, f32, f32)] = if many {
-            &[(2600, 0.2, 0.3), (3100, 0.8, 0.25), (4100, 0.72, 0.8)]
+            &[(2700, 0.289, 0.491), (3150, 0.038, 0.287), (4100, 0.259, 0.967)]
         } else {
-            &[(1600, 0.78, 0.3), (3600, 0.2, 0.72), (4000, 0.66, 0.78)]
+            &[(1500, 0.136, 0.388), (3300, 0.25, 0.429), (3700, 0.289, 0.491)]
         };
         let (mut next, mut spent, mut worst) = (0, Duration::ZERO, Duration::ZERO);
         let frames = 60 * 7;
@@ -505,11 +528,11 @@ mod tests {
             if let Some((_, x, y)) = clicks.get(next).filter(|c| ms >= c.0) {
                 let (x, y) = (w as f32 * x, h as f32 * y);
                 s.launch(now, (x, y), false);
-                s.lead.scale = Some(1.5);
+                s.lead.scale = Some(1.3);
                 s.lead.target(now, x as i32, y as i32, 180, true);
                 next += 1;
             }
-            if s.is_due(now) { s.show_action(now, Some((w as f32 * 0.3, h as f32 * 0.85))); }
+            if s.is_due(now) { s.show_action(now, Some((w as f32 * 0.212, h as f32 * 0.25))); }
             let t = Instant::now();
             let pictures = s.pictures(now);
             let took = t.elapsed();
