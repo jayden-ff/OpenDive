@@ -120,8 +120,8 @@ pub(super) fn control_settings(s: &CompanionState, k: &Kit, stack: bool) -> El {
             .child(toggle_row("Live typing", "Start after three words while typing", s.live_word_steer,
                 "sw-3word", |s| s.live_word_steer = !s.live_word_steer, k))
             .child(toggle_row(
-                "Show agent cursor",
-                "Follow clicks and gestures on screen. The notch shows what OpenDive is doing.",
+                "Flying logo",
+                "It floats beside the mouse while OpenDive listens, and flies to whatever it uses.",
                 s.cfg_snapshot.animate_cursor,
                 "sw-cursor",
                 |s: &mut CompanionState| {

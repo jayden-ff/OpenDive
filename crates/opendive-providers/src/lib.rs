@@ -15,6 +15,7 @@ pub mod readiness;
 pub mod ril;
 pub mod stream_parser;
 pub mod types;
+pub mod web;
 
 pub use cli_runners::test_byok_connection;
 pub use cli_version::{CliVersion, OutdatedCli, check_version};

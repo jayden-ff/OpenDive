@@ -53,7 +53,7 @@ pub(crate) fn approval_label(
         "wait" | "watch_dom" | "inspect" | "list_windows" | "list_apps" | "list_files"
         | "scroll" | "drag" | "relative_move" | "draw_strokes" | "annotate_screen" | "highlight"
         | "clear_annotations" | "show_numbers" | "hide_numbers" | "memory_search"
-        | "memory_read" | "memory_save" | "app_control" | "done" | "switch_tab"
+        | "memory_read" | "memory_save" | "app_control" | "system" | "done" | "switch_tab"
         | "screenshot" | "snippet" | "clipboard_write" | "escape" => None,
         // Hardened high-risk tools (#62): gate dangerous URI schemes, executable paths, shell
         // interpreters, sensitive files (config.json/.ssh/.env/keys), and clipboard exfiltration!
@@ -61,7 +61,10 @@ pub(crate) fn approval_label(
             let url = args["url"].as_str().unwrap_or("").trim().to_ascii_lowercase();
             let safe_http = !url.contains(':')
                 || url.starts_with("https://")
-                || url.starts_with("http://");
+                || url.starts_with("http://")
+                // A settings page or an empty mail changes nothing yet.
+                || url.starts_with("ms-settings:")
+                || url == "mailto:";
             (!safe_http).then(|| format!("open non-web URL '{}'", url.chars().take(48).collect::<String>()))
         }
         "open_path" => {

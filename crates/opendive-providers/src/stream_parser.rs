@@ -590,6 +590,7 @@ pub fn is_allowed_tool(tool: &str) -> bool {
             | "highlight"
             | "clear_annotations"
             | "app_control"
+            | "system"
             | "wait"
             | "watch_dom"
             | "inspect"
@@ -641,6 +642,11 @@ pub fn validate_tool_schema(tool: &str, args: &Value) -> Result<(), String> {
                 .trim();
             if keys.is_empty() {
                 return Err("hotkey requires non-empty 'keys'".into());
+            }
+        }
+        "system" => {
+            if args.get("action").and_then(|v| v.as_str()).unwrap_or("").is_empty() {
+                return Err("system requires an action".into());
             }
         }
         "app_control" => {

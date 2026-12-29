@@ -78,7 +78,7 @@ impl LiveStatus {
         (self.running && (self.activity == *activity || brief_hold)).then_some((*activity, text))
     }
 
-    fn publish_reply(&mut self, text: &str) {
+    pub fn publish_reply(&mut self, text: &str) {
         #[cfg(target_os = "linux")]
         if silent_voice_reply(text, false) {
             self.output_text.clear();
@@ -1253,8 +1253,10 @@ impl AgentHarness {
                     ChainEnd::Finished => {
                         final_success = true;
                         verification_state = VerificationState::Executed;
-                        final_quiet = true;
-                        final_summary = chain_log.join("\n");
+                        // An answer must be read. Everything else is visible anyway.
+                        let answers: Vec<&str> = chain_done.iter().filter(|s| s.tool == "answer").filter_map(|s| s.args["text"].as_str()).collect();
+                        final_quiet = answers.is_empty();
+                        final_summary = if answers.is_empty() { chain_log.join("\n") } else { answers.join("\n") };
                         self.traces.push_event(&run_id, TraceEvent::new(step, TraceEventKind::RunCompleted,
                             "Done", &final_summary).with_duration(started.elapsed().as_millis() as u64));
                         break 'planning;
@@ -6162,11 +6164,30 @@ impl AgentHarness {
         &self, run_id: &str, step: usize, cfg: &AppConfig, cancel_epoch: u64, exec_gate: &mut ExecutionGate,
         next: &crate::chain::Step, previous: Option<&crate::chain::Step>, before_open: &mut Option<WindowInfo>,
     ) -> anyhow::Result<String> {
-        let opens = matches!(next.tool, "open_app" | "open_url" | "open_path" | "switch_tab");
+        if next.tool == "answer" {
+            return Ok(next.args["text"].as_str().unwrap_or("").to_string());
+        }
+        let mut tool = next.tool;
+        let mut args = next.args.clone();
+        if tool == "play_video" {
+            let query = args["query"].as_str().unwrap_or("").to_string();
+            // Without the video itself at least its search results come up.
+            let url = opendive_providers::web::first_video(&query).await.unwrap_or_else(|e| {
+                tracing::debug!("No direct video: {e:#}");
+                format!("https://www.youtube.com/results?search_query={}", crate::local::encode_query_param(&query))
+            });
+            (tool, args) = ("open_url", serde_json::json!({"url": url}));
+        }
+        let opens = matches!(tool, "open_app" | "open_url" | "open_path" | "switch_tab");
         let mut snap = None;
         if opens {
             *before_open = self.executor.uia.foreground_window_info().await.ok();
-        } else if next.tool == "type_text" {
+        } else if tool == "type_text" && args["here"] == true {
+            let here = self.executor.uia.snapshot_foreground(90).await?;
+            let writable = here.nodes.iter().any(|n| matches!(n.role.as_str(), "edit" | "doc") && n.has_focus);
+            anyhow::ensure!(writable, "no text field is active");
+            snap = Some(here);
+        } else if tool == "type_text" {
             let app = previous.and_then(|p| p.args["app"].as_str()).unwrap_or("").to_lowercase();
             snap = Some(self.ready_to_type(&app, cfg).await?);
         } else if let Some(before) = before_open.take() {
@@ -6179,10 +6200,10 @@ impl AgentHarness {
                 tokio::time::sleep(Duration::from_millis(30)).await;
             }
         }
-        if next.tool == "scroll" && snap.is_none() {
+        if tool == "scroll" && snap.is_none() {
             snap = self.executor.uia.snapshot_foreground(90).await.ok();
         }
-        if cfg.confirm_dialog_enabled && self.executor.approval_label(next.tool, &next.args, snap.as_ref()).is_some() {
+        if cfg.confirm_dialog_enabled && self.executor.approval_label(tool, &args, snap.as_ref()).is_some() {
             anyhow::bail!("this needs a confirmation first");
         }
         let key = ActionKey { run_id: run_id.to_string(), plan_revision: exec_gate.next_plan_revision(), seq: 1 };
@@ -6191,18 +6212,18 @@ impl AgentHarness {
             action_dom_generation: exec_gate.dom_generation(),
             // Nothing here comes from a model, so there is no reason to wait for one.
             provider_ready: true,
-            tool: next.tool, args: &next.args, bound_window: None, current_window: None, consequential_authorized: false,
+            tool: tool, args: &args, bound_window: None, current_window: None, consequential_authorized: false,
         });
         anyhow::ensure!(verdict == GateVerdict::Allow, "the action was not allowed");
         {
             let mut st = self.live_status.write();
-            st.begin_tool(next.tool, &next.args);
-            st.tool_history.push(format!("local · {}", next.tool));
+            st.begin_tool(tool, &args);
+            st.tool_history.push(format!("local · {}", tool));
             if st.tool_history.len() > 10 { st.tool_history.remove(0); }
         }
         self.traces.push_event(run_id, TraceEvent::new(step, TraceEventKind::ToolCall,
-            format!("Local · {}", next.tool), "").with_tool(next.tool, next.args.clone()));
-        let action = self.executor.execute_observed(next.tool, &next.args, snap.as_ref(), cfg, false, Some(self.hub.clone())).await?;
+            format!("Local · {}", tool), "").with_tool(tool, args.clone()));
+        let action = self.executor.execute_observed(tool, &args, snap.as_ref(), cfg, false, Some(self.hub.clone())).await?;
         anyhow::ensure!(!action.aborted_by_user, "stopped by the user");
         exec_gate.note_dom_refreshed();
         self.live_status.write().tool_text = format!("{} ({}ms)", action.summary, action.duration_ms);

@@ -63,7 +63,10 @@ impl Panel {
                 return Err(anyhow!("CreateWindowExW for an overlay returned null"));
             }
             // Keep cursor and screen-annotation overlays out of AI observation captures.
-            let _ = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
+            // The desktop test wants to see them.
+            if std::env::var_os("OPENDIVE_CAPTURE_OVERLAYS").is_none() {
+                let _ = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
+            }
             let panel = Self(hwnd);
             panel.raise();
             Ok(panel)

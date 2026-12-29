@@ -45,6 +45,8 @@ const VERBS: &[&str] = &[
     "schliesse", "ruf", "rufe", "spiel", "spiele", "rechne", "berechne", "lies", "zeig", "zeige", "schick", "schicke", "sende",
     "speicher", "speichere", "losch", "losche", "kopier", "kopiere", "fug", "fuge", "stell", "stelle", "wechsel", "wechsle",
     "minimiere", "maximiere", "lade", "erstell", "erstelle", "zeichne", "mal", "male", "fass", "fasse", "sag", "sage",
+    "sperr", "sperre", "ubersetz", "ubersetze", "navigier", "navigiere", "schieb", "schiebe", "erinner", "erinnere", "pausier", "pausiere",
+    "setz", "setze", "schalt", "schalte", "diktier", "diktiere", "set", "mute", "lock", "turn", "take", "translate", "remind", "navigate",
     "markier", "markiere", "nimm", "wahl", "wahle", "gib", "trag", "trage", "antworte",
     "open", "start", "launch", "search", "type", "write", "click", "press", "close", "go", "play", "calculate", "read",
     "show", "send", "save", "delete", "copy", "paste", "switch", "minimize", "maximize", "make", "create", "draw", "tell",
@@ -257,6 +259,15 @@ fn dictation(clause: &str) -> Option<String> {
     (!body.is_empty()).then(|| body.to_string())
 }
 
+/// "Diktiere …" writes where the text cursor is.
+fn dictation_here(clause: &str) -> Option<String> {
+    let rest = strip_words(clause, &["diktiere bitte", "diktiere", "schreib hier rein", "schreibe hier rein", "schreib hier", "schreibe hier",
+        "tippe hier", "tipp hier", "dictate", "type here", "write here"])?;
+    let body = rest.trim();
+    let body = body.strip_suffix('.').filter(|b| !b.contains(['.', '!', '?']) && !b.contains(' ')).unwrap_or(body);
+    (!body.is_empty()).then(|| body.to_string())
+}
+
 /// "128 mal 46" as keys for the calculator.
 fn sum(clause: &str) -> Option<String> {
     let rest = strip_words(clause, &["rechne bitte", "rechne mal", "rechne", "berechne", "calculate", "gib ein", "tippe", "type"])?;
@@ -313,6 +324,15 @@ fn compile(clause: &str, ended: bool, is_final: bool, previous: Option<&Step>, a
                 return make("type_text", json!({"text": keys, "press_enter": true}));
             }
         }
+        // Numbers and names are often misheard at first, so those wait for the end of the sentence.
+        if let Some((tool, args)) = crate::everyday::action(clause)
+            .filter(|(tool, args)| is_final || moves_only(tool, args) || (*tool == "system" && matches!(args["action"].as_str(), Some("mute" | "theme"))))
+        {
+            return make(tool, args);
+        }
+        if let Some(text) = dictation_here(clause).filter(|_| is_final) {
+            return make("type_text", json!({"text": text, "here": true}));
+        }
         if let Some(args) = search(clause, previous) {
             return make("open_url", args);
         }
@@ -348,7 +368,7 @@ fn moves_only(tool: &str, args: &Value) -> bool {
         "window_control" => matches!(args["action"].as_str(), Some("focus" | "minimize" | "maximize")),
         "hotkey" => matches!(args["keys"].as_str(), Some("alt+left" | "alt+right" | "cmd+[" | "cmd+]" | "ctrl+tab" | "ctrl+shift+tab"
             | "ctrl+t" | "cmd+t" | "home" | "end" | "pagedown" | "pageup" | "ctrl++" | "ctrl+-" | "ctrl+0" | "ctrl+f"
-            | "volume_up" | "volume_down" | "media_next" | "media_prev")),
+            | "volume_up" | "volume_down" | "media_next" | "media_prev" | "win+left" | "win+right" | "win+d" | "win+tab")),
         _ => false,
     }
 }
@@ -537,5 +557,19 @@ mod tests {
         for no in ["Öffne den", "Öffne YouTube und such nach", "Öffne Einstellungen", "schreib eine Mail", "Öffne YouTube und klick"] {
             assert!(!is_complete(no), "{no}");
         }
+    }
+
+    #[test]
+    fn everyday_parts_mix_with_the_rest() {
+        let (log, end) = speak("Mach den Ton aus und öffne YouTube und stell einen Timer auf 5 Minuten");
+        assert_eq!(end, Next::Finished);
+        assert_eq!(log.iter().map(|l| l.0).collect::<Vec<_>>(), [5, 7, 15], "{log:?}");
+        let (log, _) = speak("Schieb das Fenster nach links und dann öffne den Rechner und rechne 5 mal 6");
+        assert!(log[0].1.contains("win+left") && log[2].1.contains("5*6"), "{log:?}");
+        let (log, _) = speak("Diktiere Hallo Tom, wir sehen uns um acht. Bis dann!");
+        assert_eq!(log.len(), 1);
+        assert_eq!(log[0].1, "Hallo Tom, wir sehen uns um acht. Bis dann!");
+        assert!(is_complete("Was ist 128 mal 46?") && is_complete("Pause"));
+        assert!(!is_complete("Was ist die Hauptstadt von Peru?"));
     }
 }

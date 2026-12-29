@@ -180,6 +180,7 @@ pub(crate) fn action_label(tool: &str) -> &'static str {
         "hide_numbers" => "Hiding numbers",
         "click_number" => "Clicking number",
         "app_control" => "Updating OpenDive",
+        "system" => "Changing a setting",
         "inspect" => "Reading controls",
         "wait" | "watch_dom" => "Watching for changes",
         "memory_save" => "Saving memory",
@@ -2368,6 +2369,11 @@ impl ToolExecutor {
                 }
                 need_dom_refresh = true;
                 settle_ms = 24;
+            }
+
+            "system" => {
+                output = crate::system::run(args).await?;
+                summary = output.clone();
             }
 
             "app_control" => {

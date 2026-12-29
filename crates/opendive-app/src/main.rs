@@ -24,7 +24,7 @@ use opendive_core::{
     AppConfig, NetworkMonitor, ProviderKind, ReasoningEffort, SteerEvent, SteerSignal, SteeringHub,
     TraceStore,
 };
-use opendive_cursor::{AppCatalog, CursorAnimator};
+use opendive_cursor::{AppCatalog, CursorAnimator, Mood};
 use opendive_providers::{probe_all_providers, ProviderEngine};
 use opendive_uia::{UiaEngine, UiaEventWatcher};
 use opendive_voice::{TranscribeEngine, VoiceEngine};
@@ -487,6 +487,7 @@ fn run_gui(rt: tokio::runtime::Runtime, start_in_background: bool) -> Result<()>
         rt.handle().clone(),
     )
     .ok();
+    let logo = cursor.clone();
     let mut executor = ToolExecutor::new(uia.clone(), cursor, apps.clone());
     if let Some(ref w) = watcher {
         executor = executor.with_uia_signal(w.change_signal());
@@ -542,6 +543,26 @@ fn run_gui(rt: tokio::runtime::Runtime, start_in_background: bool) -> Result<()>
     harness = harness.with_context_sync(move |title, labels| {
         speech_corrector.set_visible_labels(title, labels);
     });
+
+    let status = Arc::clone(&harness.live_status);
+    opendive_agent::system::on_timer(move |text| {
+        status.write().publish_reply(text);
+        notch::wake();
+    });
+    if let Some(logo) = logo {
+        let (status, voice, cfg) = (Arc::clone(&harness.live_status), voice.clone(), Arc::clone(&cfg));
+        logo.watch(move || {
+            if !cfg.read().animate_cursor {
+                Mood::Away
+            } else if status.read().running {
+                Mood::Working
+            } else if voice.is_listening() {
+                Mood::Listening((voice.ui_state().rms_level * 12.).min(1.))
+            } else {
+                Mood::Away
+            }
+        });
+    }
 
     // Pre-warm active ACP provider + standby configured session in background for 0ms first-turn setup!
     let warm_cfg = cfg.read().clone();
@@ -942,8 +963,13 @@ async fn speak(text: String, wav: Option<String>, words_per_minute: u64, provide
     let traces = TraceStore::new();
     let uia = UiaEngine::start()?;
     let providers = ProviderEngine::new();
-    let executor = ToolExecutor::new(uia, None, AppCatalog::new_indexed());
+    let logo = cfg.animate_cursor.then(|| CursorAnimator::start(hub.clone(), false).ok()).flatten();
+    let executor = ToolExecutor::new(uia, logo.clone(), AppCatalog::new_indexed());
     let harness = AgentHarness::new(providers.clone(), executor, traces.clone(), hub.clone());
+    if let Some(logo) = logo {
+        let status = Arc::clone(&harness.live_status);
+        logo.watch(move || if status.read().running { Mood::Working } else { Mood::Listening(0.5) });
+    }
     let mut events = hub.subscribe();
     let started;
     let speech_end;

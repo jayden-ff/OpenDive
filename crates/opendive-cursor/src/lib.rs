@@ -4,6 +4,7 @@ pub mod apps;
 mod caption;
 pub mod clipboard;
 pub mod cv_watch;
+mod flier;
 pub mod input;
 pub mod lens;
 pub mod overlay;
@@ -40,6 +41,7 @@ pub use input::{
     mouse_scroll, relative_move, send_hotkey, set_confirm_dialog_hwnd, subdivide_polyline,
     type_unicode_text, BatchCursorScope, DragOptions, EaseCurve, MouseButton, WindowAction,
 };
+pub use flier::Mood;
 pub use lens::{
     classify_lens_stroke, DiveLensStore, LensGesture, LensMode, LensSelection, MonitorBinding,
 };

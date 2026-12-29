@@ -57,6 +57,7 @@ jobs:
           # Without this, Edge starts with its first-run setup.
           New-Item -Force HKLM:\SOFTWARE\Policies\Microsoft\Edge | Out-Null
           Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Edge HideFirstRunExperience 1
+          pip install -q pillow
           python scripts/desktop-test.py target/debug/opendive.exe results
       - uses: actions/upload-artifact@v4
         if: always()

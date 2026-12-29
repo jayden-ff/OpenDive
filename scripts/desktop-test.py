@@ -245,6 +245,48 @@ def spoken_web(c):
     assert "Berlin" in text, text[:900]
 
 
+def everyday(c):
+    """Everyday requests that need no model."""
+    import winreg
+    out = speak("Was ist 128 mal 46")
+    assert "5888" in out, out
+    out = speak("Mach den Dunkelmodus an und stell einen Timer auf 5 Minuten")
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as key:
+        assert winreg.QueryValueEx(key, "AppsUseLightTheme")[0] == 0, out
+    speak("Mach den Dunkelmodus aus")
+    out = speak("Öffne den Editor und schieb das Fenster nach links")
+    text = c.look("snapped")
+    assert "win+left" in out, out
+    out = speak("Öffne die Bluetooth-Einstellungen")
+    time.sleep(2)
+    c.look("settings")
+    out = speak("Spiel Bohemian Rhapsody auf YouTube")
+    assert "youtube.com" in out, out
+    time.sleep(4)
+    c.look("video")
+
+
+def logo(c):
+    """The flying logo comes, dives to a target and leaves. It never takes the focus."""
+    from PIL import ImageGrab
+    c.run(("open_app", {"app": "notepad"}), title="logo-start")
+    env = dict(os.environ, OPENDIVE_CAPTURE_OVERLAYS="1")
+    talk = subprocess.Popen([sys.argv[1], "speak", "Öffne Wikipedia und such nach Berlin und dann scroll runter"], env=env,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    begin, seen = time.time(), 0
+    while talk.poll() is None and time.time() - begin < 60:
+        picture = ImageGrab.grab(all_screens=True).convert("RGB")
+        small = picture.resize((picture.width // 2, picture.height // 2), 0)
+        orange = sum(1 for r, g, b in small.getdata() if r > 235 and 85 < g < 135 and 30 < b < 90)
+        if orange > 12:
+            seen += 1
+            if seen <= 14:
+                picture.save(os.path.join(OUT, f"logo-{seen:02}-{int((time.time() - begin) * 1000)}.png"))
+        time.sleep(0.05)
+    say("frames with the logo:", seen)
+    assert seen >= 3, "the logo was not visible"
+
+
 def recording(name, sentence):
     """A German sentence as sound. Needs `pip install piper-tts` and the voice in VOICES."""
     path = os.path.join(WORK, name + ".wav")
@@ -277,7 +319,7 @@ def main():
     c = Client(sys.argv[1])
     c.look("start")
     results = []
-    for test in (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web, *(heard_web, heard_sum) * 3):  # what is heard differs each time
+    for test in (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web, everyday, logo, *(heard_web, heard_sum) * 3):  # what is heard differs each time
         start = time.time()
         try:
             test(c)

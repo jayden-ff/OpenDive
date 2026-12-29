@@ -4,8 +4,9 @@ use anyhow::Result;
 use opendive_core::SteeringHub;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
-use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Stroke, Transform};
-const TIP: i32 = 40;
+use crate::flier::{self, Hover, Look, Mood, Trail};
+use crate::lens::MonitorBinding;
+use tiny_skia::Pixmap;
 
 #[derive(Debug, Clone)]
 pub struct CursorState {
@@ -14,6 +15,8 @@ pub struct CursorState {
     pub label: String,
     pub visible: bool,
 }
+
+type MoodSource = Box<dyn Fn() -> Mood + Send>;
 
 enum CursorCmd {
     GlideTo {
@@ -24,11 +27,12 @@ enum CursorCmd {
     },
     Follow(i32, i32),
     Trace(Vec<Ink>),
+    Watch(MoodSource),
     Hide,
     Shutdown,
 }
 
-/// Click-through agent pointer. Status text belongs in the notch.
+/// Click-through flying logo that points at what the agent uses. Status text belongs in the notch.
 #[derive(Clone)]
 pub struct CursorAnimator {
     tx: mpsc::Sender<CursorCmd>,
@@ -80,6 +84,11 @@ impl CursorAnimator {
 
     pub(crate) fn trace(&self, ink: Vec<Ink>) {
         let _ = self.tx.send(CursorCmd::Trace(ink));
+    }
+
+    /// Lets the logo float on screen while `mood` says that OpenDive listens or works.
+    pub fn watch(&self, mood: impl Fn() -> Mood + Send + 'static) {
+        let _ = self.tx.send(CursorCmd::Watch(Box::new(mood)));
     }
 
     pub fn hide(&self) {
@@ -154,6 +163,10 @@ pub struct PointerMotion {
     motion: Option<Motion>,
     last: Option<(Point, Instant)>,
     ink: Vec<Ink>,
+    trail: Trail,
+    /// How visible the floating logo was when it left for a target.
+    start_alpha: f32,
+    scale: Option<f32>,
 }
 
 impl PointerMotion {
@@ -193,7 +206,7 @@ impl PointerMotion {
             ripple,
             tracking,
             velocity: (vx * gain, vy * gain),
-            initial_alpha: current.map_or(0., |s| s.alpha),
+            initial_alpha: current.map_or(std::mem::take(&mut self.start_alpha), |s| s.alpha),
         });
     }
 
@@ -242,9 +255,27 @@ impl PointerMotion {
         })
     }
 
+    /// The next flight starts at the floating logo.
+    fn depart_from(&mut self, pos: Point, alpha: f32, now: Instant) {
+        self.last = Some((pos, now));
+        self.start_alpha = alpha;
+    }
+
+    /// Whether the target was reached and the wave after a click is over.
+    fn has_landed(&self, now: Instant) -> bool {
+        if let Some(ink) = self.ink.last() {
+            return now > ink.end() + Duration::from_millis(120);
+        }
+        self.motion.as_ref().is_some_and(|m| {
+            let rest = if m.ripple { 300. } else { 160. };
+            now.saturating_duration_since(m.start).as_secs_f32() * 1000. > m.duration + rest
+        })
+    }
+
     pub fn hide(&mut self) {
         self.motion = None;
         self.ink.clear();
+        self.trail.clear();
     }
 
     pub fn frame(&mut self, now: Instant) -> Option<(i32, i32, Pixmap, f32)> {
@@ -255,13 +286,61 @@ impl PointerMotion {
             return None;
         }
         self.last = Some((sample.pos, now));
-        let frame = pointer_frame(sample.pulse, sample.velocity)?;
+        self.trail.push(sample.pos, now);
+        let look = Look::diving(sample.pulse, sample.velocity, self.scale.unwrap_or(1.));
+        let (frame, tip) = flier::draw(look, &self.trail.tail())?;
         Some((
-            sample.pos.0.round() as i32 - TIP,
-            sample.pos.1.round() as i32 - TIP,
+            (sample.pos.0 - tip.0).round() as i32,
+            (sample.pos.1 - tip.1).round() as i32,
             frame,
             sample.alpha,
         ))
+    }
+}
+
+/// Follows the floating logo between two targets.
+#[derive(Default)]
+struct Float {
+    hover: Hover,
+    trail: Trail,
+    mood: Mood,
+    /// Where the last target was, and when it was used.
+    rest: Option<(Point, Instant)>,
+    anchor: Option<Point>,
+    looked: Option<Instant>,
+    scale: f32,
+    monitor: (i32, i32, i32, i32),
+}
+
+impl Float {
+    /// The mouse and the voice are looked up 25 times a second, not with every frame.
+    fn look_around(&mut self, now: Instant, mood: Option<&MoodSource>) {
+        let pace = if self.mood == Mood::Away { 90 } else { 40 };
+        if self.looked.is_some_and(|t| now.saturating_duration_since(t) < Duration::from_millis(pace)) {
+            return;
+        }
+        self.looked = Some(now);
+        self.mood = mood.map_or(Mood::Away, |m| m());
+        if self.mood == Mood::Away { return; }
+        // At work it stays where it was last needed. While listening it comes to the mouse.
+        let stay = self.rest.filter(|(_, t)| self.mood == Mood::Working && now.saturating_duration_since(*t) < Duration::from_secs(6));
+        let Some(near) = stay.map(|(p, _)| p).or_else(|| crate::input::cursor_pos().map(|(x, y)| (x as f32, y as f32))) else { return };
+        let monitor = MonitorBinding::from_physical_point(near.0 as i32, near.1 as i32);
+        (self.scale, self.monitor) = (monitor.scale, monitor.monitor_rect);
+        self.anchor = Some(flier::beside(near, self.monitor, self.scale));
+    }
+
+    fn frame(&mut self, now: Instant) -> Option<(i32, i32, Pixmap, f32)> {
+        let anchor = self.anchor?;
+        // It comes out of the notch at the top of the screen.
+        let entry = ((self.monitor.0 + self.monitor.2) as f32 / 2., self.monitor.1 as f32 + 30. * self.scale);
+        let Some((pos, look, alpha)) = self.hover.step(now, self.mood, anchor, entry, self.scale) else {
+            self.trail.clear();
+            return None;
+        };
+        self.trail.push(pos, now);
+        let (frame, tip) = flier::draw(look, &self.trail.tail())?;
+        Some(((pos.0 - tip.0).round() as i32, (pos.1 - tip.1).round() as i32, frame, alpha))
     }
 }
 
@@ -272,12 +351,14 @@ fn run_overlay_loop(
 ) -> Result<()> {
     let panel = Panel::new("OpenDiveCursorOverlayClass", "OpenDive Cursor")?;
     let mut pointer = PointerMotion::default();
+    let mut float = Float { scale: 1., ..Default::default() };
+    let mut mood: Option<MoodSource> = None;
     let mut visible = false;
     let mut next_frame = Instant::now();
     let mut pending = None;
     'worker: loop {
         pump_messages();
-        let timeout = if pointer.motion.is_some() || pending.is_some() {
+        let timeout = if pointer.motion.is_some() || pending.is_some() || float.hover.is_visible() {
             next_frame.saturating_duration_since(Instant::now())
         } else {
             Duration::from_millis(100)
@@ -286,9 +367,22 @@ fn run_overlay_loop(
             Err(mpsc::RecvTimeoutError::Disconnected) | Ok(CursorCmd::Shutdown) => break,
             Ok(first) => {
                 for cmd in std::iter::once(first).chain(rx.try_iter().take(256)) {
+                    let now = Instant::now();
+                    if matches!(cmd, CursorCmd::GlideTo { .. } | CursorCmd::Trace(_) | CursorCmd::Follow(..)) {
+                        if let Some(pos) = float.hover.pos {
+                            pointer.depart_from(pos, float.hover.alpha, now);
+                            float.hover = Hover::default();
+                            float.trail.clear();
+                        }
+                    }
                     match cmd {
                         CursorCmd::Shutdown => break 'worker,
+                        CursorCmd::Watch(source) => mood = Some(source),
                         CursorCmd::Hide => {
+                            // At work the logo goes on floating instead of blinking away.
+                            if float.mood != Mood::Away {
+                                hand_over(&mut pointer, &mut float, now);
+                            }
                             pointer.hide();
                             pending = None;
                         }
@@ -298,7 +392,8 @@ fn run_overlay_loop(
                             duration_ms,
                             ripple,
                         } => {
-                            pointer.target(Instant::now(), x, y, duration_ms, ripple);
+                            pointer.scale = Some(MonitorBinding::from_physical_point(x, y).scale);
+                            pointer.target(now, x, y, duration_ms, ripple);
                             pending = None;
                         }
                         CursorCmd::Trace(ink) => {
@@ -311,7 +406,7 @@ fn run_overlay_loop(
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
-        if visible && is_escape_pressed() {
+        if pointer.motion.is_some() && is_escape_pressed() {
             hub.request_cancel();
         }
         let now = Instant::now();
@@ -319,28 +414,55 @@ fn run_overlay_loop(
             pointer = PointerMotion::default();
             pending = None;
         }
-        if pointer.motion.is_some() || pending.is_some() {
-            if now < next_frame {
-                continue;
-            }
+        float.look_around(now, mood.as_ref());
+        if now < next_frame {
+            continue;
+        }
+        let picture = if pointer.motion.is_some() || pending.is_some() {
             if let Some(target) = pending.take() {
                 pointer.retarget(now, target, 0, false, true);
             }
-            if let Some((x, y, frame, alpha)) = pointer.frame(now) {
+            next_frame = now + Duration::from_micros(13_889);
+            if float.mood != Mood::Away && pointer.has_landed(now) {
+                hand_over(&mut pointer, &mut float, now);
+                pointer.hide();
+                float.frame(now)
+            } else {
+                pointer.frame(now)
+            }
+        } else {
+            let picture = float.frame(now);
+            // Floating in place needs no full frame rate.
+            next_frame = now + Duration::from_millis(if float.hover.is_flying() { 14 } else { 33 });
+            picture
+        };
+        match picture {
+            Some((x, y, frame, alpha)) => {
                 panel.present(x, y, &frame, alpha);
                 if !visible {
+                    panel.raise();
                     panel.set_visible(true);
                     visible = true;
                 }
-                next_frame = now + Duration::from_micros(13_889);
             }
-        }
-        if visible && pointer.motion.is_none() {
-            panel.set_visible(false);
-            visible = false;
+            None if visible => {
+                panel.set_visible(false);
+                visible = false;
+            }
+            None => {}
         }
     }
     Ok(())
+}
+
+/// The logo goes on floating from where the flight is right now.
+fn hand_over(pointer: &mut PointerMotion, float: &mut Float, now: Instant) {
+    if let Some(sample) = pointer.sample(now).filter(|s| s.alpha > 0.) {
+        float.rest = Some((sample.pos, now));
+        float.looked = None;
+        float.hover.take_over(sample.pos, sample.velocity, sample.alpha, now);
+        float.trail.clear();
+    }
 }
 
 #[test]
@@ -360,83 +482,6 @@ fn glide_reaches_target_before_pulse_and_fades_even_without_hide() {
     assert_eq!(m.sample(start + Duration::from_millis(180)).pos, m.to);
     assert!(m.sample(start + Duration::from_millis(250)).pulse > 0.);
     assert_eq!(m.sample(start + Duration::from_millis(1100)).alpha, 0.);
-}
-
-/// The hot spot stays at the center of the overlay even during a press or a turn.
-fn pointer_frame(pulse: f32, velocity: (f32, f32)) -> Option<Pixmap> {
-    let mut frame = Pixmap::new((TIP * 2) as u32, (TIP * 2) as u32)?;
-    let (x, y) = (TIP as f32, TIP as f32);
-    let mut paint = Paint::default();
-    if pulse > 0. && pulse < 1. {
-        let radius = 5. + 29. * (1. - (1. - pulse).powi(2));
-        let circle = PathBuilder::from_circle(x, y, radius)?;
-        let fade = (1. - pulse).powi(2);
-        paint.set_color_rgba8(70, 130, 255, (75. * fade) as u8);
-        frame.fill_path(
-            &circle,
-            &paint,
-            FillRule::Winding,
-            Transform::identity(),
-            None,
-        );
-        for (width, color) in [(4., (40, 90, 220, 125.)), (1.9, (176, 215, 255, 255.))] {
-            paint.set_color_rgba8(color.0, color.1, color.2, (color.3 * fade) as u8);
-            frame.stroke_path(
-                &circle,
-                &paint,
-                &Stroke {
-                    width,
-                    ..Default::default()
-                },
-                Transform::identity(),
-                None,
-            );
-        }
-    }
-
-    // Rounded arrow, tilted very slightly into the direction of travel.
-    let mut body = PathBuilder::new();
-    body.move_to(0., 0.);
-    body.cubic_to(-1.8, -1.2, -3., -0.3, -5., 1.4);
-    body.line_to(-21., 15.4);
-    body.cubic_to(-23.1, 17.3, -22., 19.7, -19., 19.5);
-    body.line_to(-11.8, 19.);
-    body.quad_to(-10.4, 18.9, -9.7, 20.2);
-    body.line_to(-6., 27.2);
-    body.cubic_to(-4.8, 29.7, -2., 29.3, -1.6, 26.4);
-    body.line_to(0.9, 3.);
-    body.quad_to(1.1, 0.8, 0., 0.);
-    let path = body.finish()?;
-    let press = (pulse * 2.6).min(1.) * std::f32::consts::PI;
-    let scale = 1. - 0.13 * press.sin();
-    let angle = (velocity.0 * 0.035).clamp(-0.16, 0.16);
-    let (s, c) = angle.sin_cos();
-    let pose = Transform::from_row(scale * c, scale * s, -scale * s, scale * c, x, y);
-    // The fill covers the inner half of the stroke, leaving a fine edge on light surfaces.
-    paint.set_color_rgba8(0, 0, 0, 144);
-    frame.stroke_path(
-        &path,
-        &paint,
-        &Stroke {
-            width: 1.5,
-            ..Default::default()
-        },
-        pose,
-        None,
-    );
-    paint.shader = tiny_skia::LinearGradient::new(
-        tiny_skia::Point::from_xy(-4., 0.),
-        tiny_skia::Point::from_xy(-8., 28.),
-        vec![
-            tiny_skia::GradientStop::new(0., Color::from_rgba8(255, 214, 170, 255)),
-            tiny_skia::GradientStop::new(0.55, Color::from_rgba8(255, 122, 66, 255)),
-            tiny_skia::GradientStop::new(1., Color::from_rgba8(232, 74, 28, 255)),
-        ],
-        tiny_skia::SpreadMode::Pad,
-        Transform::identity(),
-    )?;
-    frame.fill_path(&path, &paint, FillRule::Winding, pose, None);
-    Some(frame)
 }
 
 fn is_escape_pressed() -> bool {
@@ -487,4 +532,58 @@ fn pen_lifts_between_marks_without_drawing_a_connector() {
     assert_eq!(pointer.sample(strokes[1].end()).unwrap().pos, (600., 50.));
     pointer.hide();
     assert!(pointer.frame(between).is_none());
+}
+
+/// Draws a short flight as pictures, to look at the logo without a desktop.
+#[test]
+#[ignore = "Writes pictures to the folder in OPENDIVE_PREVIEW"]
+fn preview() {
+    let folder = std::path::PathBuf::from(std::env::var("OPENDIVE_PREVIEW").unwrap());
+    let start = Instant::now();
+    let (mut pointer, mut float) = (PointerMotion::default(), Float { scale: 1., monitor: (0, 0, 640, 360), ..Default::default() });
+    let far = Some(start + Duration::from_secs(60)); // never look at the real mouse
+    float.looked = far;
+    for i in 0..330u64 {
+        let ms = i * 1000 / 50;
+        let now = start + Duration::from_millis(ms);
+        for (at, x, y) in [(2300, 120, 262), (3300, 470, 120), (3700, 560, 280)] {
+            if ms == at {
+                if let Some(pos) = float.hover.pos {
+                    pointer.depart_from(pos, float.hover.alpha, now);
+                    float.hover = Hover::default();
+                }
+                pointer.target(now, x, y, 220, true);
+                float.anchor = Some(flier::beside((x as f32, y as f32), float.monitor, 1.));
+            }
+        }
+        float.mood = match ms {
+            0..=199 => Mood::Away,
+            200..=2299 => Mood::Listening((ms as f32 / 130.).sin().abs() * 0.8),
+            2300..=5599 => Mood::Working,
+            _ => Mood::Away,
+        };
+        if ms < 2300 { float.anchor = Some(flier::beside((300., 200.), float.monitor, 1.)); }
+        let picture = if pointer.motion.is_some() {
+            if pointer.has_landed(now) {
+                hand_over(&mut pointer, &mut float, now);
+                float.looked = far;
+                pointer.hide();
+                float.frame(now)
+            } else { pointer.frame(now) }
+        } else { float.frame(now) };
+        let mut page = Pixmap::new(640, 360).unwrap();
+        page.fill(tiny_skia::Color::from_rgba8(247, 247, 245, 255));
+        let mut paint = tiny_skia::Paint::default();
+        paint.set_color_rgba8(24, 28, 33, 255);
+        page.fill_rect(tiny_skia::Rect::from_xywh(330., 0., 310., 360.).unwrap(), &paint, Default::default(), None);
+        paint.set_color_rgba8(90, 130, 220, 255);
+        for (x, y) in [(120., 262.), (470., 120.), (560., 280.)] {
+            page.fill_rect(tiny_skia::Rect::from_xywh(x - 34., y - 11., 68., 22.).unwrap(), &paint, Default::default(), None);
+        }
+        if let Some((x, y, frame, alpha)) = picture {
+            let how = tiny_skia::PixmapPaint { opacity: alpha, ..Default::default() };
+            page.draw_pixmap(x, y, frame.as_ref(), &how, Default::default(), None);
+        }
+        page.save_png(folder.join(format!("{i:03}.png"))).unwrap();
+    }
 }
