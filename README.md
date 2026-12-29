@@ -10,7 +10,7 @@ A free, open-source alternative to OpenAI Skydive, written in Rust. Windows firs
 [Deutsch](#deutsch) · [Install](#install) · [Connect Claude](#use-claude-without-an-api-key) · [Other models](#other-models-and-apis) · [Speed](#speed) · [Safety](#safety)
 </div>
 
-> **Early version.** The automated tests run on Windows, macOS and Linux. The app has not yet been tested widely on real desktops, and the installer is not signed.
+> **Early version.** The automated tests run on Windows, macOS and Linux, including [real programs on a Windows desktop](scripts/desktop-test.py). Few people have used the app so far, and the installer is not signed.
 
 Say “Open YouTube and find a guitar tutorial”. OpenDive starts opening YouTube while you are still speaking, reads the controls on the screen, and clicks and types for you. Press **Esc** to stop it.
 
@@ -85,6 +85,17 @@ They are stored as readable JSON in `shortcuts.json` next to the settings.
 ```sh
 opendive speak "Öffne YouTube und such nach Katzen und dann öffne den Rechner"
 ```
+
+Measured on a Windows desktop at GitHub with a simulated voice (150 words per minute, 0.3 s for recognition), no model:
+
+| “Öffne Wikipedia · und such nach Berlin · und dann scroll runter” | Started after |
+| --- | ---: |
+| Wikipedia opens | 1.5 s |
+| The search runs | 3.5 s |
+| *The speaker finishes* | *4.0 s* |
+| The page scrolls | 4.5 s |
+
+With a real recording, speech recognition on that slow computer adds up to about 2 s to longer sentences.
 
 Most of the waiting in computer control is model round trips, so OpenDive avoids them:
 
