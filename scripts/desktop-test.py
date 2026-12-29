@@ -245,6 +245,22 @@ def spoken_web(c):
     assert "Berlin" in text, text[:900]
 
 
+def ahead(c):
+    """A task only a model can plan. Its first part must be done before the sentence is over."""
+    folder = os.path.join(OUT, "claude")
+    os.makedirs(folder, exist_ok=True)
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mock-claude.py")
+    with open(os.path.join(folder, "claude.cmd"), "w") as f:
+        f.write(f'@"{sys.executable}" -u "{script}"\n')
+    path, os.environ["PATH"] = os.environ["PATH"], folder + os.pathsep + os.environ["PATH"]
+    try:
+        out = speak("Finde heraus wie hoch der Eiffelturm ist und zeig mir dann Hotels in der Nähe", "--provider", "claude", "--model", "auto")
+    finally:
+        os.environ["PATH"] = path
+    assert "while speaking" in out and "hotels+eiffelturm" in out and "330 m" in out, out
+    c.look("ahead")
+
+
 def everyday(c):
     """Everyday requests that need no model."""
     import winreg
@@ -319,7 +335,7 @@ def main():
     c = Client(sys.argv[1])
     c.look("start")
     results = []
-    for test in (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web, everyday, logo, *(heard_web, heard_sum) * 3):  # what is heard differs each time
+    for test in (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web, ahead, everyday, logo, *(heard_web, heard_sum) * 3):  # what is heard differs each time
         start = time.time()
         try:
             test(c)
