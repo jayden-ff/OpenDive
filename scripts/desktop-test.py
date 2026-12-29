@@ -3,6 +3,7 @@
 python scripts/desktop-test.py path/to/opendive.exe results
 """
 
+import ctypes
 import base64
 import http.server
 import json
@@ -138,8 +139,12 @@ def old_document(c):
     subprocess.Popen(["mspaint"])
     for _ in range(40):
         time.sleep(0.5)
-        if "mspaint" in c.look("paint-in-front").split("OPEN:")[0]:
+        # Asked from Windows itself, because OpenDive must not have seen Paint yet.
+        title = ctypes.create_unicode_buffer(200)
+        ctypes.windll.user32.GetWindowTextW(ctypes.windll.user32.GetForegroundWindow(), title, 200)
+        if "Paint" in title.value:
             break
+    time.sleep(0.5)
     _, text, error = c.call("desktop_run", dict(steps=[dict(tool="type_text", args=dict(text="Berlin"))]), "other-window")
     assert error and "in front now" in text, text[:600]
     assert read(path) == "do not touch"
