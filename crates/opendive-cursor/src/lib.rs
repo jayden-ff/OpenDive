@@ -8,6 +8,7 @@ mod flier;
 pub mod input;
 pub mod lens;
 pub mod overlay;
+mod stage;
 pub mod pace;
 #[cfg(windows)]
 mod panel;
