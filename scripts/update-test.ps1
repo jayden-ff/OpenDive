@@ -1,4 +1,4 @@
-# Installs an older release, lets it find the newest one by itself, quits it, and checks what is installed then.
+# Installs an older release, lets it find the newest one by itself, presses its update button, and checks what runs then.
 param([string]$From = 'v0.3.0')
 $ErrorActionPreference = 'Stop'
 $setup = Join-Path $env:RUNNER_TEMP 'OpenDive-Setup.exe'
@@ -19,11 +19,38 @@ foreach ($i in 1..120) {
 }
 if (-not $file) { throw 'The update was not downloaded' }
 "Downloaded after start: $($file.FullName)"
-Start-Sleep 3
-# The same as closing the window.
-Get-Process opendive | ForEach-Object { "Close $($_.Id): $($_.CloseMainWindow())" }
-foreach ($i in 1..30) { Start-Sleep 1; if (-not (Get-Process opendive -ErrorAction Ignore)) { break } }
+
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$ui = [System.Windows.Automation.AutomationElement]
+function Find-Buttons {
+    $kind = [System.Windows.Automation.PropertyCondition]::new($ui::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+    foreach ($process in Get-Process opendive -ErrorAction Ignore) {
+        $own = [System.Windows.Automation.PropertyCondition]::new($ui::ProcessIdProperty, $process.Id)
+        foreach ($window in $ui::RootElement.FindAll('Children', $own)) { $window.FindAll('Descendants', $kind) }
+    }
+}
+# From 0.4.0 on one button does it. Before that, "Update ready" leads to the page with the button. The others skip the introduction.
+$wanted = 'Restart and update', 'Install and restart', 'Update ready', 'Skip', 'Not now', 'Skip setup', 'Continue', 'Get started', 'Next', 'Done', 'Finish'
+$old = (Get-Process opendive).Id
+$seen = ''
+foreach ($i in 1..40) {
+    Start-Sleep 2
+    $new = Get-Process opendive -ErrorAction Ignore | Where-Object Id -notin $old
+    if ($new) { "Restarted by itself as $($new.Id)"; break }
+    $buttons = @(Find-Buttons)
+    $names = ($buttons | ForEach-Object { $_.Current.Name }) -join ' | '
+    if ($names -ne $seen) { "Buttons: $names"; $seen = $names }
+    foreach ($name in $wanted) {
+        $button = $buttons | Where-Object { $_.Current.Name -eq $name -and $_.Current.IsEnabled } | Select-Object -First 1
+        if (-not $button) { continue }
+        "Press: $name"
+        try { $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } catch { "$_" }
+        break
+    }
+}
+Start-Sleep 5
 $now = "v" + (& $app --version).Split(' ')[1]
-"Installed now: $now"
+"Installed now: $now, running: $(@(Get-Process opendive -ErrorAction Ignore).Count)"
 if ($now -ne $latest) { throw "Expected $latest" }
+if (-not (Get-Process opendive -ErrorAction Ignore)) { throw 'It did not start again' }
 'UPDATE PASS'
