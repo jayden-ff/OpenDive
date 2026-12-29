@@ -227,6 +227,7 @@ pub struct CompanionState {
     network_checking: bool,
     network_summary: Option<String>,
     preview_startup: Option<ProviderKind>,
+    preview_update: bool,
     active_lens_label: Option<String>,
     /// Speech model picked in Settings. It becomes active once its file is installed.
     speech_model: SpeechModel,
@@ -306,6 +307,7 @@ impl CompanionState {
             network_checking: false,
             network_summary: None,
             preview_startup: None,
+            preview_update: false,
             active_lens_label: None,
             speech_model: SpeechModel::from_path(&cfg.voice.stt_model_path),
             speech_installed: SpeechModel::from_path(&cfg.voice.stt_model_path).installed_path().is_some(),
@@ -466,6 +468,7 @@ impl CompanionState {
             network_checking: false,
             network_summary: Some("Online · 24 ms".into()),
             preview_startup: None,
+            preview_update: false,
             active_lens_label: None,
             speech_model: SpeechModel::Cohere2Nano,
             speech_installed: true,
@@ -796,6 +799,18 @@ impl CompanionState {
                 s.update_status = result.unwrap_or_else(|e| format!("Check failed · {e}"));
             });
         });
+    }
+
+    /// A newer version is downloaded and checked. It only needs a restart.
+    fn update_ready(&self) -> bool {
+        self.preview_update || crate::updates::ready()
+    }
+
+    /// Something runs that a restart would cut off.
+    fn restart_blocked(&self) -> bool {
+        self.live_status.running || self.voice_ui.listening || self.test_running || self.connecting.is_some()
+            || self.installing.is_some() || self.onejev_installing.is_some() || self.reflex_installing.is_some()
+            || self.ultra_fast_installing.is_some()
     }
 
     fn restart_for_update(&mut self) {
@@ -1411,6 +1426,9 @@ pub fn view(s: &CompanionState, cx: &mut Cx<CompanionState>) -> El {
             return content.child(shell::build_sidebar(s, &k, false, false).w_full().grow(1.).shrink().min_h(0.));
         }
     }
+    if s.update_ready() {
+        content = content.child(shell::update_notice(s, &k, layout.stack));
+    }
     if let Some(banner) = welcome::speech_model_banner(s, &k) {
         content = content.child(banner);
     }
@@ -1874,6 +1892,10 @@ pub fn render_headless_snap(out_path: &str, tab: ActiveTab, screen: &str) -> any
             state.model_edit = TextEdit::new("gpt-6-luna");
             state.cfg_snapshot.set_ultra_fast_mode(true);
         }
+        "update" => {
+            state.runs.clear();
+            state.preview_update = true;
+        }
         "listening" => {
             state.runs.clear();
             state.live_status.running = false;
@@ -2171,6 +2193,29 @@ mod tests {
                     assert!(el.rect[1] + el.rect[3] <= notice.rect[1], "{size:?} {:?}", el.key);
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_downloaded_update_offers_a_restart_on_every_page_but_never_during_a_task() {
+        for size in [(1140., 720.), (390., 700.)] {
+            let mut state = CompanionState::preview_demo();
+            let mut rt = preview_runtime(state, size, 1.);
+            rt.frame(0.);
+            assert!(rt.find("update-notice").is_none());
+            state = CompanionState::preview_demo();
+            state.preview_update = true;
+            rt = preview_runtime(state, size, 1.);
+            for tab in [ActiveTab::Timeline, ActiveTab::Models] {
+                rt.update(move |s, _| s.tab = tab);
+                rt.frame(0.1);
+                assert!(rt.find("btn-restart-update").is_some());
+            }
+            assert!(!rt.state.restart_blocked());
+            rt.update(|s, _| s.live_status.running = true);
+            rt.frame(0.2);
+            assert!(rt.state.restart_blocked());
+            assert!(rt.find("update-notice").is_some());
         }
     }
 

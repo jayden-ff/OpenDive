@@ -246,16 +246,8 @@ pub(super) fn build_sidebar(s: &CompanionState, k: &Kit, blurred: bool, has_titl
         .child(el().grow(1.))
         .child(icon(&ICON_EXTERNAL, 13.).color(text_dim()));
 
-    let mut footer = col().w_full().px(12.).pt(8.).pb(12.).gap(5.)
+    let footer = col().w_full().px(12.).pt(8.).pb(12.).gap(5.)
         .border_sides([1., 0., 0., 0.], border_subtle());
-    if crate::updates::ready() {
-        footer = footer.child(Button::new("Update ready")
-            .on_press(|s: &mut CompanionState| {
-                s.menu_open = false;
-                s.tab = ActiveTab::Models;
-                s.settings_page = 4;
-            }).build(k).key("show-updates"));
-    }
     let footer = footer.child(ultra_button).child(shortcut_button).child(model).child(feedback_button);
 
     let sidebar = if blurred && cfg!(target_os = "macos") {
@@ -306,4 +298,23 @@ pub(super) fn ultra_shortcut(s: &CompanionState, k: &Kit, key: &'static str) -> 
             .a11y_hidden()
             .child(icon(&ICON_BOLT, 17.).color(ink))
             .child(text("Ultra-fast").font(ui_style(13., 500.)).color(ink)))
+}
+
+/// Stands above every page once a new version is downloaded, so nobody has to look for it in Settings.
+pub(super) fn update_notice(s: &CompanionState, k: &Kit, stack: bool) -> El {
+    let blocked = s.restart_blocked();
+    let line = if blocked { "You can restart once this task is done and the microphone is off." }
+        else { "Restarting takes a few seconds. Your settings stay." };
+    let words = col().grow(1.).shrink().min_w(0.).gap(1.)
+        .child(text("A new version is ready").font(ui_style(15., 620.).lh(20.)).color(text_primary()).truncate())
+        .child(text(line).font(ui_style(13.5, 430.).lh(18.)).color(text_muted()).wrap().w_full());
+    let button = Button::new(if stack { "Restart" } else { "Restart and update" })
+        .variant(ButtonVariant::Contrast).control_size(ControlSize::Large).disabled(blocked)
+        .on_press(|s: &mut CompanionState| s.restart_for_update()).build(k).key("btn-restart-update");
+    row().key("update-notice").role("status").label("A new version is ready").w_full()
+        .px(if stack { 16. } else { 32. }).py(11.).gap(14.).items_center()
+        .fill(bg_elevated())
+        .child(icon(&ICON_ARROW, 20.).color(acting()))
+        .child(words).child(button)
+        .transition(rune::Transition::offset(0., -16.).combined(rune::Transition::opacity()))
 }
