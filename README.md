@@ -131,6 +131,8 @@ Measured on Linux with a simulated voice (150 words per minute) and a stand-in f
 | Same sentence: hotels open | 8.1–8.8 s | 7.7 s |
 | “Ich brauche einen günstigen Flug von Köln nach Rom im März” (4.4 s): flights open | 7.0–7.1 s | 6.0 s |
 
+On a Windows desktop at GitHub, with the same voice and stand-in, the search for the Eiffel Tower opened after 4.7 s and the hotels after 7.7 s.
+
 This uses more of your plan's limits, at most 9 short requests for one sentence. Turn it off with **Settings → Model → Plan while you speak**. It works with Claude Code only so far.
 
 With a real German recording and the real recognizer on that computer, without a graphics card, Wikipedia opens after 1.1–1.2 s. A sentence with three parts that takes 3.3 s to say is done after 4.6–5.1 s.
