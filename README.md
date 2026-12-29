@@ -14,6 +14,12 @@ A free, open-source alternative to OpenAI Skydive, written in Rust. Windows firs
 
 Say “Open YouTube and find a guitar tutorial”. OpenDive starts opening YouTube while you are still speaking, reads the controls on the screen, and clicks and types for you. Press **Esc** to stop it.
 
+<div align="center">
+<img src="assets/flying-logo.gif" width="480" alt="The OpenDive logo flies to a button, clicks it and flies on to the next one">
+</div>
+
+A small logo flies along and shows where OpenDive clicks, listens and works. Clicks go through it, and you can turn it off with **Flying logo** in the settings.
+
 ## Install
 
 **Windows:** download `OpenDive-Setup.exe` from [Releases](https://github.com/jayden-ff/OpenDive/releases) and open it. Windows SmartScreen warns about unsigned apps. Compare the SHA-256 on the release page first if you want to be sure.
@@ -65,6 +71,22 @@ API keys are stored in OpenDive's local configuration file. Keep that file priva
 ```
 
 A key is optional for addresses you enter yourself.
+
+## Everyday requests without a model
+
+These run directly on your computer, in German and English, and also as parts of a longer sentence:
+
+| | Say, for example |
+| --- | --- |
+| Sound and screen | “Volume to 30 percent” · „Mach den Ton aus“ · „Mach den Bildschirm heller“ · “Dark mode on” |
+| Windows | „Schieb das Fenster nach links“ · „Zeig den Desktop“ · „Mach einen Screenshot“ · „Sperr den Computer“ |
+| Timers | “Remind me in 10 minutes about the pizza” · „Stell einen Timer auf 5 Minuten“ |
+| Web | „Spiel Bohemian Rhapsody auf YouTube“ · „Wie wird das Wetter morgen in Köln?“ · „Route nach Hamburg“ · „Übersetze Guten Morgen auf Spanisch“ |
+| Start something | „Öffne die Bluetooth-Einstellungen“ · „Neues Dokument“ · „Neue Mail“ · „Öffne spiegel.de“ |
+| Answers | „Was ist 15 Prozent von 80?“ · „Wie spät ist es?“ |
+| Dictation | „Diktiere Wir sehen uns morgen“ types into the text field you are in |
+
+Volume, brightness, dark mode and locking work on Windows only.
 
 ## Shortcuts: do it once, repeat it without a model
 
@@ -142,7 +164,7 @@ cargo test --locked --workspace
 
 ## Credits and license
 
-[MIT](LICENSE). OpenDive is based on [BUA Dive](https://github.com/AliSharjeell/BUADive) by Ali Sharjeel, which did most of the groundwork. OpenDive adds batched actions and screenshots over MCP, Claude Desktop setup, acting on sentences while they are spoken, German voice commands, shortcuts and safeguards for typing.
+[MIT](LICENSE). OpenDive is based on [BUA Dive](https://github.com/AliSharjeell/BUADive) by Ali Sharjeel, which did most of the groundwork. OpenDive adds batched actions and screenshots over MCP, Claude Desktop setup, acting on sentences while they are spoken, everyday requests without a model, the flying logo, German voice commands, shortcuts and safeguards for typing.
 
 OpenDive is not affiliated with OpenAI or Anthropic. Other projects also use the name OpenDive.
 
@@ -159,4 +181,4 @@ OpenDive steuert deinen Computer per Sprache oder Text, mit der KI, die du schon
 
 OpenDive handelt schon, während du sprichst: Bei „Öffne YouTube und such nach Katzen und dann öffne den Rechner“ startet jeder Teil, sobald der nächste beginnt.
 
-Ohne Modell und damit sofort gehen zum Beispiel „Öffne den Taschenrechner“, „Scroll runter“, „Tab schließen“ und „Mach YouTube auf“.
+Ohne Modell und damit sofort gehen zum Beispiel „Öffne den Taschenrechner“, „Scroll runter“, „Tab schließen“, „Mach den Ton aus“, „Stell einen Timer auf 5 Minuten“ und „Spiel Bohemian Rhapsody auf YouTube“. Ein kleines Logo fliegt mit und zeigt, wo OpenDive gerade arbeitet.
