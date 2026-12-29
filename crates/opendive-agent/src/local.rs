@@ -590,7 +590,9 @@ fn instant_nav_hotkey(cmd: &str) -> Option<(&'static str, Value)> {
         "reopen tab" | "reopen closed tab" | "reopen last tab" => {
             Some(("hotkey", json!({"keys": key("shift+t")})))
         }
-        "undo" | "undo that" | "undo last" | "undo it" => Some(("hotkey", json!({"keys": key("z")}))),
+        // Takes back what OpenDive did last. Without that it is Ctrl+Z.
+        "undo" | "undo that" | "undo last" | "undo it" | "undo what you did" => Some(("undo", json!({}))),
+        "undo everything" | "undo all" => Some(("undo", json!({"all": true}))),
         "redo" | "redo that" | "redo it" => Some(("hotkey", json!({"keys": REDO}))),
         "copy" | "copy that" | "copy this" | "copy it" => Some(("hotkey", json!({"keys": key("c")}))),
         "paste" | "paste it" | "paste that" | "paste here" => Some(("hotkey", json!({"keys": key("v")}))),
@@ -1561,7 +1563,7 @@ mod tests {
         assert_eq!(bare_li.args["fallback_url"], "https://www.linkedin.com/");
 
         // Instant <20ms mini-actions (edit, zoom, tabs, scroll, volume, media)
-        assert_eq!(early_launch(&final_ev("Undo"), None).unwrap().args["keys"], key("z"));
+        assert_eq!(early_launch(&final_ev("Undo"), None).unwrap().tool, "undo");
         assert_eq!(early_launch(&final_ev("Redo that"), None).unwrap().args["keys"], REDO);
         assert_eq!(early_launch(&final_ev("Copy that"), None).unwrap().args["keys"], key("c"));
         assert_eq!(early_launch(&final_ev("Paste here"), None).unwrap().args["keys"], key("v"));

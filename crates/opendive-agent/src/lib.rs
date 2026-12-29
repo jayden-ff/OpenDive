@@ -39,6 +39,7 @@ pub mod system;
 pub mod task_record;
 pub mod thought_spec;
 pub mod tictactoe;
+pub mod undo;
 pub mod verify;
 
 pub use arena::{run_dive_arena, ArenaReport, ArenaScenarioOutcome};

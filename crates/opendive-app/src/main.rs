@@ -102,6 +102,9 @@ enum Commands {
         provider: Option<String>,
         #[arg(long)]
         model: Option<String>,
+        /// Do not wait for the end of the sentence before typing, and do not ask
+        #[arg(long)]
+        at_once: bool,
     },
     /// Inspect foreground window accessibility DOM + estimated token count
     UiaDump {
@@ -298,8 +301,8 @@ fn main() -> Result<()> {
             steer_delay_ms,
             trace_out,
         )),
-        Commands::Speak { text, wav, words_per_minute, provider, model } =>
-            run_desktop_task(&rt, speak(text, wav, words_per_minute, provider, model)),
+        Commands::Speak { text, wav, words_per_minute, provider, model, at_once } =>
+            run_desktop_task(&rt, speak(text, wav, words_per_minute, provider, model, at_once)),
         Commands::UiaDump { max_nodes } => rt.block_on(run_uia_dump(max_nodes)),
         Commands::Providers { discover } => rt.block_on(run_providers_probe(discover)),
         Commands::TestStt { wav, model } => run_test_stt(wav, model),
@@ -948,8 +951,9 @@ async fn run_cli_task(
 /// The recognizer needs about this long until a spoken word arrives as text.
 const RECOGNITION_MS: u64 = 300;
 
-async fn speak(text: String, wav: Option<String>, words_per_minute: u64, provider: Option<String>, model: Option<String>) -> Result<()> {
+async fn speak(text: String, wav: Option<String>, words_per_minute: u64, provider: Option<String>, model: Option<String>, at_once: bool) -> Result<()> {
     let mut cfg = AppConfig::load();
+    cfg.confirm_dialog_enabled &= !at_once;
     if let Some(p) = provider.and_then(|s| ProviderKind::from_id(&s)) {
         cfg.provider = p;
     }

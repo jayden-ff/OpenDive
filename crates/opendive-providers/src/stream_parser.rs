@@ -589,6 +589,7 @@ pub fn is_allowed_tool(tool: &str) -> bool {
             | "annotate_screen"
             | "highlight"
             | "clear_annotations"
+            | "undo"
             | "app_control"
             | "system"
             | "wait"

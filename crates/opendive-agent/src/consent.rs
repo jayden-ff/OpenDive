@@ -52,7 +52,7 @@ pub(crate) fn approval_label(
         // Safe explicit allowlist (#62): read-only observation, navigation, canvas, and non-exfiltrating tools.
         "wait" | "watch_dom" | "inspect" | "list_windows" | "list_apps" | "list_files"
         | "scroll" | "drag" | "relative_move" | "draw_strokes" | "annotate_screen" | "highlight"
-        | "clear_annotations" | "show_numbers" | "hide_numbers" | "memory_search"
+        | "clear_annotations" | "undo" | "show_numbers" | "hide_numbers" | "memory_search"
         | "memory_read" | "memory_save" | "app_control" | "system" | "done" | "switch_tab"
         | "screenshot" | "snippet" | "clipboard_write" | "escape" => None,
         // Hardened high-risk tools (#62): gate dangerous URI schemes, executable paths, shell
@@ -304,6 +304,17 @@ mod tests {
 
     fn ask(tool: &str, args: Value, snap: &UiSnapshot) -> Option<String> {
         approval_label(tool, &args, Some(snap), None)
+    }
+
+    /// `cargo test --release -p opendive-agent --lib how_long -- --ignored --nocapture`
+    #[test]
+    #[ignore = "Measures the time of one check"]
+    fn how_long_a_check_takes() {
+        let s = snap("Shop", (0..90).map(|i| node(&format!("e{i}"), "btn", &format!("Button number {i}"), i * 100)).collect());
+        let args = [json!({"id": "e80"}), json!({"x": 8040, "y": 20}), json!({"name": "Button number 80"})];
+        let start = std::time::Instant::now();
+        for i in 0..3000 { std::hint::black_box(ask("click", args[i % 3].clone(), &s)); }
+        println!("{:?} per check", start.elapsed() / 3000);
     }
 
     #[test]

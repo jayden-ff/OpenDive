@@ -56,6 +56,19 @@ pub(crate) async fn run(args: &Value) -> Result<String> {
     }
 }
 
+/// The arguments that bring back what `args` is about to change.
+pub(crate) fn earlier(args: &Value) -> Option<Value> {
+    use serde_json::json;
+    match args["action"].as_str()? {
+        "volume" => platform::sound().ok().map(|(level, _)| json!({"action": "volume", "level": level})),
+        "mute" => platform::sound().ok().map(|(_, muted)| json!({"action": "mute", "on": muted})),
+        "theme" => platform::is_dark().map(|dark| json!({"action": "theme", "dark": dark})),
+        "brightness" => args["change"].as_i64().map(|by| json!({"action": "brightness", "change": -by})),
+        "timer" if args["cancel"] != true => Some(json!({"action": "timer", "cancel": true})),
+        _ => None,
+    }
+}
+
 fn spoken(seconds: u64) -> String {
     let (h, m, s) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
     [(h, "h"), (m, "min"), (s, "s")].iter().filter(|(n, _)| *n > 0).map(|(n, u)| format!("{n} {u}")).collect::<Vec<_>>().join(" ")
@@ -88,7 +101,7 @@ mod platform {
     use windows::Win32::Media::Audio::{IMMDeviceEnumerator, MMDeviceEnumerator, eConsole, eRender};
     use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx};
     use windows::Win32::System::Diagnostics::Debug::MessageBeep;
-    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_DWORD, RegSetKeyValueW};
+    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_DWORD, RRF_RT_REG_DWORD, RegGetValueW, RegSetKeyValueW};
     use windows::Win32::System::Shutdown::LockWorkStation;
     use windows::Win32::UI::WindowsAndMessaging::{
         HWND_BROADCAST, MB_ICONINFORMATION, MB_SETFOREGROUND, MB_TOPMOST, MessageBoxW, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_SETTINGCHANGE,
@@ -112,6 +125,21 @@ mod platform {
             speaker.SetMute(level == 0, std::ptr::null())?;
         }
         Ok(())
+    }
+
+    /// The volume in percent, and whether it is muted.
+    pub fn sound() -> Result<(u8, bool)> {
+        let speaker = endpoint()?;
+        unsafe { Ok(((speaker.GetMasterVolumeLevelScalar()? * 100.).round() as u8, speaker.GetMute()?.as_bool())) }
+    }
+
+    pub fn is_dark() -> Option<bool> {
+        let (mut light, mut size) = (0u32, 4u32);
+        unsafe {
+            RegGetValueW(HKEY_CURRENT_USER, w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"), w!("AppsUseLightTheme"),
+                RRF_RT_REG_DWORD, None, Some(std::ptr::from_mut(&mut light).cast()), Some(&mut size)).ok().ok()?;
+        }
+        Some(light == 0)
     }
 
     pub fn mute(on: bool) -> Result<()> {
@@ -183,6 +211,8 @@ mod platform {
     }
     pub fn volume(_: u8) -> Result<()> { missing() }
     pub fn mute(_: bool) -> Result<()> { missing() }
+    pub fn sound() -> Result<(u8, bool)> { missing() }
+    pub fn is_dark() -> Option<bool> { None }
     pub fn brightness(_: Option<u8>, _: i64) -> Result<u8> { missing() }
     pub fn theme(_: bool) -> Result<()> { missing() }
     pub fn lock() -> Result<()> { missing() }

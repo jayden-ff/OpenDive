@@ -188,8 +188,8 @@ pub(super) fn control_settings(s: &CompanionState, k: &Kit, stack: bool) -> El {
     );
     let safety = section_card("Permissions and network", col().w_full().gap(10.)
             .child(toggle_row(
-                "Bypass action permissions",
-                "Allow sending, posting, commenting and deleting without asking first.",
+                "Act at once, without asking",
+                "Types and clicks while you are still speaking, and sends, buys or deletes without a question. Say \"undo that\" to take back what can be taken back.",
                 !s.cfg_snapshot.confirm_dialog_enabled,
                 "sw-confirm-dlg",
                 |s: &mut CompanionState| {

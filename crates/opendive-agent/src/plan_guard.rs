@@ -382,6 +382,30 @@ pub fn is_safe_early_stream_action(step: &PlannedStep, snap: Option<&UiSnapshot>
     false
 }
 
+/// The same without the wait for the end of the sentence, once the user has turned the questions off.
+/// The target must still be on the screen, because a step that misses costs more time than it saves.
+pub fn can_act_at_once(step: &PlannedStep, snap: Option<&UiSnapshot>) -> bool {
+    if is_safe_early_stream_action(step, snap) {
+        return true;
+    }
+    let Some(snap) = snap else { return false };
+    let (id, name) = (step.args["id"].as_str(), step.args["name"].as_str());
+    let there = |node: Option<&opendive_uia::UiNode>| node.is_some_and(|n| n.is_enabled && !n.is_protected);
+    match step.tool.as_str() {
+        "click" | "toggle" | "select" | "expand" => (id.is_some() || name.is_some()) && there(snap.find_node(id, name)),
+        "type_text" if id.is_some() || name.is_some() => there(snap.find_field(id, name)),
+        "type_text" => there(snap.nodes.iter().rfind(|n| n.has_focus && matches!(n.role.as_str(), "edit" | "doc" | "combo"))),
+        "hotkey" | "window_control" | "system" => true,
+        _ => false,
+    }
+}
+
+/// Whether more words could still change what the step does, so that being sure is not enough.
+pub fn grows_with_the_sentence(step: &PlannedStep) -> bool {
+    !opendive_providers::is_reversible_early_stream_tool(&step.tool, &step.args) && step.tool != "click"
+        || opendive_providers::is_consequential_step(&step.tool, &step.args)
+}
+
 /// True when `step` can open, close, or switch the foreground window.
 pub fn step_can_change_window(step: &PlannedStep) -> bool {
     match step.tool.as_str() {

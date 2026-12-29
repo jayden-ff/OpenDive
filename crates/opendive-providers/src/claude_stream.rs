@@ -65,8 +65,14 @@ impl LiveClaudeProcess {
         let cwd = std::env::temp_dir().join("opendive-claude-cwd");
         let _ = std::fs::create_dir_all(&cwd);
 
+        // Hooks of the user run for every request and can take longer than the model. They are made for
+        // coding, like CLAUDE.md, whose text would come along each time. Login and network settings stay.
+        let settings = cwd.join("opendive-settings.json");
+        let _ = std::fs::write(&settings, r#"{"disableAllHooks":true}"#);
+
         let exe = &client.exe;
-        let args = build_claude_stream_args(model, effort);
+        let mut args = build_claude_stream_args(model, effort);
+        args.extend(["--settings".into(), settings.to_string_lossy().into_owned()]);
         let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
         let mut cmd = spawn_cli_command(exe, &arg_refs);
         if client.isolated {
@@ -81,6 +87,7 @@ impl LiveClaudeProcess {
             cmd.env_clear()
                 .envs(account_env(&ProviderKind::Claude, client.account)?);
         }
+        cmd.env("CLAUDE_CODE_DISABLE_CLAUDE_MDS", "1");
         if effort == ReasoningEffort::None {
             cmd.env("MAX_THINKING_TOKENS", "0");
         }
@@ -822,6 +829,9 @@ for line in sys.stdin:
                 let reply = client.send_turn(&request, None).await.unwrap();
                 let args: Vec<String> = serde_json::from_str(&reply.raw_text).unwrap();
                 let mut expected = build_claude_stream_args(model, request.effort);
+                let settings = std::env::temp_dir().join("opendive-claude-cwd/opendive-settings.json");
+                assert_eq!(std::fs::read_to_string(&settings).unwrap(), r#"{"disableAllHooks":true}"#);
+                expected.extend(["--settings".into(), settings.to_string_lossy().into_owned()]);
                 if isolated {
                     expected.push("--safe-mode".into());
                 }

@@ -428,6 +428,7 @@ impl AgentHarness {
             &input.text, cfg.provider.id(), &cfg.model, cfg.reasoning_effort.as_str(),
         )), 0));
         *guard_run_id.write() = Some(run_id.clone());
+        self.executor.undo_log.begin();
         let attempt_id = self.traces.start_attempt(
             &run_id,
             CorrelationIds {
@@ -1271,8 +1272,14 @@ impl AgentHarness {
                         verification_state = VerificationState::Executed;
                         // An answer must be read. Everything else is visible anyway.
                         let answers: Vec<&str> = chain_done.iter().filter(|s| s.tool == "answer").filter_map(|s| s.args["text"].as_str()).collect();
-                        final_quiet = answers.is_empty();
-                        final_summary = if answers.is_empty() { chain_log.join("\n") } else { answers.join("\n") };
+                        // What could not be taken back must be read as well.
+                        let kept = chain_log.iter().rfind(|line| line.contains("Cannot be undone"));
+                        final_quiet = answers.is_empty() && kept.is_none();
+                        final_summary = match kept {
+                            Some(line) => line.rsplit_once(" (").map_or(line.as_str(), |(said, _)| said).to_string(),
+                            None if answers.is_empty() => chain_log.join("\n"),
+                            None => answers.join("\n"),
+                        };
                         self.traces.push_event(&run_id, TraceEvent::new(step, TraceEventKind::RunCompleted,
                             "Done", &final_summary).with_duration(started.elapsed().as_millis() as u64));
                         break 'planning;
@@ -3497,6 +3504,8 @@ impl AgentHarness {
             let mut stream_guard = crate::plan_guard::WindowPinnedStreamGuard::new(
                 last_snap.as_ref().map_or(0, |s| s.window.hwnd),
             );
+            // Documents that come up later may hold something the model has not seen.
+            let planned_on = if cfg.confirm_dialog_enabled { None } else { last_snap.clone() };
             let provider_started = Instant::now();
             let slow_turn = tokio::time::sleep(std::time::Duration::from_secs(6));
             tokio::pin!(slow_turn);
@@ -3548,7 +3557,10 @@ impl AgentHarness {
                             && !self.hub.is_paused() && steer_rx.is_empty();
                         #[cfg(not(target_os = "linux"))]
                         let game_direction = false;
-                        if s_act.is_consequential
+                        let at_once = !cfg.confirm_dialog_enabled && input.is_final && model_ready
+                            && last_snap.as_ref().is_some_and(|now| crate::guard::DocumentGuard::default()
+                                .check(planned_on.as_ref(), now, &s_act.step.tool, &s_act.step.args).is_ok());
+                        if s_act.is_consequential && !at_once
                             || streamed_in_turn >= MAX_STREAMED_CHAIN
                             || crate::plan_guard::blocks_click_for_highlight_goal(
                                 &input.text,
@@ -3556,10 +3568,11 @@ impl AgentHarness {
                                 last_snap.as_ref(),
                             )
                             .is_some()
-                            || !game_direction && !crate::plan_guard::is_safe_early_stream_action(
-                                &s_act.step,
-                                last_snap.as_ref(),
-                            )
+                            || !game_direction && !if at_once {
+                                crate::plan_guard::can_act_at_once(&s_act.step, last_snap.as_ref())
+                            } else {
+                                crate::plan_guard::is_safe_early_stream_action(&s_act.step, last_snap.as_ref())
+                            }
                             || stream_guard.should_hold_stream_step(&s_act.step)
                         {
                             if s_act.seq != 9001 {
@@ -3647,7 +3660,7 @@ impl AgentHarness {
                             args: &s_act.step.args,
                             bound_window: bound.as_ref(),
                             current_window: current.as_ref(),
-                            consequential_authorized: false,
+                            consequential_authorized: at_once,
                         });
                         if verdict == GateVerdict::Allow {
                             last_streamed_sig = Some(s_sig);
@@ -6287,6 +6300,7 @@ impl AgentHarness {
         // Steps that must not run ahead, because they could change or send something.
         let mut held: Vec<opendive_providers::PlannedStep> = Vec::new();
         let give_up = Duration::from_secs(4);
+        let seen = snap.clone();
         run.end = 'speech: loop {
             let next = if input.is_final { Move::Wait } else { plans.next_move(&input.text) };
             if next != Move::Wait {
@@ -6294,14 +6308,15 @@ impl AgentHarness {
                     plans.stop_oldest();
                 }
                 let report = if run.log.is_empty() { done_before.to_string() } else { [done_before, &done_while_speaking(&run.log)].concat() };
-                let request = self.draft_request(cfg, input, context, &report, plans.latest_step(), snap.as_ref());
+                let part = if input.is_final { &input.text } else { crate::foresight::complete_part(&input.text) };
+                let request = self.draft_request(cfg, part, context, &report, plans.latest_step(), snap.as_ref());
                 let (tx, deltas) = mpsc::unbounded_channel();
                 match providers.think_ahead(&cfg.provider, request, tx).await {
-                    Ok(turn) => plans.add(Draft::new(&input.text, done.len(), turn, deltas)),
+                    Ok(turn) => plans.add(Draft::new(part, done.len(), turn, deltas)),
                     Err(_) => break ChainEnd::Planner,
                 }
             }
-            let ripe = if input.is_final { plans.next_step(&done) } else { plans.agreed(&done) };
+            let ripe = if input.is_final { plans.next_step(&done) } else { plans.agreed(&input.text, &done) };
             if let Some(ripe) = ripe.filter(|s| !held.iter().any(|h| same_step(h, s))) {
                 let began = Instant::now();
                 let result = tokio::select! {
@@ -6311,7 +6326,7 @@ impl AgentHarness {
                         exec_gate.on_cancel();
                         break ChainEnd::Cancelled;
                     }
-                    result = self.foreseen_step(run_id, step, cfg, cancel_epoch, exec_gate, &ripe, &input.text, snap) => result,
+                    result = self.foreseen_step(run_id, step, cfg, cancel_epoch, exec_gate, &ripe, &input.text, seen.as_ref(), snap) => result,
                 };
                 match result {
                     Ok(Some(summary)) => {
@@ -6402,15 +6417,15 @@ impl AgentHarness {
 
     /// Asks for a plan as if the user had finished speaking.
     fn draft_request(
-        &self, cfg: &AppConfig, input: &SteerEvent, context: &str, done: &str, earlier: Option<&opendive_providers::PlannedStep>,
+        &self, cfg: &AppConfig, text: &str, context: &str, done: &str, earlier: Option<&opendive_providers::PlannedStep>,
         snap: Option<&UiSnapshot>,
     ) -> TurnRequest {
         let mut prompt = String::with_capacity(2048);
         #[cfg(target_os = "linux")]
-        if !opendive_voice::audience::addressed(&input.text) {
+        if !opendive_voice::audience::addressed(text) {
             prompt.push_str("This is live microphone speech. Only for clear background conversation or speech to someone else, return exactly {\"ignore\":true}.\n");
         }
-        prompt.push_str(&format!("USER GOAL: {}\n", input.text));
+        prompt.push_str(&format!("USER GOAL: {}\n", text));
         prompt.push_str("[DRAFT]: The user may still be speaking. Plan the words above as a complete request, all steps in order. If they are not a request yet, reply {\"steps\":[]}. Begin a plan with \"sure\": how many of its first steps stay exactly right no matter how the sentence goes on, 0 if more words could still change the first one. Example: {\"sure\":1,\"steps\":[...]}.\n");
         if let Some(step) = earlier {
             prompt.push_str(&format!("The previous draft began with {{\"tool\":\"{}\",\"args\":{}}}. If that is still right, use exactly the same step again.\n", step.tool, step.args));
@@ -6432,7 +6447,7 @@ impl AgentHarness {
         }
         prompt.push_str("\nReply with ONE JSON object for the next action (or {\"done\":\"<verified summary>\"} only after the action actually succeeded):");
         let (process, title) = snap.map_or(("", ""), |s| (s.window.process_name.as_str(), s.window.title.as_str()));
-        let addendum = crate::prompt::lazy_app_addendum(process, title, &input.text);
+        let addendum = crate::prompt::lazy_app_addendum(process, title, text);
         if !addendum.is_empty() {
             prompt.push_str(&format!("\n{addendum}\n"));
         }
@@ -6446,15 +6461,21 @@ impl AgentHarness {
     #[allow(clippy::too_many_arguments)]
     async fn foreseen_step(
         &self, run_id: &str, step: usize, cfg: &AppConfig, cancel_epoch: u64, exec_gate: &mut ExecutionGate,
-        next: &opendive_providers::PlannedStep, goal: &str, snap: &mut Option<UiSnapshot>,
+        next: &opendive_providers::PlannedStep, goal: &str, seen: Option<&UiSnapshot>, snap: &mut Option<UiSnapshot>,
     ) -> anyhow::Result<Option<String>> {
-        if !crate::plan_guard::is_safe_early_stream_action(next, snap.as_ref())
-            || crate::plan_guard::blocks_click_for_highlight_goal(goal, next, snap.as_ref()).is_some()
-            || self.executor.approval_label(&next.tool, &next.args, snap.as_ref()).is_some()
-        {
+        let at_once = !cfg.confirm_dialog_enabled && snap.as_ref().is_none_or(|now| {
+            crate::guard::DocumentGuard::default().check(seen, now, &next.tool, &next.args).is_ok()
+        });
+        let allowed = if at_once {
+            crate::plan_guard::can_act_at_once(next, snap.as_ref())
+        } else {
+            crate::plan_guard::is_safe_early_stream_action(next, snap.as_ref())
+                && self.executor.approval_label(&next.tool, &next.args, snap.as_ref()).is_none()
+        };
+        if !allowed || crate::plan_guard::blocks_click_for_highlight_goal(goal, next, snap.as_ref()).is_some() {
             return Ok(None);
         }
-        if next.tool == "click" {
+        if is_mutating_desktop_tool(&next.tool) && !crate::guard::switches_window(&next.tool, &next.args) && next.tool != "scroll" {
             // The control was chosen on this window.
             let now = self.executor.uia.foreground_window_info().await?;
             if snap.as_ref().is_none_or(|s| s.window.hwnd != now.hwnd || s.window.title != now.title) {
@@ -6466,7 +6487,7 @@ impl AgentHarness {
             key,
             action_cancel_generation: cancel_epoch, current_cancel_generation: self.hub.cancel_epoch(),
             action_dom_generation: exec_gate.dom_generation(), provider_ready: true, tool: &next.tool, args: &next.args,
-            bound_window: None, current_window: None, consequential_authorized: false,
+            bound_window: None, current_window: None, consequential_authorized: at_once,
         });
         if verdict != GateVerdict::Allow {
             return Ok(None);

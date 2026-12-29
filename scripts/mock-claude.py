@@ -6,8 +6,10 @@ import sys
 import threading
 import time
 
+sys.stdin.reconfigure(encoding="utf-8")
 DELAY = 0.9
 SEARCH = "https://www.google.com/search?q=eiffelturm+hoehe"
+GREETING = dict(tool="type_text", args=dict(text="Hallo Welt"))
 HOTELS = "https://www.google.com/maps/search/hotels+eiffelturm"
 lock = threading.Lock()
 turn = 0
@@ -18,20 +20,26 @@ def send(event):
         print(json.dumps(event), flush=True)
 
 
+def open_url(url):
+    return dict(tool="open_url", args=dict(url=url))
+
+
 def plan(text):
     goal = re.findall(r"GOAL: ([^\n]+)", text)
     goal = goal[-1].lower() if goal else ""
     done = text.split("LAST RESULT", 1)[-1] if "LAST RESULT" in text else ""
     steps = []
     if "eiffelturm" in goal and SEARCH not in done:
-        steps.append(SEARCH)
+        steps.append(open_url(SEARCH))
+    if "begrüß die welt" in goal and "Hallo Welt" not in done and "Typed 10" not in done:
+        steps.append(GREETING)
     if "hotels" in goal and HOTELS not in done:
-        steps.append(HOTELS)
+        steps.append(open_url(HOTELS))
     if steps:
         plan = dict(sure=len(steps)) if "[DRAFT]" in text else {}
-        return json.dumps(dict(plan, steps=[dict(tool="open_url", args=dict(url=url)) for url in steps]))
+        return json.dumps(dict(plan, steps=steps))
     if "hotels" in goal:
-        return json.dumps(dict(done="Der Eiffelturm ist 330 m hoch. Hotels sind auf der Karte."))
+        return json.dumps(dict(done="Hotels sind auf der Karte." if "welt" in goal else "Der Eiffelturm ist 330 m hoch. Hotels sind auf der Karte."))
     return json.dumps(dict(steps=[]))
 
 

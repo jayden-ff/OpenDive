@@ -253,8 +253,8 @@ def spoken_web(c):
     assert "Berlin" in text, text[:900]
 
 
-def ahead(c):
-    """A task only a model can plan. Its first part must be done before the sentence is over."""
+def with_stand_in(*args):
+    """Speak with a stand-in for Claude Code."""
     folder = os.path.join(OUT, "claude")
     os.makedirs(folder, exist_ok=True)
     script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mock-claude.py")
@@ -262,11 +262,54 @@ def ahead(c):
         f.write(f'@"{sys.executable}" -u "{script}"\n')
     path, os.environ["PATH"] = os.environ["PATH"], folder + os.pathsep + os.environ["PATH"]
     try:
-        out = speak("Finde heraus wie hoch der Eiffelturm ist und zeig mir dann Hotels in der Nähe", "--provider", "claude", "--model", "auto")
+        return speak(*args, "--provider", "claude", "--model", "auto")
     finally:
         os.environ["PATH"] = path
+
+
+def ahead(c):
+    """A task only a model can plan. Its first part must be done before the sentence is over."""
+    out = with_stand_in("Finde heraus wie hoch der Eiffelturm ist und zeig mir dann Hotels in der Nähe")
     assert "while speaking" in out and "hotels+eiffelturm" in out and "330 m" in out, out
     c.look("ahead")
+
+
+def at_once(c):
+    """Typing waits for the end of the sentence, unless the user has turned that off."""
+    says = "Fass dich kurz und begrüß die Welt im Editor und zeig mir dann Hotels in der Nähe"
+    for more in ((), ("--at-once",)):
+        c.run(("open_app", {"app": "notepad"}), ("hotkey", {"keys": "ctrl+n"}), title="at-once-start")
+        out = with_stand_in(says, *more)
+        assert "Hallo Welt" in out and "hotels+eiffelturm" in out, out
+        assert ("chars, while speaking" in out) == bool(more), out
+
+
+def undone(c):
+    """What a command did can be taken back."""
+    def editors():
+        return [w["title"] for w in windows() if "Notepad" in w["title"]]
+    before = editors()
+    out = speak("Öffne den Editor und mach das rückgängig")
+    time.sleep(2)
+    assert "Undone" in out and len(editors()) == len(before), (out, before, editors())
+    c.run(("open_app", {"app": "notepad"}), ("hotkey", {"keys": "ctrl+n"}), title="undo-start")
+    out = speak("Diktiere Guten Morgen und mach das rückgängig")
+    text = c.look("undo-typing")
+    assert "Undone" in out and "Guten Morgen" not in text, (out, text[:900])
+
+
+def windows():
+    """Titles of all visible windows, from Windows itself."""
+    found = []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def each(hwnd, _):
+        title = ctypes.create_unicode_buffer(300)
+        if ctypes.windll.user32.IsWindowVisible(ctypes.c_void_p(hwnd)) and ctypes.windll.user32.GetWindowTextW(ctypes.c_void_p(hwnd), title, 300):
+            found.append(dict(hwnd=hwnd, title=title.value))
+        return True
+    ctypes.windll.user32.EnumWindows(each, 0)
+    return found
 
 
 def everyday(c):
@@ -343,7 +386,7 @@ def main():
     c = Client(sys.argv[1])
     c.look("start")
     results = []
-    for test in (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web, ahead, everyday, logo, *(heard_web, heard_sum) * 3):  # what is heard differs each time
+    for test in (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web, ahead, at_once, undone, everyday, logo, *(heard_web, heard_sum) * 3):  # what is heard differs each time
         start = time.time()
         try:
             test(c)

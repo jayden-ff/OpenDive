@@ -17,6 +17,7 @@ use opendive_cursor::input::{mouse_drag_drop_tracked, mouse_multi_drag_drop_trac
 use opendive_providers::ChatImage;
 use opendive_uia::{BrowserTab, UiNode, UiSnapshot, UiaChangeSignal, UiaEngine, WindowInfo};
 use serde_json::Value;
+use crate::undo::{Back, Did};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -99,6 +100,7 @@ pub struct ToolExecutor {
     pub memory: MemoryStore,
     pub uia_signal: Option<UiaChangeSignal>,
     pub numbers: Arc<crate::numbers::NumberOverlayStore>,
+    pub undo_log: Arc<crate::undo::UndoLog>,
     pub(crate) last_shot: Arc<parking_lot::Mutex<Option<ShotTransform>>>,
 }
 
@@ -175,6 +177,7 @@ pub(crate) fn action_label(tool: &str) -> &'static str {
         "snippet" => "Capturing region",
         "screenshot" => "Capturing screen",
         "annotate_screen" | "highlight" => "Highlighting",
+        "undo" => "Undoing",
         "clear_annotations" => "Clearing highlights",
         "show_numbers" => "Showing numbers",
         "hide_numbers" => "Hiding numbers",
@@ -246,6 +249,7 @@ impl ToolExecutor {
             memory: MemoryStore::new_default(),
             uia_signal: None,
             numbers: Arc::new(crate::numbers::NumberOverlayStore::new()),
+            undo_log: Arc::default(),
             last_shot: Arc::new(parking_lot::Mutex::new(None)),
         }
     }
@@ -293,6 +297,147 @@ impl ToolExecutor {
     }
 
     pub(crate) async fn execute_batch_step(
+        &self, tool: &str, args: &Value, last_snap: Option<&UiSnapshot>, cfg: &AppConfig,
+        observe_after: bool, cancel_hub: Option<SteeringHub>,
+        #[cfg(target_os = "linux")] frame_follows_keys: bool,
+    ) -> Result<ExecutedAction> {
+        if tool == "undo" {
+            return self.undo(args["all"] == true, cfg, cancel_hub).await;
+        }
+        let mut did = Did::new(tool, args, action_caption(tool, args), last_snap);
+        if let Some(did) = did.as_mut().filter(|_| tool == "system") {
+            did.setting = crate::system::earlier(args);
+        }
+        let run = self.run_step(tool, args, last_snap, cfg, observe_after, cancel_hub, #[cfg(target_os = "linux")] frame_follows_keys);
+        let action = if did.as_ref().is_some_and(Did::opens) {
+            // Looked up next to the action, so that it costs no time.
+            let (windows, action) = tokio::join!(self.uia.list_windows(), run);
+            if let Some(did) = &mut did {
+                did.windows = windows.unwrap_or_default();
+                did.window = did.windows.iter().find(|w| w.is_foreground).cloned().or(did.window.take());
+            }
+            action?
+        } else {
+            run.await?
+        };
+        if let Some(did) = did.filter(|_| !action.aborted_by_user) {
+            self.undo_log.add(did);
+        }
+        Ok(action)
+    }
+
+    /// Takes back the last command, or everything of the last minutes, and says what could not be taken back.
+    async fn undo(&self, all: bool, cfg: &AppConfig, hub: Option<SteeringHub>) -> Result<ExecutedAction> {
+        let list = self.undo_log.take(all);
+        if list.is_empty() {
+            // Nothing of ours, so it is about the user's own work.
+            return self.run_step("hotkey", &serde_json::json!({"keys": local_keys("ctrl+z")}), None, cfg, false, hub,
+                #[cfg(target_os = "linux")] false).await;
+        }
+        let started = Instant::now();
+        let (mut undone, mut left) = (Vec::new(), Vec::new());
+        for did in &list {
+            anyhow::ensure!(!hub.as_ref().is_some_and(|hub| hub.is_cancelled()), "Cancelled by user");
+            match self.take_back(did, cfg, hub.clone()).await {
+                Ok(true) => undone.push(did.caption.clone()),
+                Ok(false) => left.push(did.caption.clone()),
+                Err(e) => {
+                    tracing::warn!("Could not take back {}: {e:#}", did.caption);
+                    left.push(did.caption.clone());
+                }
+            }
+        }
+        let mut text = Vec::new();
+        if !undone.is_empty() { text.push(format!("Undone: {}", undone.join(", "))); }
+        if !left.is_empty() { text.push(format!("Cannot be undone: {}", left.join(", "))); }
+        let mut action = self.run_step("list_apps", &serde_json::json!({"query": "-"}), None, cfg, false, hub,
+            #[cfg(target_os = "linux")] false).await?;
+        action.tool = "undo".into();
+        action.summary = text.join(". ");
+        action.output = action.summary.clone();
+        action.duration_ms = started.elapsed().as_millis() as u64;
+        action.observed_effect = !undone.is_empty();
+        Ok(action)
+    }
+
+    /// Whether the action could be taken back.
+    async fn take_back(&self, did: &Did, cfg: &AppConfig, hub: Option<SteeringHub>) -> Result<bool> {
+        let pause = || tokio::time::sleep(Duration::from_millis(120));
+        let windows = self.uia.list_windows().await?;
+        let front = windows.iter().find(|w| w.is_foreground);
+        let ours = did.window.as_ref().and_then(|w| windows.iter().find(|now| now.hwnd == w.hwnd));
+        let back = did.back();
+        if matches!(back, Back::Keys(_) | Back::Text(_) | Back::Page | Back::Step("click" | "toggle" | "scroll" | "window_control", _)) {
+            // The window may be gone by now. Keys must not go anywhere else.
+            let Some(ours) = ours else { return Ok(did.window.is_none() && matches!(back, Back::Keys(_)) && {
+                send_hotkey(&local_keys(match back { Back::Keys(keys) => keys, _ => "" }))?;
+                true
+            }) };
+            if front.is_none_or(|f| f.hwnd != ours.hwnd) {
+                manage_window_hwnd(ours.hwnd, WindowAction::Focus)?;
+                pause().await;
+            }
+        }
+        match back {
+            Back::Nothing => return Ok(false),
+            Back::Keys(keys) => send_hotkey(&local_keys(keys))?,
+            Back::Front => match ours {
+                Some(ours) => manage_window_hwnd(ours.hwnd, WindowAction::Focus)?,
+                None => return Ok(false),
+            },
+            Back::Page => {
+                if ours.map(|w| &w.title) == did.window.as_ref().map(|w| &w.title) {
+                    return Ok(false);
+                }
+                send_hotkey(if cfg!(target_os = "macos") { "cmd+[" } else { "alt+left" })?;
+            }
+            Back::Text(before) => {
+                let content = async || -> Option<String> {
+                    let now = self.uia.snapshot_foreground(90).await.ok()?;
+                    now.nodes.iter().rfind(|n| n.has_focus).and_then(|n| n.value.clone())
+                };
+                let mut last = content().await;
+                // Programs split typing into several steps.
+                for _ in 0..12 {
+                    if before.is_some() && last == before { break; }
+                    send_hotkey(&local_keys("ctrl+z"))?;
+                    pause().await;
+                    let now = content().await;
+                    if before.is_none() { break; }
+                    if now == last { return Ok(false); }
+                    last = now;
+                }
+                return Ok(before.is_none() || last == before);
+            }
+            Back::Close => {
+                let known = |w: &&WindowInfo| did.windows.iter().any(|old| old.hwnd == w.hwnd);
+                let new: Vec<_> = windows.iter().filter(|w| !known(w) && !opendive_uia::is_self_window(w)).collect();
+                if let Some(new) = new.iter().find(|w| w.is_foreground).or(new.first()) {
+                    // Asks first if there is something to save.
+                    manage_window_hwnd(new.hwnd, WindowAction::Close)?;
+                } else if let Some(front) = front.filter(|f| did.tool == "open_url" && is_chromium_or_browser(&f.process_name)
+                    && did.windows.iter().any(|old| old.hwnd == f.hwnd && old.title != f.title))
+                {
+                    focus_for_keys(front.hwnd)?;
+                    send_hotkey(&local_keys("ctrl+w"))?;
+                } else if let Some(ours) = ours.filter(|w| front.is_some_and(|f| f.hwnd != w.hwnd)) {
+                    // It was open already and only came to the front.
+                    manage_window_hwnd(ours.hwnd, WindowAction::Focus)?;
+                } else {
+                    return Ok(false);
+                }
+                pause().await;
+            }
+            Back::Step(tool, args) => {
+                let snap = if matches!(tool, "click" | "toggle" | "scroll") { self.uia.snapshot_foreground(90).await.ok() } else { None };
+                self.run_step(tool, &args, snap.as_ref(), cfg, false, hub, #[cfg(target_os = "linux")] false).await?;
+            }
+        }
+        Ok(true)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn run_step(
         &self, tool: &str, args: &Value, last_snap: Option<&UiSnapshot>, cfg: &AppConfig,
         observe_after: bool, cancel_hub: Option<SteeringHub>,
         #[cfg(target_os = "linux")] frame_follows_keys: bool,
@@ -3396,6 +3541,10 @@ fn site_tab_title_aliases(key: &str) -> &'static [&'static str] {
 }
 
 const PASTE: &str = if cfg!(target_os = "macos") { "cmd+v" } else { "ctrl+v" };
+fn local_keys(keys: &str) -> String {
+    if cfg!(target_os = "macos") { keys.replace("ctrl+", "cmd+") } else { keys.into() }
+}
+
 const SELECT_ALL: &str = if cfg!(target_os = "macos") { "cmd+a" } else { "ctrl+a" };
 
 fn best_browser_window(windows: Vec<WindowInfo>) -> Option<WindowInfo> {

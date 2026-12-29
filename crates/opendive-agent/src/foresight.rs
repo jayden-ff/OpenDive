@@ -24,6 +24,19 @@ pub fn words(text: &str) -> String {
     text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect::<Vec<_>>().join(" ")
 }
 
+/// Words that join two parts of a sentence. What comes before them is complete.
+const JOINTS: &[&str] = &["und", "oder", "aber", "dann", "danach", "and", "or", "but", "then"];
+
+/// The sentence without a joint at its end: "Öffne die Karte und dann" can be planned as "Öffne die Karte".
+pub fn complete_part(text: &str) -> &str {
+    let mut part = text.trim_end();
+    while let Some((rest, last)) = part.rsplit_once(char::is_whitespace) {
+        if !JOINTS.contains(&words(last).as_str()) { break; }
+        part = rest.trim_end_matches(|c: char| c.is_whitespace() || c == ',');
+    }
+    part
+}
+
 /// Whether there is enough to plan with.
 pub fn worth_planning(text: &str) -> bool {
     const LEADS_ON: &[&str] = &[
@@ -189,6 +202,7 @@ impl Default for Foresight {
 
 impl Foresight {
     pub fn next_move(&self, text: &str) -> Move {
+        let text = complete_part(text);
         let heard = words(text);
         let running = self.drafts.iter().filter(|d| !d.finished).count();
         if heard.split(' ').count() < 3 {
@@ -215,14 +229,16 @@ impl Foresight {
     }
 
     /// The step that is certain enough to be done before the sentence is over.
-    pub fn agreed(&self, done: &[PlannedStep]) -> Option<PlannedStep> {
+    pub fn agreed(&self, heard: &str, done: &[PlannedStep]) -> Option<PlannedStep> {
         let (at, newest) = self.drafts.iter().enumerate().rev().find(|(_, d)| !d.steps.is_empty())?;
         // A newer plan that has nothing to do speaks against it.
         if self.drafts[at + 1..].iter().any(|d| d.finished) {
             return None;
         }
         let (place, step) = newest.next(done)?;
-        let sure = place < sure_steps(&newest.text);
+        // The user has gone on to the next part, so nothing can be added to this one.
+        let closed = || words(heard).strip_prefix(&newest.words).and_then(|rest| rest.trim_start().split(' ').next().map(|next| JOINTS.contains(&next))) == Some(true);
+        let sure = place < sure_steps(&newest.text) && (!crate::plan_guard::grows_with_the_sentence(step) || closed());
         let confirmed = || self.drafts.iter().any(|d| d.words != newest.words && d.steps.iter().any(|other| same_step(other, step)));
         (sure || confirmed()).then(|| step.clone())
     }
@@ -277,6 +293,14 @@ mod tests {
         assert!(worth_planning("Zeig mir Flüge nach Rom"));
         assert!(worth_planning("Erklär mir was ein Primzahlzwilling ist"));
         assert_eq!(words("Zeig mir Flüge, nach Rom."), words("zeig mir flüge nach rom"));
+    }
+
+    #[test]
+    fn a_joint_at_the_end_closes_what_comes_before() {
+        assert_eq!(complete_part("Öffne die Karte, und dann"), "Öffne die Karte");
+        assert_eq!(complete_part("Öffne die Karte und zeig"), "Öffne die Karte und zeig");
+        assert!(worth_planning(complete_part("Schreib der Welt im Editor und")));
+        assert_eq!(complete_part("und"), "und");
     }
 
     #[test]

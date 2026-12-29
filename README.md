@@ -87,6 +87,7 @@ These run directly on your computer, in German and English, and also as parts of
 | Timers | “Remind me in 10 minutes about the pizza” · „Stell einen Timer auf 5 Minuten“ |
 | Web | „Spiel Bohemian Rhapsody auf YouTube“ · „Wie wird das Wetter morgen in Köln?“ · „Route nach Hamburg“ · „Übersetze Guten Morgen auf Spanisch“ |
 | Start something | „Öffne die Bluetooth-Einstellungen“ · „Neues Dokument“ · „Neue Mail“ · „Öffne spiegel.de“ |
+| Take back | „Mach das rückgängig“ · “Undo everything” |
 | Answers | „Was ist 15 Prozent von 80?“ · „Wie spät ist es?“ |
 | Dictation | „Diktiere Wir sehen uns morgen“ types into the text field you are in |
 
@@ -121,7 +122,7 @@ Measured on a Windows desktop at GitHub with a simulated voice (150 words per mi
 | *The speaker finishes* | *4.0 s* |
 | The page scrolls | 4.5 s |
 
-**Claude plans while you speak, too.** For everything else, OpenDive asks Claude for a complete plan each time a few more words arrive, up to two at a time. Claude marks the steps that stay right however the sentence goes on. Harmless ones, such as opening a page, run at once. Steps that type, change or send something wait until you have finished. The plan for the whole sentence is often on its way before OpenDive is sure that you have stopped. When the words change, only the reply is interrupted, so Claude keeps running.
+**Claude plans while you speak, too.** For everything else, OpenDive asks Claude for a complete plan each time a few more words arrive, up to two at a time. Claude marks the steps that stay right however the sentence goes on. Harmless ones, such as opening a page, run at once. Steps that type, change or send something wait until you have finished. The plan for the whole sentence is often on its way before OpenDive is sure that you have stopped. When the words change, only the reply is interrupted, so Claude keeps running. Hooks and `CLAUDE.md` files of your Claude Code are left out here, because they would run with every request.
 
 Measured on Linux with a simulated voice (150 words per minute) and a stand-in for Claude that starts its reply after 0.9 s. A real reply took 0.6 to 1.8 s to start on one Windows laptop:
 
@@ -157,7 +158,9 @@ Repeat it with [`scripts/bench-mcp.py`](scripts/bench-mcp.py). Real tasks take l
 OpenDive can click and type anything you can, so:
 
 - **Esc** stops it.
+- **“Undo that”** or „Mach das rückgängig“ takes back the last command: it closes what was opened, removes typed text, scrolls back and restores settings. “Undo everything” covers the last five minutes. It tells you what cannot be undone, such as a message that was sent. If OpenDive has done nothing, it presses Ctrl+Z.
 - It asks before it presses buttons that send, buy, publish or delete. It recognises these in English, German, Polish and Romanian. This is based on the button's label and can miss some.
+- **Settings → Controls → Act at once, without asking** turns the questions off. OpenDive then also types and clicks while you are still speaking, and can send, buy or delete without asking. In a test with a stand-in for Claude it typed after 5.4 s instead of 8.3 s, and the task was done after 9.3 s instead of 9.9 s.
 - It types only into the program it has just been working in, and never into a document that was already open with content the model has not seen.
 - Password fields are hidden from the model, and you can exclude apps.
 - Speech is transcribed on your computer. Your request, the visible controls and screenshots go to the model you chose. With Ollama or LM Studio they stay on your computer.
