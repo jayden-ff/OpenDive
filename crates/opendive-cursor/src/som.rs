@@ -5,7 +5,7 @@
 
 use crate::annotate::AnnotationItem;
 use crate::screenshot::ScreenshotResult;
-use crate::typography::{draw_text, inter, measure_text};
+use crate::typography::{draw_text, ui_font, measure_text};
 use anyhow::{Context, Result};
 use base64::Engine;
 use image::{ImageBuffer, Rgb};
@@ -112,7 +112,7 @@ pub fn stamp_set_of_mark_on_pixmap(
         return Vec::new();
     }
 
-    let font = inter(true);
+    let font = ui_font(true);
     let sx = w as f32 / orig_size.0 as f32;
     let sy = h as f32 / orig_size.1 as f32;
     let font_size = (w as f32 / 58.0).clamp(10.5, 14.0);

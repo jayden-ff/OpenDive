@@ -2,7 +2,7 @@
 use crate::placement::{CELL, NOTCH, ScreenMap};
 use crate::panel::{escape_down, main_scale, monitor_at, Panel};
 use crate::screenshot::capture_without;
-use crate::typography::{draw_outlined, inter, measure_text};
+use crate::typography::{draw_outlined, ui_font, measure_text};
 use fontdue::Font;
 use std::sync::{OnceLock, mpsc};
 use std::time::{Duration, Instant};
@@ -99,14 +99,14 @@ impl Shown {
         let (spot, room) = place(&text, stay.is_none(), None)?;
         let now = Instant::now();
         Some(Self {
-            lines: wrap(&text, inter(true), spot.width),
+            lines: wrap(&text, ui_font(true), spot.width),
             pixmap: blank(spot.width, room)?,
             text, spot, stay, room, words: 0, wrote: now, unsettled: false, checked: now, since: now, end: None,
         })
     }
 
     fn update(&mut self, text: String, stay: Option<Duration>) {
-        let lines = wrap(&text, inter(true), self.spot.width);
+        let lines = wrap(&text, ui_font(true), self.spot.width);
         let changed = !continues(&self.lines, &lines);
         (self.text, self.lines, self.stay, self.end) = (text, lines, stay, None);
         if self.lines.len() > self.room {
@@ -129,7 +129,7 @@ impl Shown {
         let moves = better && self.unsettled;
         if moves {
             (self.spot, self.room, self.since) = (spot, room, Instant::now());
-            self.lines = wrap(&self.text, inter(true), spot.width);
+            self.lines = wrap(&self.text, ui_font(true), spot.width);
             self.redraw();
         }
         self.unsettled = better && !moves;
@@ -261,7 +261,7 @@ fn place(text: &str, arriving: bool, current: Option<(Spot, usize)>) -> Option<(
     let Some(map) = map else {
         // The screen can't be read.
         return current.or_else(|| {
-            let room = wrap(text, inter(true), WIDTHS[0]).len();
+            let room = wrap(text, ui_font(true), WIDTHS[0]).len();
             let (w, h) = size(WIDTHS[0], room);
             let (x, y) = (left + (right - left - w as i32) / 2, top + ((bottom - top - h as i32) / 3).max(NOTCH));
             (room > 0).then_some((Spot { x, y, width: WIDTHS[0], light: false, busy: true }, room))
@@ -292,7 +292,7 @@ fn pick(map: &ScreenMap, text: &str, arriving: bool, current: Option<(Spot, usiz
     let mut best: Option<(f32, usize, crate::placement::Area)> = None;
     for spare in if arriving { &ROOMS[..] } else { &[0][..] } {
         for width in WIDTHS {
-            let lines = wrap(text, inter(true), width).len();
+            let lines = wrap(text, ui_font(true), width).len();
             if lines == 0 { return None; }
             // An answer still arriving keeps some space for its next lines.
             let room = if lines > *spare { lines + if arriving { 2 } else { 0 } } else { *spare };
@@ -327,7 +327,7 @@ fn a_narrower_column_is_used_when_only_a_margin_is_blank() {
     for arriving in [false, true] {
         let (spot, room) = pick(&map, text, arriving, None).unwrap();
         assert!(!spot.busy && spot.light && spot.width == 250. && spot.x >= 1180, "{spot:?}");
-        assert!(room >= wrap(text, inter(true), spot.width).len());
+        assert!(room >= wrap(text, ui_font(true), spot.width).len());
         assert_eq!(pick(&map, text, arriving, Some((spot, room))), Some((spot, room)), "it stays there");
         // From on top of the page it moves into the margin.
         let over = Spot { x: 300, y: 300, width: 400., light: true, busy: true };
@@ -369,7 +369,7 @@ fn shade(pixmap: &mut Pixmap, (r, g, b): (u8, u8, u8), [left, top, right, height
 
 /// Draws the words in `range`, counted over all lines. Lines start at the left so that written words stay put.
 fn draw(pixmap: &mut Pixmap, lines: &[String], range: std::ops::Range<usize>, spot: Spot) {
-    let Some(font) = inter(true) else { return };
+    let Some(font) = ui_font(true) else { return };
     let scale = pixmap.width() as f32 / size(spot.width, 1).0;
     let (white, black) = ((255, 255, 255), (14, 14, 16));
     let (face, edge) = if spot.light { (black, white) } else { (white, black) };
@@ -395,7 +395,7 @@ fn an_arriving_answer_adds_words_without_moving_written_ones() {
     let text = "Red, green and blue make white light, which is why screens use tiny dots of each.\nPrinters use cyan, magenta and yellow.";
     let ends: Vec<_> = text.char_indices().filter(|(_, c)| c.is_whitespace()).map(|(i, _)| i).collect();
     for pair in ends.windows(2) {
-        let [old, new] = [pair[0], pair[1]].map(|end| wrap(&text[..end], inter(true), WIDTHS[0]));
+        let [old, new] = [pair[0], pair[1]].map(|end| wrap(&text[..end], ui_font(true), WIDTHS[0]));
         assert!(continues(&old, &new), "{old:?} -> {new:?}");
     }
     let lines = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
@@ -429,7 +429,7 @@ fn wrap(text: &str, font: Option<&Font>, width: f32) -> Vec<String> {
 
 #[test]
 fn answers_wrap_within_the_width_and_long_ones_end_with_an_ellipsis() {
-    let font = inter(true);
+    let font = ui_font(true);
     let lines = wrap("The **total** is 42.\n\nIt adds `6` sevens.", font, 400.);
     assert_eq!(lines, ["The total is 42.", "It adds 6 sevens."]);
     let long = wrap(&"several words that need wrapping ".repeat(80), font, 400.);

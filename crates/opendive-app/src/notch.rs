@@ -3,17 +3,18 @@ use opendive_agent::{AgentHarness, harness::{Activity, LiveStatus}};
 use opendive_core::{AppConfig, NotchMode, SteeringHub};
 use opendive_voice::VoiceEngine;
 use fontdue::Font;
-use opendive_cursor::typography::{inter, char_advance, draw_text};
-use keyframe::ease;
-use keyframe::functions::{EaseInOutCubic, EaseInOutQuart, EaseInOutQuad, EaseOutCubic};
+use opendive_cursor::typography::{ui_font, char_advance, draw_text};
 use parking_lot::RwLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
-use tiny_skia::{
-    Color, FillRule, FilterQuality, LineCap, LineJoin, Paint, PathBuilder, Pixmap, PixmapPaint,
-    Stroke, Transform,
-};
+use tiny_skia::Pixmap;
+mod line;
+mod mark;
+mod paint;
+use line::Line;
+use mark::{Mark, Pose};
+use paint::{paint_still, compact_hide_button_bounds, headline, line_room, mic_x, paint_notch, pose, stop_x, REPLY_PX};
 #[cfg(windows)]
 #[path = "notch/windows.rs"]
 mod platform;
@@ -31,15 +32,24 @@ pub use platform::control;
 pub use platform::{rebind, registered, release_shortcut, wake};
 use platform::{ensure_timer, escape_down, hide, present, run_notch_window, Window};
 
-/// Sleek, compact MacBook-Pro–style Dynamic Notch dimensions (logical px, DPI-scaled cleanly).
+// The colours of the logo. Cream is what you say, orange is what OpenDive does. Nothing else is
+// orange, so one look at the notch tells whether something is happening on the computer.
+const NIGHT: (u8, u8, u8) = (15, 27, 31);
+const CREAM: (u8, u8, u8) = (245, 241, 230);
+const MUTED: (u8, u8, u8) = (169, 184, 182);
+const DIM: (u8, u8, u8) = (126, 146, 146);
+const ORANGE: (u8, u8, u8) = (255, 107, 53);
+const WARN: (u8, u8, u8) = (245, 197, 88);
+
+/// Notch dimensions in points.
 const IDLE_W: i32 = 60;
 const FLOATING_GAP: f32 = 10.0;
 const IDLE_H: i32 = 30;
 const COMPACT_W: i32 = 342;
 const COMPACT_H: i32 = 36;
-const COMPACT_OUT_PAD_TOP: f32 = 8.0;
-const COMPACT_OUT_LINE_H: f32 = 16.0;
-const COMPACT_OUT_PAD_BOT: f32 = 11.0;
+const COMPACT_OUT_PAD_TOP: f32 = 7.0;
+const COMPACT_OUT_LINE_H: f32 = 18.0;
+const COMPACT_OUT_PAD_BOT: f32 = 12.0;
 const COMPACT_OUT_MAX_LINES: usize = 5;
 const EXP_W: i32 = 492;
 const EXP_BASE_H: i32 = 114;
@@ -99,6 +109,7 @@ impl TrayCommand {
     }
 }
 
+#[derive(Clone, Copy, Default)]
 struct NotchRows<'a> {
     flash: Option<(&'a str, f32)>,
     activity: Activity,
@@ -230,6 +241,8 @@ struct NotchWindowState {
     last_tick: Instant,
     scale: f32,
     wave: [f32; 16],
+    mark: Mark,
+    line: Line,
     timer_running: bool,
     stop_flash_until: Option<Instant>,
     typing_active: bool,
@@ -249,31 +262,13 @@ fn state_slot() -> &'static Arc<parking_lot::Mutex<Option<NotchWindowState>>> {
     NOTCH_STATE.get_or_init(|| Arc::new(parking_lot::Mutex::new(None)))
 }
 
-fn opendive_logo_pixmap() -> &'static Pixmap {
-    static LOGO: OnceLock<Pixmap> = OnceLock::new();
-    LOGO.get_or_init(|| {
-        let raw = include_bytes!(concat!(env!("OUT_DIR"), "/logo.rgba"));
-        let mut pix = Pixmap::new(256, 256).expect("256x256 logo pixmap");
-        let dst = pix.data_mut();
-        // Convert straight RGBA (from build.rs) -> premultiplied RGBA (required by tiny_skia!)
-        for (s, d) in raw.chunks_exact(4).zip(dst.chunks_exact_mut(4)) {
-            let a = s[3] as u16;
-            d[0] = ((s[0] as u16 * a + 127) / 255) as u8;
-            d[1] = ((s[1] as u16 * a + 127) / 255) as u8;
-            d[2] = ((s[2] as u16 * a + 127) / 255) as u8;
-            d[3] = s[3];
-        }
-        pix
-    })
-}
-
 /// Spawns the native MacBook Pro–style Dynamic Notch overlay on a dedicated UI thread.
 /// Uses zero idle CPU/GPU when collapsed and idle.
 pub fn spawn_dynamic_notch(shared: Arc<NotchShared>) -> Result<()> {
     *state_slot().lock() = Some(NotchWindowState {
         shared: Arc::clone(&shared),
-        font_bold: inter(true),
-        font_reg: inter(false),
+        font_bold: ui_font(true),
+        font_reg: ui_font(false),
         expanded: false,
         motion: NotchMotion::new(shared.config.read().floating_notch),
         press_origin: None,
@@ -288,6 +283,8 @@ pub fn spawn_dynamic_notch(shared: Arc<NotchShared>) -> Result<()> {
         last_tick: Instant::now(),
         scale: 1.0,
         wave: [0.0; 16],
+        mark: Mark::default(),
+        line: Line::default(),
         timer_running: false,
         stop_flash_until: None,
         typing_active: false,
@@ -436,8 +433,8 @@ fn compact_output_lines(output: &str, font: Option<&Font>, scale: f32) -> Vec<St
     if trimmed.is_empty() {
         return Vec::new();
     }
-    let max_w = (COMPACT_W as f32 - 74.0) * scale;
-    let px = 11.8 * scale;
+    let max_w = (COMPACT_W as f32 - 92.0) * scale;
+    let px = REPLY_PX * scale;
     wrap_text_lines(trimmed, font, px, max_w, COMPACT_OUT_MAX_LINES)
 }
 
@@ -453,24 +450,15 @@ fn compact_output_target_h(output: &str, show: bool, font: Option<&Font>, scale:
     (COMPACT_OUT_PAD_TOP + n * COMPACT_OUT_LINE_H + COMPACT_OUT_PAD_BOT).max(34.0)
 }
 
-fn compact_hide_button_bounds(lw: f32) -> (f32, f32, f32, f32) {
-    // Clean subtle monochrome "Hide" pill tucked on top-right of the compact output drawer
-    let x1 = lw - 10.0;
-    let x0 = x1 - 42.0;
-    let y0 = COMPACT_H as f32 + 5.0;
-    let y1 = y0 + 20.0;
-    (x0, y0, x1, y1)
-}
-
 fn stop_icon_bounds(motion: NotchMotion, compact: bool) -> (f32, f32, f32, f32) {
     let w = motion.width();
     if compact {
-        let cx = w - 20.0;
+        let cx = stop_x(w);
         let cy = (motion.height() - motion.drawer.value) * 0.5;
         return (cx - 17.0, cy - 17.0, cx + 17.0, cy + 17.0);
     }
     // Compact 24x24 circular stop icon button on top-right (Row 1), with generous click target
-    let cx = w - 22.0;
+    let cx = stop_x(w);
     let cy = ROW1_Y0 + ROW1_H * 0.5;
     (cx - 20.0, cy - 17.0, cx + 20.0, cy + 17.0)
 }
@@ -543,7 +531,7 @@ fn hit_test_expanded(st: &NotchWindowState, client_x: i32, client_y: i32) -> Not
         if lx >= 0.0 && lx <= lw && ly >= 0.0 && ly <= total_h {
             if ly <= COMPACT_H as f32 {
                 let stop_active = live.running || listening;
-                let mic_cx = if stop_active { lw - 46.0 } else { lw - 22.0 };
+                let mic_cx = mic_x(lw, stop_active);
                 if (lx - mic_cx).abs() <= 13.0 {
                     return NotchHit::Mic;
                 }
@@ -931,18 +919,31 @@ fn tick_notch_animation(hwnd: Window) {
         } else {
             target_extra_height(st.expanded_row, &rows, st.font_reg, st.scale)
         };
-        #[cfg(target_os = "macos")]
+        #[cfg(not(target_os = "linux"))]
         let reduced = platform::REDUCE_MOTION.load(Ordering::Relaxed);
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(target_os = "linux")]
         let reduced = false;
         let lift_target = if st.shared.config.read().floating_notch { 1. } else { 0. };
         let lift_settled = st.motion.lift.advance(lift_target, dt, reduced);
-        let settled = st.motion.advance(st.expanded, compact, target_extra, dt, reduced);
+        let shape_settled = st.motion.advance(st.expanded, compact, target_extra, dt, reduced);
+        let mark_settled = st.mark.advance(pose(&rows, st.expanded), dt, reduced);
+        let (text, follow, bold) = headline(&rows);
+        let face = if bold { st.font_bold } else { st.font_reg };
+        let line_settled = if st.expanded {
+            let room = line_room(&rows, compact, st.scale, st.font_reg);
+            st.line.advance(&text, follow, face, paint::LINE_PX * st.scale, room, dt, reduced)
+        } else {
+            if st.motion.open.value < 0.01 { st.line = Line::default(); }
+            true
+        };
+        let settled = shape_settled && mark_settled && line_settled;
 
         for (bar, level) in st.wave.iter_mut().zip(voice.waveform) {
             *bar += (level - *bar) * (1.0 - (-22.0 * dt).exp());
         }
 
+        #[cfg(windows)]
+        platform::set_calm(shape_settled && lift_settled);
         if settled && lift_settled {
             let keep_ticking = st.typing_active || mic_feedback || live.running
                 || listening
@@ -1086,6 +1087,8 @@ fn render_and_present(hwnd: Window) {
         flashing,
         st.font_reg,
         st.font_bold,
+        &st.mark,
+        &st.line,
     ) {
         present(hwnd, &frame, st.scale, if st.motion.open.value < 0.01 { 0.0 } else { st.motion.lift.value });
     }
@@ -1171,842 +1174,6 @@ fn resolve_compact_phase<'a>(rows: &'a NotchRows<'a>) -> (CompactPhase, &'a str,
         return (CompactPhase::Done, "Done", rows.output.trim().replace('\n', " "));
     }
     (CompactPhase::Listening, "Muted", String::new())
-}
-
-/// Smooth ping-pong cycle in `[0.0, 1.0]` driven by `keyframe::ease`.
-fn kf_ping_pong(t: f32) -> f32 {
-    let p = t.rem_euclid(1.0);
-    if p < 0.5 {
-        p * 2.0
-    } else {
-        (1.0 - p) * 2.0
-    }
-}
-
-/// Builds a smooth circular vector arc path centered at `(cx, cy)` with radius `r`.
-fn arc_path(cx: f32, cy: f32, r: f32, start_rad: f32, sweep_rad: f32, segments: usize) -> Option<tiny_skia::Path> {
-    let n = segments.max(4);
-    let mut pb = PathBuilder::new();
-    for i in 0..=n {
-        let a = start_rad + sweep_rad * (i as f32 / n as f32);
-        let x = cx + r * a.cos();
-        let y = cy + r * a.sin();
-        if i == 0 {
-            pb.move_to(x, y);
-        } else {
-            pb.line_to(x, y);
-        }
-    }
-    pb.finish()
-}
-
-fn draw_mic(frame: &mut Pixmap, x: f32, y: f32, scale: f32, alpha: u8, on: bool) {
-    let mut paint = Paint::default();
-    let shade = if on { 222 } else { 155 };
-    paint.set_color(Color::from_rgba8(shade, shade, shade, alpha));
-    let tr = Transform::from_scale(scale, scale);
-    if let Some(body) = rounded_rect(x - 2.3, y - 7., 4.6, 8.5, 2.3) {
-        frame.fill_path(&body, &paint, FillRule::Winding, tr, None);
-    }
-    let mut path = PathBuilder::new();
-    path.move_to(x - 4.7, y - 1.);
-    path.cubic_to(x - 4.7, y + 6., x + 4.7, y + 6., x + 4.7, y - 1.);
-    path.move_to(x, y + 4.3);
-    path.line_to(x, y + 7.);
-    if !on {
-        path.move_to(x - 6., y - 6.);
-        path.line_to(x + 6., y + 6.);
-    }
-    if let Some(p) = path.finish() {
-        let stroke = Stroke { width: 1.45, line_cap: LineCap::Round, ..Stroke::default() };
-        frame.stroke_path(&p, &paint, &stroke, tr, None);
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn paint_compact_notch(
-    motion: NotchMotion,
-    scale: f32,
-    wave: &[f32; 16],
-    rows: &NotchRows<'_>,
-    hovered_stop: bool,
-    hovered_hide: bool,
-    stop_flashing: bool,
-    regular: Option<&Font>,
-    bold: Option<&Font>,
-) -> Option<Pixmap> {
-    let t = motion.open.value;
-    let extra_h = motion.drawer.value;
-    let lw = motion.width();
-    let lh = motion.height();
-    let base_h = lh - extra_h;
-    let w = (lw * scale).round().max(1.0);
-    let h = (lh * scale).round().max(1.0);
-    let mut frame = Pixmap::new(w as u32, h as u32)?;
-
-    let bottom_r = (13.0 + t * 5.0 + (extra_h / 40.0).min(1.0) * 3.0) * scale;
-    let body = notch_path(w, h, bottom_r, motion.lift.value)?;
-    let mut paint = Paint::default();
-    paint.set_color(Color::BLACK);
-    paint.anti_alias = true;
-    frame.fill_path(&body, &paint, FillRule::Winding, Transform::identity(), None);
-
-    let transform = Transform::from_scale(scale, scale);
-    let cy = base_h * 0.5;
-    let (phase, primary_label, sub_label) = resolve_compact_phase(rows);
-    let sec = rows.seconds;
-
-    // Crisp logo on left — zero glow or ring behind logo!
-    let logo_size = (15.0 + t * 3.0) * scale;
-    let logo_cx = 20.0 + t * 2.0;
-    let logo_scale = logo_size / 256.0;
-    frame.draw_pixmap(
-        0,
-        0,
-        opendive_logo_pixmap().as_ref(),
-        &PixmapPaint {
-            quality: FilterQuality::Bicubic,
-            ..Default::default()
-        },
-        Transform::from_row(
-            logo_scale,
-            0.0,
-            0.0,
-            logo_scale,
-            logo_cx * scale - logo_size * 0.5,
-            cy * scale - logo_size * 0.5,
-        ),
-        None,
-    );
-
-    let alpha_f = reveal(t, 0.48);
-    if alpha_f < 1. {
-        // Idle collapsed pill monochrome resting wave
-        let bars = 16usize;
-        let wave_x0 = (IDLE_W as f32 * 0.5 - 12.0) * (1.0 - t) + 40.0 * t;
-        for i in 0..bars {
-            let u = i as f32 / (bars - 1) as f32;
-            let a = wave[i];
-            let ease_w = (u * std::f32::consts::PI).sin();
-            let active_amp = if rows.listening { a } else { a * 0.25 };
-            let height = 2.2 + t * (2.0 + active_amp * 10.5) * ease_w;
-            let bx = wave_x0 + i as f32 * 2.8;
-            let by = cy - height * 0.5;
-            let level = (108.0 + t * 78.0) as u8;
-            paint.set_color(Color::from_rgba8(level, level, level, (240. * (1. - alpha_f)) as u8));
-            if let Some(bar) = rounded_rect(bx, by, 1.5, height, 0.75) {
-                frame.fill_path(&bar, &paint, FillRule::Winding, transform, None);
-            }
-        }
-        if alpha_f == 0. { return Some(frame); }
-    }
-    let alpha = (alpha_f * 255.0) as u8;
-
-    // Clean modern 100% monotone vector animations driven by the open-source `keyframe` crate!
-    let gx0 = 38.0;
-    let gcx = 52.0;
-    let round_stroke = |width: f32| Stroke {
-        width,
-        line_cap: LineCap::Round,
-        line_join: LineJoin::Round,
-        ..Stroke::default()
-    };
-
-    if !rows.typing_active && rows.draft.is_empty() {
-        match phase {
-        CompactPhase::StartingCli => {
-            // Skydive sky-blue variable-arc boot ring (`keyframe::EaseInOutCubic`)
-            paint.set_color(Color::from_rgba8(42, 52, 68, (190.0 * alpha_f) as u8));
-            if let Some(track) = PathBuilder::from_circle(gcx, cy, 6.2) {
-                frame.stroke_path(&track, &paint, &round_stroke(1.6), transform, None);
-            }
-            let cycle = (sec * 0.78).rem_euclid(1.0);
-            let rot = sec * 1.15 * std::f32::consts::TAU;
-            let sweep = ease(EaseInOutCubic, 0.75, 4.1, kf_ping_pong(cycle));
-            paint.set_color(Color::from_rgba8(99, 211, 251, alpha));
-            if let Some(arc) = arc_path(gcx, cy, 6.2, rot, sweep, 18) {
-                frame.stroke_path(&arc, &paint, &round_stroke(1.8), transform, None);
-            }
-        }
-        CompactPhase::Speaking => {
-            // Skydive 4-bar symmetric voice waveform (`Width="1.5"`, `CornerRadius="0.75"`, `Spacing="2.5"`)
-            let n = 4usize;
-            for i in 0..n {
-                let u = i as f32 / (n - 1) as f32;
-                let bell = 0.45 + 0.55 * (u * std::f32::consts::PI).sin();
-                let sample = wave[(i * 15) / (n - 1)];
-                let kf_p = kf_ping_pong(sec * 1.45 + i as f32 * 0.18);
-                let organic = ease(EaseInOutQuad, 0.20, 0.62, kf_p);
-                let level = (sample * 1.15).max(organic).min(1.0);
-                let bh = 3.0 + bell * level * 13.0;
-                let bx = gx0 + 7.0 + i as f32 * 4.0;
-                let by = cy - bh * 0.5;
-                let k = (level * bell).clamp(0.0, 1.0);
-                let r = (99.0 + 56.0 * k) as u8;
-                let g = (211.0 + 16.0 * k) as u8;
-                let b = (251.0) as u8;
-                paint.set_color(Color::from_rgba8(r, g, b, alpha));
-                if let Some(bar) = rounded_rect(bx, by, 1.5, bh, 0.75) {
-                    frame.fill_path(&bar, &paint, FillRule::Winding, transform, None);
-                }
-            }
-        }
-        CompactPhase::Listening => {
-            // Skydive sky-blue breathing aperture
-            let p = (sec * 0.65).rem_euclid(1.0);
-            let ring_r = ease(EaseOutCubic, 3.0, 8.6, p);
-            let ring_a = (ease(EaseOutCubic, 200.0, 0.0, p) * alpha_f) as u8;
-            if ring_a > 4 {
-                paint.set_color(Color::from_rgba8(99, 211, 251, ring_a));
-                if let Some(ring) = PathBuilder::from_circle(gcx, cy, ring_r) {
-                    frame.stroke_path(&ring, &paint, &round_stroke(1.2), transform, None);
-                }
-            }
-            let core_r = ease(EaseInOutQuad, 2.3, 3.0, kf_ping_pong(sec * 0.65));
-            paint.set_color(Color::from_rgba8(155, 227, 251, alpha));
-            if let Some(core) = PathBuilder::from_circle(gcx, cy, core_r) {
-                frame.fill_path(&core, &paint, FillRule::Winding, transform, None);
-            }
-        }
-        CompactPhase::Thinking => {
-            // Skydive ice-blue staggered 3-dot breathing wave
-            for i in 0..3 {
-                let p = kf_ping_pong(sec * 0.95 - i as f32 * 0.16);
-                let r = ease(EaseInOutQuart, 1.45, 2.55, p);
-                let dy = ease(EaseInOutQuart, 1.2, -1.6, p);
-                let red = ease(EaseInOutQuart, 90.0, 155.0, p) as u8;
-                let green = ease(EaseInOutQuart, 155.0, 227.0, p) as u8;
-                let ox = gcx - 7.5 + i as f32 * 7.5;
-                paint.set_color(Color::from_rgba8(red, green, 251, alpha));
-                if let Some(dot) = PathBuilder::from_circle(ox, cy + dy, r) {
-                    frame.fill_path(&dot, &paint, FillRule::Winding, transform, None);
-                }
-            }
-        }
-        CompactPhase::Verifying => {
-            // Skydive energy-blue dual-arc opposing verification ring
-            let base = sec * 0.95 * std::f32::consts::TAU;
-            let sweep = ease(EaseInOutCubic, 1.1, 2.2, kf_ping_pong(sec * 0.6));
-            paint.set_color(Color::from_rgba8(99, 211, 251, alpha));
-            if let Some(a1) = arc_path(gcx, cy, 5.8, base, sweep, 14) {
-                frame.stroke_path(&a1, &paint, &round_stroke(1.6), transform, None);
-            }
-            paint.set_color(Color::from_rgba8(122, 150, 194, alpha));
-            if let Some(a2) = arc_path(gcx, cy, 5.8, base + std::f32::consts::PI, sweep, 14) {
-                frame.stroke_path(&a2, &paint, &round_stroke(1.5), transform, None);
-            }
-        }
-        CompactPhase::Acting => {
-            // Skydive energy-blue 3-chevron kinetic glide
-            for i in 0..3 {
-                let p = kf_ping_pong(sec * 1.35 - i as f32 * 0.18);
-                let red = ease(EaseInOutCubic, 55.0, 155.0, p) as u8;
-                let green = ease(EaseInOutCubic, 130.0, 227.0, p) as u8;
-                let shift = ease(EaseInOutCubic, -0.8, 1.2, p);
-                let cx = gx0 + 5.5 + i as f32 * 6.8 + shift;
-                paint.set_color(Color::from_rgba8(red, green, 251, alpha));
-                let mut pb = PathBuilder::new();
-                pb.move_to(cx - 2.2, cy - 3.8);
-                pb.line_to(cx + 1.8, cy);
-                pb.line_to(cx - 2.2, cy + 3.8);
-                if let Some(chev) = pb.finish() {
-                    frame.stroke_path(&chev, &paint, &round_stroke(1.55), transform, None);
-                }
-            }
-        }
-        CompactPhase::Reading | CompactPhase::Watching => {
-            // Skydive viewport outline + energy-blue scanner bar
-            paint.set_color(Color::from_rgba8(63, 99, 139, (210.0 * alpha_f) as u8));
-            if let Some(vp) = rounded_rect(gx0 + 3.0, cy - 5.5, 22.0, 11.0, 3.0) {
-                frame.stroke_path(&vp, &paint, &round_stroke(1.15), transform, None);
-            }
-            let scan_x = ease(EaseInOutCubic, gx0 + 5.6, gx0 + 20.6, kf_ping_pong(sec * 0.72));
-            paint.set_color(Color::from_rgba8(99, 211, 251, alpha));
-            if let Some(beam) = rounded_rect(scan_x, cy - 3.8, 1.8, 7.6, 0.9) {
-                frame.fill_path(&beam, &paint, FillRule::Winding, transform, None);
-            }
-        }
-        CompactPhase::NetworkAlert => {
-            // Skydive caution signal pulse
-            for i in 0..3 {
-                let bh = 4.2 + i as f32 * 3.0;
-                let p = kf_ping_pong(sec * 0.9 - i as f32 * 0.18);
-                let green = ease(EaseInOutQuad, 110.0, 180.0, p) as u8;
-                paint.set_color(Color::from_rgba8(255, green, 135, alpha));
-                if let Some(bar) = rounded_rect(gx0 + 6.5 + i as f32 * 4.8, cy + 5.2 - bh, 2.6, bh, 1.1) {
-                    frame.fill_path(&bar, &paint, FillRule::Winding, transform, None);
-                }
-            }
-        }
-        CompactPhase::Done => {
-            // Skydive checkmark inside slate-blue circle
-            paint.set_color(Color::from_rgba8(63, 99, 139, alpha));
-            if let Some(c) = PathBuilder::from_circle(gcx, cy, 7.0) {
-                frame.fill_path(&c, &paint, FillRule::Winding, transform, None);
-            }
-            paint.set_color(Color::from_rgba8(227, 252, 255, alpha));
-            let mut pb = PathBuilder::new();
-            pb.move_to(gcx - 3.1, cy + 0.1);
-            pb.line_to(gcx - 0.8, cy + 2.5);
-            pb.line_to(gcx + 3.4, cy - 2.3);
-            if let Some(chk) = pb.finish() {
-                frame.stroke_path(&chk, &paint, &round_stroke(1.55), transform, None);
-            }
-        }
-    }
-    }
-
-    // Skydive ComposerStopFill (#ECECEE) circular Stop button with ComposerStopGlyph (#202022)!
-    let stop_active = rows.running || rows.listening || rows.speaking;
-    let text_right = if stop_active {
-        let stop_cx = lw - 20.0;
-        let stop_cy = cy;
-        if let Some(circle) = PathBuilder::from_circle(stop_cx, stop_cy, 10.0) {
-            let circle_color = if stop_flashing {
-                Color::from_rgba8(146, 199, 249, alpha)
-            } else if hovered_stop {
-                Color::from_rgba8(212, 212, 216, alpha)
-            } else {
-                Color::from_rgba8(236, 236, 238, alpha)
-            };
-            paint.set_color(circle_color);
-            frame.fill_path(&circle, &paint, FillRule::Winding, transform, None);
-        }
-        let sq_color = Color::from_rgba8(32, 32, 34, alpha);
-        paint.set_color(sq_color);
-        if let Some(sq) = rounded_rect(stop_cx - 3.0, stop_cy - 3.0, 6.0, 6.0, 1.333) {
-            frame.fill_path(&sq, &paint, FillRule::Winding, transform, None);
-        }
-        lw - 38.0
-    } else {
-        lw - 14.0
-    };
-
-    // Primary bold monochrome label + subtle inline context (or Skydive inline composer when typing!)
-    draw_mic(&mut frame, text_right - 8., cy, scale, alpha, rows.listening);
-    let text_right = text_right - 22.;
-    let text_x = if rows.typing_active || !rows.draft.is_empty() { 40.0 } else { 74.0 };
-    let max_text_w = (text_right - text_x).max(40.0) * scale;
-    let face_bold = bold.or(regular);
-    let face_reg = regular.or(bold);
-    let primary_px = 12.6 * scale;
-    let sub_px = 11.2 * scale;
-    let baseline = ((cy + 4.3) * scale) as i32;
-
-    if rows.typing_active || !rows.draft.is_empty() {
-        if let Some(fr) = face_reg {
-            let (shown, col) = if rows.draft.is_empty() {
-                ("Control computer".to_string(), scale_rgb((146, 160, 182), alpha_f))
-            } else {
-                (truncate_tail(rows.draft, fr, primary_px, max_text_w - 4.0 * scale), scale_rgb((244, 246, 250), alpha_f))
-            };
-            draw_text(&mut frame, fr, &shown, primary_px, (text_x * scale) as i32, baseline, col);
-            if rows.typing_active && ((rows.seconds * 2.0) as u32).is_multiple_of(2) {
-                let caret_offset = if rows.draft.is_empty() {
-                    0.0
-                } else {
-                    opendive_cursor::typography::measure_text(&shown, primary_px, Some(fr)) / scale
-                };
-                paint.set_color(Color::from_rgba8(146, 199, 249, alpha));
-                if let Some(caret) = rounded_rect(text_x + caret_offset + 1.5, cy - 7.0, 1.5, 14.0, 0.75) {
-                    frame.fill_path(&caret, &paint, FillRule::Winding, transform, None);
-                }
-            }
-        }
-    } else if let Some(fb) = face_bold {
-        // Leave room for a live correction, even when the current plan is long.
-        let transcribing = rows.listening && !rows.partial.is_empty();
-        let limit = if transcribing { max_text_w * 0.45 } else { max_text_w };
-        let shown_primary = truncate_head(primary_label, fb, primary_px, limit);
-        draw_text(
-            &mut frame,
-            fb,
-            &shown_primary,
-            primary_px,
-            (text_x * scale) as i32,
-            baseline,
-            scale_rgb((248, 248, 252), alpha_f),
-        );
-
-        let primary_w = opendive_cursor::typography::measure_text(&shown_primary, primary_px, Some(fb));
-        let rem_w = max_text_w - primary_w - 8.0 * scale;
-        let inline_sub = if transcribing {
-            rows.partial
-        } else if phase == CompactPhase::Done && rows.show_compact_output {
-            rows.clock
-        } else {
-            sub_label.trim()
-        };
-        if !inline_sub.is_empty() && rem_w > 34.0 * scale {
-            if let Some(fr) = face_reg {
-                let dot_prefix = "· ";
-                let dot_w = opendive_cursor::typography::measure_text(dot_prefix, sub_px, Some(fr));
-                let body_max = (rem_w - dot_w).max(20.0 * scale);
-                let shown_body = if transcribing || phase == CompactPhase::Speaking {
-                    truncate_tail(inline_sub, fr, sub_px, body_max)
-                } else {
-                    truncate_head(inline_sub, fr, sub_px, body_max)
-                };
-                let shown_sub = format!("{dot_prefix}{shown_body}");
-                draw_text(
-                    &mut frame,
-                    fr,
-                    &shown_sub,
-                    sub_px,
-                    (text_x * scale + primary_w + 6.0 * scale) as i32,
-                    baseline,
-                    scale_rgb(if transcribing { (195,195,201) } else { (156,156,164) }, alpha_f),
-                );
-            }
-        }
-    }
-
-    // Expandable & Hideable Agent Output Drawer right below the compact bar!
-    if extra_h > 10.0 && rows.show_compact_output && !rows.output.trim().is_empty() {
-        let out_alpha = ((extra_h - 10.0) / 18.0).clamp(0.0, 1.0) * alpha_f;
-        let out_a_u8 = (out_alpha * 255.0) as u8;
-        let top_y = COMPACT_H as f32;
-
-        // Subtle monochrome hairline separating header bar and output drawer
-        paint.set_color(Color::from_rgba8(255, 255, 255, (24.0 * out_alpha) as u8));
-        if let Some(sep) = rounded_rect(14.0, top_y, lw - 28.0, 1.0, 0.5) {
-            frame.fill_path(&sep, &paint, FillRule::Winding, transform, None);
-        }
-
-        // Subtle monochrome "Hide" button tucked top-right of the output drawer
-        let (hx0, hy0, hx1, hy1) = compact_hide_button_bounds(lw);
-        paint.set_color(Color::from_rgba8(
-            if hovered_hide { 58 } else { 30 },
-            if hovered_hide { 58 } else { 30 },
-            if hovered_hide { 64 } else { 34 },
-            out_a_u8,
-        ));
-        if let Some(pill) = rounded_rect(hx0, hy0, hx1 - hx0, hy1 - hy0, 6.0) {
-            frame.fill_path(&pill, &paint, FillRule::Winding, transform, None);
-        }
-        if let Some(fb) = face_bold {
-            let hide_px = 10.2 * scale;
-            let hw = opendive_cursor::typography::measure_text("Hide", hide_px, Some(fb));
-            let hx = ((hx0 + hx1) * 0.5 * scale - hw * 0.5) as i32;
-            let hy = (((hy0 + hy1) * 0.5 + 3.4) * scale) as i32;
-            let col = if hovered_hide {
-                scale_rgb((250, 250, 252), out_alpha)
-            } else {
-                scale_rgb((186, 186, 194), out_alpha)
-            };
-            draw_text(&mut frame, fb, "Hide", hide_px, hx, hy, col);
-        }
-
-        // Wrapped monochrome agent reply text
-        if let Some(fr) = face_reg {
-            let lines = compact_output_lines(rows.output, Some(fr), scale);
-            let px = 11.8 * scale;
-            for (i, line) in lines.iter().enumerate() {
-                let ly = top_y + COMPACT_OUT_PAD_TOP + 11.5 + (i as f32) * COMPACT_OUT_LINE_H;
-                if ly + 4.0 > lh {
-                    break;
-                }
-                draw_text(
-                    &mut frame,
-                    fr,
-                    line,
-                    px,
-                    (16.0 * scale) as i32,
-                    (ly * scale) as i32,
-                    scale_rgb((236, 236, 240), out_alpha),
-                );
-            }
-        }
-    }
-
-    Some(frame)
-}
-
-#[test]
-fn idle_drop_has_a_transparent_silhouette_and_orange_mark() {
-    let frame = paint_idle_drop(2.0).unwrap();
-    assert_eq!((frame.width(), frame.height()), (IDLE_W as u32 * 2, IDLE_H as u32 * 2));
-    assert_eq!(frame.pixel(0, 59).unwrap().alpha(), 0);
-    assert_eq!(frame.pixel(60, 0).unwrap(), Color::BLACK.to_color_u8().premultiply());
-    assert!(frame.pixels().iter().any(|p| p.red() > 200 && p.blue() < 120));
-}
-
-fn paint_idle_drop(scale: f32) -> Option<Pixmap> {
-    let mut frame = Pixmap::new((IDLE_W as f32 * scale).round() as u32, (IDLE_H as f32 * scale).round() as u32)?;
-    // Concave shoulders meet the display edge, then flow into a rounded chin.
-    let mut path = PathBuilder::new();
-    path.move_to(0.0, 0.0);
-    path.line_to(60.0, 0.0);
-    path.cubic_to(54.0, 0.0, 53.0, 3.0, 52.0, 9.0);
-    path.cubic_to(50.0, 23.0, 44.0, 30.0, 30.0, 30.0);
-    path.cubic_to(16.0, 30.0, 10.0, 23.0, 8.0, 9.0);
-    path.cubic_to(7.0, 3.0, 6.0, 0.0, 0.0, 0.0);
-    path.close();
-    let mut paint = Paint::default();
-    paint.set_color(Color::BLACK);
-    frame.fill_path(&path.finish()?, &paint, FillRule::Winding, Transform::from_scale(scale, scale), None);
-
-    static LOGO: OnceLock<Option<Pixmap>> = OnceLock::new();
-    let logo = LOGO.get_or_init(|| Pixmap::decode_png(include_bytes!("../../../assets/cursor.png")).ok()).as_ref()?;
-    let ratio = 17.0 * scale / logo.height() as f32;
-    let tx = 29.0 * scale - logo.width() as f32 * ratio * 0.5;
-    frame.draw_pixmap(0, 0, logo.as_ref(), &PixmapPaint {
-        quality: FilterQuality::Bicubic, ..Default::default()
-    }, Transform::from_row(ratio, 0.0, 0.0, ratio, tx, 5.0 * scale), None);
-    Some(frame)
-}
-
-#[allow(clippy::too_many_arguments)]
-fn paint_notch(
-    motion: NotchMotion,
-    scale: f32,
-    wave: &[f32; 16],
-    rows: &NotchRows<'_>,
-    expanded_row: Option<usize>,
-    hovered_row: Option<usize>,
-    hovered_stop: bool,
-    hovered_hide: bool,
-    stop_flashing: bool,
-    regular: Option<&Font>,
-    bold: Option<&Font>,
-) -> Option<Pixmap> {
-    let t = motion.open.value;
-    if t < 0.01 {
-        return paint_idle_drop(scale);
-    }
-    if rows.compact {
-        return paint_compact_notch(
-            motion,
-            scale,
-            wave,
-            rows,
-            hovered_stop,
-            hovered_hide,
-            stop_flashing,
-            regular,
-            bold,
-        );
-    }
-    let extra_h = motion.drawer.value;
-    let lw = motion.width();
-    let lh = motion.height();
-    let w = (lw * scale).round().max(1.0);
-    let h = (lh * scale).round().max(1.0);
-    let mut frame = Pixmap::new(w as u32, h as u32)?;
-
-    // Pure borderless obsidian MacBook notch — ZERO white outline!
-    let body = notch_path(w, h, (13.0 + t * 9.0) * scale, motion.lift.value)?;
-    let mut paint = Paint::default();
-    paint.set_color(Color::BLACK);
-    paint.anti_alias = true;
-    frame.fill_path(&body, &paint, FillRule::Winding, Transform::identity(), None);
-
-    let transform = Transform::from_scale(scale, scale);
-
-    // Crisp PNG logo on the left (present in both idle pill and Row 1 of expanded notch!)
-    let logo_size = (15.0 + t * 3.0) * scale;
-    let logo_x = (14.0 + t * 1.0) * scale;
-    let logo_y = ((IDLE_H as f32 * 0.5) * (1.0 - t) + (ROW1_Y0 + ROW1_H * 0.5) * t) * scale
-        - logo_size * 0.5;
-    let logo_scale = logo_size / 256.0;
-    frame.draw_pixmap(
-        0,
-        0,
-        opendive_logo_pixmap().as_ref(),
-        &PixmapPaint {
-            quality: FilterQuality::Bicubic,
-            ..Default::default()
-        },
-        Transform::from_row(logo_scale, 0.0, 0.0, logo_scale, logo_x, logo_y),
-        None,
-    );
-
-    // Monochrome level meter.
-    let bars = 16usize;
-    let wave_x0 = (IDLE_W as f32 * 0.5 - 12.0) * (1.0 - t) + 40.0 * t;
-    let wave_cy = (IDLE_H as f32 * 0.5) * (1.0 - t) + (ROW1_Y0 + ROW1_H * 0.5) * t;
-    for i in 0..bars {
-        let u = i as f32 / (bars - 1) as f32;
-        let a = wave[i];
-        let ease = (u * std::f32::consts::PI).sin();
-        let active_amp = if rows.listening { a } else { a * 0.25 };
-        let height = 2.2 + t * (2.2 + active_amp * 13.5) * ease;
-        let bx = wave_x0 + i as f32 * (2.8 + t * 0.35);
-        let by = wave_cy - height * 0.5;
-        let level = (101. + t * (67. + 72. * active_amp.min(1.))) as u8;
-        paint.set_color(Color::from_rgba8(level, level, level, 245));
-        let bar = rounded_rect(bx, by, 1.5, height, 0.75)?;
-        frame.fill_path(&bar, &paint, FillRule::Winding, transform, None);
-    }
-
-    if motion.detail.value <= 0.58 {
-        return Some(frame);
-    }
-
-    let alpha_f = reveal(motion.detail.value, 0.58);
-    let alpha = (alpha_f * 255.0) as u8;
-    let g = compute_row_geometry(expanded_row, extra_h);
-
-    // Subtle hover/expanded row pill background (NO hard borders or divider lines!)
-    for r in 0..4 {
-        let is_exp = expanded_row == Some(r);
-        let is_hov = hovered_row == Some(r);
-        if is_exp || is_hov {
-            let (y0, y1) = g.row_y[r];
-            let rx0 = if r == 0 { 92.0 } else { 10.0 };
-            let rx1 = if r == 0 { lw - 42.0 } else { lw - 10.0 };
-            let bg_a = ((if is_exp { 36.0 } else { 22.0 }) * alpha_f) as u8;
-            paint.set_color(Color::from_rgba8(255, 255, 255, bg_a));
-            if let Some(bg) = rounded_rect(rx0, y0 + 1.0, (rx1 - rx0).max(20.0), (y1 - y0 - 2.0).max(12.0), 7.0) {
-                frame.fill_path(&bg, &paint, FillRule::Winding, transform, None);
-            }
-        }
-    }
-
-    // Always show monochrome Stop kill-switch button whenever active (running, listening, or speaking)!
-    let stop_active = rows.running || rows.listening || rows.speaking;
-    if stop_active {
-        let stop_cx = lw - 22.0;
-        let stop_cy = ROW1_Y0 + ROW1_H * 0.5;
-        let stop_r = 10.5;
-        if let Some(circle) = PathBuilder::from_circle(stop_cx, stop_cy, stop_r) {
-            let circle_color = if stop_flashing {
-                Color::from_rgba8(240, 240, 244, alpha)
-            } else if hovered_stop {
-                Color::from_rgba8(62, 62, 68, alpha)
-            } else {
-                Color::from_rgba8(32, 32, 36, alpha)
-            };
-            paint.set_color(circle_color);
-            frame.fill_path(&circle, &paint, FillRule::Winding, transform, None);
-        }
-        let sq_color = if stop_flashing {
-            Color::from_rgba8(16, 16, 18, alpha)
-        } else {
-            Color::from_rgba8(250, 250, 252, alpha)
-        };
-        paint.set_color(sq_color);
-        if let Some(sq) = rounded_rect(stop_cx - 3.6, stop_cy - 3.6, 7.2, 7.2, 1.8) {
-            frame.fill_path(&sq, &paint, FillRule::Winding, transform, None);
-        }
-    }
-
-    // A steady monochrome label and motion signature remain visible even before the first token.
-    // Surface first-time CLI cold-start status and degraded/offline internet distinctly!
-    let (phase_owned, active_row) = if let Some(net) = rows.network_badge.filter(|s| s.starts_with("Offline - retrying")) {
-        (net.to_string(), 1usize)
-    } else if rows.running {
-        match rows.activity {
-            Activity::StartingCli => (
-                rows.cli_startup.unwrap_or("Starting CLI…").to_string(),
-                1usize,
-            ),
-            Activity::Thinking => ("Thinking".to_string(), 1),
-            Activity::Verifying => ("Verifying".to_string(), 1),
-            Activity::Reading => ("Reading".to_string(), 2),
-            Activity::Acting => ("Acting".to_string(), 2),
-            Activity::Watching => ("Watching".to_string(), 2),
-            Activity::Idle => ("Working".to_string(), 1),
-        }
-    } else if rows.speaking {
-        ("Speaking".to_string(), 0)
-    } else if let Some(cli) = rows.cli_startup {
-        (cli.to_string(), 1usize)
-    } else if let Some(net_badge) = rows.network_badge {
-        (net_badge.to_string(), 1usize)
-    } else if rows.listening {
-        ("Listening".to_string(), 0)
-    } else {
-        (String::new(), 0)
-    };
-    let phase = phase_owned.as_str();
-    let face = bold.or(regular);
-    let badge_w = 34. + opendive_cursor::typography::measure_text(phase, 11. * scale, face) / scale;
-    let badge_x = if stop_active { lw - 43. - badge_w } else { lw - 14. - badge_w };
-    if !phase.is_empty() {
-        paint.set_color(Color::from_rgba8(239, 239, 241, alpha));
-        let badge = rounded_rect(badge_x, 9.5, badge_w, 21., 7.)?;
-        frame.fill_path(&badge, &paint, FillRule::Winding, transform, None);
-        // One restrained progress glyph, with a different cadence for action and thought.
-        let turns = if rows.activity == Activity::Acting { 1.5 } else { 1. };
-        let angle = rows.seconds * turns * std::f32::consts::TAU;
-        for i in 0..10 {
-            let a = angle + i as f32 * std::f32::consts::TAU / 10.;
-            let x = badge_x + 12.5 + 4.2 * a.cos();
-            let y = 20. + 4.2 * a.sin();
-            let tick = PathBuilder::from_circle(x, y, 0.96)?;
-            paint.set_color(Color::from_rgba8(19, 19, 21, ((50 + 22 * i) as f32 * alpha_f) as u8));
-            frame.fill_path(&tick, &paint, FillRule::Winding, transform, None);
-        }
-        if let Some(f) = face {
-            draw_text(&mut frame, f, phase, 11. * scale, ((badge_x + 23.) * scale) as i32,
-                (24. * scale) as i32, scale_rgb((18, 18, 20), alpha_f));
-        }
-    }
-
-    // Row 1: User spoken transcript / active goal (tail-truncated so newest spoken words stay in view)
-    if let Some(f) = regular {
-        draw_mic(&mut frame, 103., g.row_y[0].0 + 14., scale, alpha, rows.listening);
-        let text_x = 116.0;
-        let right = if phase.is_empty() { lw - 46. } else { badge_x - 10. };
-        let max_w = (right - text_x - 14.).max(30.) * scale;
-        let size = 13.0 * scale;
-        let shown = if !rows.listening && !rows.running {
-            "Muted".to_string()
-        } else if rows.speech.is_empty() {
-            "Listening…".to_string()
-        } else {
-            truncate_tail(rows.speech, f, size, max_w)
-        };
-        let col = if rows.listening && !rows.partial.is_empty() {
-            scale_rgb((195,195,201), alpha_f)
-        } else if rows.speech.is_empty() {
-            scale_rgb((138, 138, 146), alpha_f)
-        } else {
-            scale_rgb((246, 246, 249), alpha_f)
-        };
-        let baseline = (g.row_y[0].0 + 18.5) * scale;
-        draw_text(&mut frame, f, &shown, size, (text_x * scale) as i32, baseline as i32, col);
-    }
-
-    let row_specs = [
-        (1, "Plan", rows.thinking, (215, 215, 220)),
-        (2, "Tools", rows.tools, (184, 184, 192)),
-        (3, "Reply", rows.output, (238, 238, 244)),
-    ];
-    for (r_idx, label, content, text_rgb) in row_specs {
-        let (y0, y1) = g.row_y[r_idx];
-        let cy = (y0 + y1) * 0.5;
-        let active = r_idx == active_row;
-        if active {
-            let rail = rounded_rect(9., cy - 5., 2., 10., 1.)?;
-            paint.set_color(Color::from_rgba8(222, 222, 226, alpha));
-            frame.fill_path(&rail, &paint, FillRule::Winding, transform, None);
-        }
-
-        // Subtle micro tag ("Think", "Tools", "Reply")
-        if let Some(fb) = bold.or(regular) {
-            let tag_size = 10.2 * scale;
-            draw_text(
-                &mut frame,
-                fb,
-                label,
-                tag_size,
-                (17.0 * scale) as i32,
-                ((cy + 3.6) * scale) as i32,
-                scale_rgb(if active { (239, 239, 241) } else { (148, 148, 154) }, alpha_f),
-            );
-        }
-
-        // Single-line compact content (head-truncated cleanly so replies & thoughts read left-to-right!)
-        if let Some(f) = regular {
-            let content_x = 59.0;
-            let has_time = r_idx == 3 && !content.is_empty() && !rows.clock.is_empty();
-            let inset = if has_time { 78. } else { 18. };
-            if has_time {
-                draw_text(&mut frame, f, rows.clock, 10.8 * scale, ((lw - 62.) * scale) as i32,
-                    ((cy + 3.8) * scale) as i32, scale_rgb((155, 165, 173), alpha_f));
-            }
-            let max_w = (lw - inset - content_x).max(60.0) * scale;
-            let size = if r_idx == 3 { 12.2 * scale } else { 11.6 * scale };
-            let flat = content.trim().replace('\n', "  ");
-            let display = if flat.is_empty() {
-                if active { format!("{phase}…") } else { "—".into() }
-            } else {
-                truncate_head(&flat, f, size, max_w)
-            };
-            let col = if active {
-                scale_rgb((233, 237, 245), alpha_f)
-            } else if flat.is_empty() {
-                scale_rgb((90, 90, 98), alpha_f)
-            } else {
-                scale_rgb(text_rgb, alpha_f)
-            };
-            draw_text(
-                &mut frame,
-                f,
-                &display,
-                size,
-                (content_x * scale) as i32,
-                ((cy + 4.0) * scale) as i32,
-                col,
-            );
-        }
-    }
-
-    // Individually expanded row drawer (rendered softly inline right beneath the clicked row!)
-    if let Some(er) = expanded_row {
-        if extra_h > 6.0 {
-            let (dy0, dy1) = g.detail_y;
-            let drawer_h = (dy1 - dy0 - 4.0).max(8.0);
-            paint.set_color(Color::from_rgba8(255, 255, 255, (14.0 * alpha_f) as u8));
-            if let Some(box_p) = rounded_rect(12.0, dy0 + 1.0, lw - 24.0, drawer_h, 8.0) {
-                frame.fill_path(&box_p, &paint, FillRule::Winding, transform, None);
-            }
-            if let Some(f) = regular {
-                let lines = expanded_detail_lines(er, rows, Some(f), scale);
-                let px = 11.5 * scale;
-                let col = match er {
-                    1 => scale_rgb((186, 186, 196), alpha_f),
-                    2 => scale_rgb((196, 224, 220), alpha_f),
-                    _ => scale_rgb((240, 240, 246), alpha_f),
-                };
-                for (i, line) in lines.iter().enumerate() {
-                    let ly = dy0 + EXPAND_PAD_TOP + 12.0 + (i as f32) * EXPAND_LINE_H;
-                    if ly + 3.0 > dy1 {
-                        break;
-                    }
-                    draw_text(
-                        &mut frame,
-                        f,
-                        line,
-                        px,
-                        (18.0 * scale) as i32,
-                        (ly * scale) as i32,
-                        col,
-                    );
-                }
-            }
-        }
-    }
-
-    // Keep the transcript, Stop and the timestamped reply available throughout the transition.
-    let strength = rows.flash.map_or(0., |(_, a)| a) * alpha_f;
-    if let Some((text, _)) = rows.flash {
-        if let Some(f) = bold.or(regular) {
-            let top = g.row_y[1].0;
-            let bottom = if rows.output.is_empty() { g.row_y[3].1 } else { g.row_y[2].1 };
-            let cover = rounded_rect(6., top, lw - 12., bottom - top, 10.)?;
-            paint.set_color(Color::from_rgba8(0, 0, 0, (strength * 255.) as u8));
-            frame.fill_path(&cover, &paint, FillRule::Winding, transform, None);
-            let size = 19. * scale;
-            let title = truncate_head(text, f, size, (lw - 50.) * scale);
-            let width: f32 = opendive_cursor::typography::measure_text(&title, size, Some(f));
-            let mut layer = Pixmap::new(w as u32, (36. * scale).ceil() as u32)?;
-            draw_text(&mut layer, f, &title, size, ((w - width) * 0.5) as i32,
-                (24. * scale) as i32, (246, 246, 248));
-            let y = ((top + bottom) * 0.5 - 18. + (1. - strength) * 4.) * scale;
-            let blur = (1. - strength) * 4. * scale;
-            // A small, separable blur on the title only, never on the live controls.
-            if blur >= 0.6 {
-                for horizontal in [true, false] {
-                    let src = layer.clone();
-                    layer.fill(Color::TRANSPARENT);
-                    for (k, weight) in [0.06, 0.24, 0.40, 0.24, 0.06].into_iter().enumerate() {
-                        let delta = ((k as f32 - 2.) * blur * 0.65).round() as i32;
-                        let (dx, dy) = if horizontal { (delta, 0) } else { (0, delta) };
-                        layer.draw_pixmap(dx, dy, src.as_ref(), &PixmapPaint {
-                            opacity: weight, blend_mode: tiny_skia::BlendMode::Plus, ..Default::default()
-                        }, Transform::identity(), None);
-                    }
-                }
-            }
-            frame.draw_pixmap(0, y.round() as i32, layer.as_ref(), &PixmapPaint {
-                opacity: strength, ..Default::default()
-            }, Transform::identity(), None);
-        }
-    }
-    Some(frame)
 }
 
 #[test]
@@ -2178,14 +1345,6 @@ fn compact_output_drawer_expands_hides_and_reappears_on_new_output() {
     assert!(!is_compact_output_visible("Cancelled by user.", Some(t2), None));
 }
 
-fn scale_rgb(rgb: (u8, u8, u8), a: f32) -> (u8, u8, u8) {
-    (
-        (rgb.0 as f32 * a) as u8,
-        (rgb.1 as f32 * a) as u8,
-        (rgb.2 as f32 * a) as u8,
-    )
-}
-
 fn truncate_tail(text: &str, f: &Font, size: f32, max_w: f32) -> String {
     let mut width = 0.0;
     let mut start = 0usize;
@@ -2206,10 +1365,6 @@ fn truncate_tail(text: &str, f: &Font, size: f32, max_w: f32) -> String {
     } else {
         format!("…{}", text[start..].trim_start())
     }
-}
-
-fn truncate_head(text: &str, f: &Font, size: f32, max_w: f32) -> String {
-    opendive_cursor::typography::fit(text, size, Some(f), max_w)
 }
 
 fn wrap_text_lines(
@@ -2301,56 +1456,6 @@ fn floating_transition_reverses_without_resizing_the_notch() {
 }
 
 #[test]
-fn floating_notch_rounds_the_top_without_changing_the_default() {
-    for floating in [false, true] {
-        for (w, h, r) in [(166, 26, 13.), (720, 240, 44.)] {
-            let mut frame = Pixmap::new(w, h).unwrap();
-            let path = notch_path(w as f32, h as f32, r, NotchMotion::new(floating).lift.value).unwrap();
-            frame.fill_path(&path, &Paint::default(), FillRule::Winding, Transform::identity(), None);
-            for x in [0, w - 1] {
-                assert_eq!(frame.pixel(x, 0).unwrap().alpha(), if floating { 0 } else { 255 });
-                assert_eq!(frame.pixel(x, h - 1).unwrap().alpha(), 0);
-            }
-            assert_eq!(frame.pixel(w / 2, 0).unwrap().alpha(), 255);
-        }
-    }
-}
-
-fn notch_path(w: f32, h: f32, bottom_r: f32, lift: f32) -> Option<tiny_skia::Path> {
-    // Round the top as it detaches, keeping the lower corners clear of the upper ones.
-    let top = bottom_r.min(w * 0.5).min(h * 0.5) * lift;
-    let r = bottom_r.min(w * 0.45).min(h * 0.85).min(h - top);
-    let mut pb = PathBuilder::new();
-    pb.move_to(top, 0.);
-    pb.line_to(w - top, 0.);
-    pb.quad_to(w, 0., w, top);
-    pb.line_to(w, h - r);
-    pb.quad_to(w, h, w - r, h);
-    pb.line_to(r, h);
-    pb.quad_to(0., h, 0., h - r);
-    pb.line_to(0., top);
-    pb.quad_to(0., 0., top, 0.);
-    pb.close();
-    pb.finish()
-}
-
-fn rounded_rect(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<tiny_skia::Path> {
-    let r = r.min(w * 0.5).min(h * 0.5);
-    let mut pb = PathBuilder::new();
-    pb.move_to(x + r, y);
-    pb.line_to(x + w - r, y);
-    pb.quad_to(x + w, y, x + w, y + r);
-    pb.line_to(x + w, y + h - r);
-    pb.quad_to(x + w, y + h, x + w - r, y + h);
-    pb.line_to(x + r, y + h);
-    pb.quad_to(x, y + h, x, y + h - r);
-    pb.line_to(x, y + r);
-    pb.quad_to(x, y, x + r, y);
-    pb.close();
-    pb.finish()
-}
-
-#[test]
 fn tray_menu_opens_or_quits_and_ignores_dismissal() {
     let run = |id| {
         let (open, quit) = (AtomicBool::new(false), AtomicBool::new(false));
@@ -2365,8 +1470,7 @@ fn tray_menu_opens_or_quits_and_ignores_dismissal() {
 }
 
 pub fn preview(path: &str) -> Result<()> {
-    let regular = inter(false);
-    let bold = inter(true);
+    let regular = ui_font(false);
     let levels = [
         0.1, 0.2, 0.45, 0.32, 0.9, 0.62, 0.25, 0.15, 0.72, 0.9, 0.52, 0.2, 0.16, 0.36, 0.21, 0.1,
     ];
@@ -2401,22 +1505,9 @@ pub fn preview(path: &str) -> Result<()> {
         motion.advance(true, compact, extra, 0., true);
         motion
     };
-    // Render detailed 4-row preview
-    paint_notch(
-        preview_motion(false, 0.0),
-        1.5,
-        &levels,
-        &rows,
-        None,
-        None,
-        false,
-        false,
-        false,
-        regular,
-        bold,
-    )
-    .ok_or_else(|| anyhow!("Could not paint notch"))?
-    .save_png(path)?;
+    paint_still(preview_motion(false, 0.0), 1.5, &levels, &rows, None)
+        .ok_or_else(|| anyhow!("Could not paint notch"))?
+        .save_png(path)?;
 
     for (activity, name) in [(Activity::Thinking, "thinking"), (Activity::Acting, "acting"),
         (Activity::Verifying, "verifying"), (Activity::Watching, "watching")] {
@@ -2426,14 +1517,13 @@ pub fn preview(path: &str) -> Result<()> {
             tools: if activity == Activity::Watching { "Watching for changes…" } else { "Drawing the house…" },
             ..rows
         };
-        paint_notch(preview_motion(false, 0.), 1.5, &levels, &sample, None, None, false, false, false,
-            regular, bold).ok_or_else(|| anyhow!("Could not paint activity"))?
+        paint_still(preview_motion(false, 0.), 1.5, &levels, &sample, None).ok_or_else(|| anyhow!("Could not paint activity"))?
             .save_png(format!("{}-{name}.png", path.trim_end_matches(".png")))?;
     }
 
     // Render sleek monotone Compact Notch previews (including expandable/hideable output drawer!)
     let stem = path.trim_end_matches(".png");
-    paint_idle_drop(3.0).ok_or_else(|| anyhow!("Idle droplet render failed"))?
+    paint_still(NotchMotion::new(floating), 3.0, &levels, &NotchRows::default(), None).ok_or_else(|| anyhow!("Idle droplet render failed"))?
         .save_png(format!("{stem}-idle.png"))?;
     let compact_samples = [
         ("typing", NotchRows {
@@ -2548,33 +1638,14 @@ pub fn preview(path: &str) -> Result<()> {
         ),
     ];
     for (suffix, sample, eh) in compact_samples {
-        paint_notch(preview_motion(true, eh), 1.5, &levels, &sample, None, None, false, false, false, regular, bold)
+        paint_still(preview_motion(true, eh), 1.5, &levels, &sample, None)
             .ok_or_else(|| anyhow!("Could not paint {suffix}"))?
             .save_png(format!("{stem}-{suffix}.png"))?;
     }
-
-    // Also render expanded Row 4 (Output) preview alongside for visual verification!
     let extra = target_extra_height(Some(3), &rows, regular, 1.5);
-    let exp_path = if let Some(stem) = path.strip_suffix(".png") {
-        format!("{}-expanded.png", stem)
-    } else {
-        format!("{}-expanded.png", path)
-    };
-    paint_notch(
-        preview_motion(false, extra),
-        1.5,
-        &levels,
-        &rows,
-        Some(3),
-        Some(3),
-        false,
-        false,
-        false,
-        regular,
-        bold,
-    )
-    .ok_or_else(|| anyhow!("Could not paint expanded notch"))?
-    .save_png(&exp_path)?;
+    paint_still(preview_motion(false, extra), 1.5, &levels, &rows, Some(3))
+        .ok_or_else(|| anyhow!("Could not paint expanded notch"))?
+        .save_png(format!("{stem}-expanded.png"))?;
     Ok(())
 }
 

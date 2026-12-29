@@ -33,7 +33,6 @@ pub(super) type Window = HWND;
 
 const HOTKEY_TOGGLE_ID: i32 = 0xBD01;
 const HOTKEY_LENS_ID: i32 = 0xBD03;
-const TIMER_ANIM_ID: usize = 1;
 const TIMER_KEEPALIVE_ID: usize = 2;
 const TIMER_POINTER_ID: usize = 3;
 const TRAY_ICON_ID: u32 = 0xBD02;
@@ -43,6 +42,50 @@ const WM_MOUSELEAVE_MSG: u32 = 0x02A3;
 const RELEASE_HOTKEY: u32 = WM_APP + 20;
 const REBIND: u32 = WM_APP + 19;
 const WAKE: u32 = WM_APP + 18;
+const FRAME: u32 = WM_APP + 21;
+/// Whether the notch wants pictures, and whether one is waiting to be drawn.
+static ANIMATING: AtomicBool = AtomicBool::new(false);
+static FRAME_DUE: AtomicBool = AtomicBool::new(false);
+/// While only the ring and the text move, 60 pictures a second are enough.
+static CALM: AtomicBool = AtomicBool::new(false);
+static PACER: OnceLock<std::thread::Thread> = OnceLock::new();
+pub(super) static REDUCE_MOTION: AtomicBool = AtomicBool::new(false);
+
+/// Asks the window for one picture per refresh of the screen, and never for a second one before the
+/// first is drawn. It sleeps while nothing moves.
+fn pace(hwnd: isize) {
+    let mut last = Instant::now();
+    loop {
+        if !ANIMATING.load(Ordering::Acquire) {
+            std::thread::park();
+            continue;
+        }
+        if !opendive_cursor::pace::wait_for_screen() {
+            std::thread::sleep(Duration::from_millis(15));
+        }
+        if CALM.load(Ordering::Relaxed) && last.elapsed() < Duration::from_millis(14) {
+            continue;
+        }
+        if !FRAME_DUE.swap(true, Ordering::AcqRel) {
+            last = Instant::now();
+            if unsafe { PostMessageW(HWND(hwnd as *mut _), FRAME, WPARAM(0), LPARAM(0)) }.is_err() {
+                FRAME_DUE.store(false, Ordering::Release);
+                // The window is gone or its queue is full.
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
+    }
+}
+
+/// Follows "Show animations in Windows".
+fn read_motion_setting() {
+    use windows::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS};
+    let mut on = windows::Win32::Foundation::BOOL(1);
+    let read = unsafe {
+        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some(&mut on as *mut _ as *mut _), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0))
+    };
+    REDUCE_MOTION.store(read.is_ok() && !on.as_bool(), Ordering::Relaxed);
+}
 static ACTIVE_KEY: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 static LENS_KEY_ACTIVE: AtomicBool = AtomicBool::new(false);
 static NOTCH_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
@@ -190,6 +233,12 @@ pub(super) fn run_notch_window(shared: Arc<NotchShared>) -> Result<()> {
     };
 
     NOTCH_HWND.store(hwnd.0 as isize, Ordering::Release);
+    read_motion_setting();
+    let raw = hwnd.0 as isize;
+    if PACER.get().is_none() {
+        let pacer = std::thread::Builder::new().name("opendive-notch-frames".into()).spawn(move || pace(raw))?;
+        let _ = PACER.set(pacer.thread().clone());
+    }
     if let Some(st) = state_slot().lock().as_mut() {
         update_display(st, &display);
     }
@@ -470,12 +519,19 @@ unsafe extern "system" fn notch_wnd_proc(
             keep_notch_always_on_top(hwnd, true);
             LRESULT(0)
         }
-        WM_TIMER => {
-            if wparam.0 == TIMER_ANIM_ID {
+        FRAME => {
+            FRAME_DUE.store(false, Ordering::Release);
+            // A picture that was already on its way when the animation ended.
+            if state_slot().lock().as_ref().is_some_and(|st| st.timer_running) {
                 tick_notch_animation(hwnd);
-            } else if wparam.0 == TIMER_POINTER_ID {
+            }
+            LRESULT(0)
+        }
+        WM_TIMER => {
+            if wparam.0 == TIMER_POINTER_ID {
                 check_pointer(hwnd);
             } else if wparam.0 == TIMER_KEEPALIVE_ID {
+                read_motion_setting();
                 keep_notch_always_on_top(hwnd, false);
             }
             LRESULT(0)
@@ -536,18 +592,19 @@ fn keep_notch_always_on_top(hwnd: HWND, force_redraw: bool) {
     }
 }
 
-pub(super) fn ensure_timer(hwnd: HWND, st: &mut NotchWindowState, run: bool) {
-    if run && !st.timer_running {
-        unsafe {
-            let _ = SetTimer(hwnd, TIMER_ANIM_ID, 16, None);
-        }
-        st.timer_running = true;
-    } else if !run && st.timer_running {
-        unsafe {
-            let _ = KillTimer(hwnd, TIMER_ANIM_ID);
-        }
-        st.timer_running = false;
+pub(super) fn ensure_timer(_: HWND, st: &mut NotchWindowState, run: bool) {
+    if st.timer_running == run {
+        return;
     }
+    st.timer_running = run;
+    ANIMATING.store(run, Ordering::Release);
+    if let Some(pacer) = PACER.get().filter(|_| run) {
+        pacer.unpark();
+    }
+}
+
+pub(super) fn set_calm(calm: bool) {
+    CALM.store(calm, Ordering::Relaxed);
 }
 
 fn is_cursor_over_interactive(hwnd: HWND) -> bool {
@@ -668,15 +725,18 @@ fn present_layered(hwnd: HWND, screen_x: i32, screen_y: i32, pixmap: &Pixmap, li
             Some(&blend),
             ULW_ALPHA,
         );
-        let _ = SetWindowPos(
-            hwnd,
-            HWND_TOPMOST,
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
-        );
+        // The keepalive timer pins the notch on top. Here that is only needed when it comes back.
+        if !IsWindowVisible(hwnd).as_bool() {
+            let _ = SetWindowPos(
+                hwnd,
+                HWND_TOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            );
+        }
         let _ = SelectObject(mem_dc, old);
         let _ = DeleteObject(hbmp);
         let _ = DeleteDC(mem_dc);

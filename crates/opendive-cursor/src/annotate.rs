@@ -3,7 +3,7 @@ pub use ink::Ink;
 use anyhow::{anyhow, Result};
 use crate::panel::{monitor_at, pump_messages, Panel};
 use fontdue::Font;
-use crate::typography::{inter, measure_text, draw_text as draw_text_premul};
+use crate::typography::{ui_font, measure_text, draw_text as draw_text_premul};
 use serde::{Deserialize, Serialize};
 use std::sync::{mpsc, OnceLock};
 use std::time::{Duration, Instant};
@@ -153,13 +153,13 @@ pub fn annotation_frame(
         let (previous, rest) = items.split_at(index);
         let last = rest.first()?;
         if ink.progress(now) <= 0. {
-            return render_annotations(previous, inter(true));
+            return render_annotations(previous, ui_font(true));
         }
         let mut visible = previous.to_vec();
         visible.push(ink.partial(last, now));
-        return render_annotations(&visible, inter(true));
+        return render_annotations(&visible, ui_font(true));
     }
-    render_annotations(items, inter(true))
+    render_annotations(items, ui_font(true))
 }
 
 fn run_annotate_loop(rx: mpsc::Receiver<AnnotateCmd>) -> Result<()> {
@@ -297,7 +297,7 @@ fn layout_labels(items: &[AnnotationItem], font: Option<&Font>) -> Vec<Callout> 
 }
 
 pub fn compute_bounds(items: &[AnnotationItem]) -> Option<(i32, i32, i32, i32)> {
-    let labels = layout_labels(items, inter(true));
+    let labels = layout_labels(items, ui_font(true));
     bounds(items, &labels)
 }
 
@@ -530,7 +530,7 @@ fn render_annotations(items: &[AnnotationItem], font: Option<&Font>) -> Option<(
             pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
         }
         let path = rounded_rect(x, y, w, 30., 8.)?;
-        paint.set_color(Color::from_rgba8(16, 16, 19, 255));
+        paint.set_color(Color::from_rgba8(15, 27, 31, 255));
         pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
         paint.set_color(Color::from_rgba8(255, 255, 255, 65));
         pixmap.stroke_path(&path, &paint, &Stroke { width: 1., ..Stroke::default() }, Transform::identity(), None);
@@ -546,7 +546,7 @@ pub fn preview(path: &str) -> Result<()> {
         x: 150, y: 180, width: 268, height: 36, label: Some("Quarterly report.pdf".into()),
         color: None, fill_alpha: None,
     };
-    let (_, _, pm) = render_annotations(&[item], inter(true)).ok_or_else(|| anyhow!("No annotation"))?;
+    let (_, _, pm) = render_annotations(&[item], ui_font(true)).ok_or_else(|| anyhow!("No annotation"))?;
     pm.save_png(path)?;
     Ok(())
 }
@@ -618,7 +618,7 @@ mod tests {
 
     #[test]
     fn callout_text_has_even_padding_and_no_color_marker() {
-        let font = inter(true);
+        let font = ui_font(true);
         let render = |color: &str| {
             let item = AnnotationItem::Label {
                 x: 200, y: 120, text: "Compact mode".into(), color: Some(color.into()),

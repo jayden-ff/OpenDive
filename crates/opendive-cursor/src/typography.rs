@@ -1,29 +1,37 @@
-//! Inter is shipped with the app so native overlays and the Rune UI share metrics.
-//! When text contains scripts missing from Inter (such as Arabic), we fall back to a system font
+//! Atkinson Hyperlegible Next is shipped with the app so native overlays and the Rune UI share
+//! metrics. It was drawn to be told apart at a glance, which is all the notch ever gets.
+//! Inter covers Cyrillic, Greek and symbols. For other scripts (such as Arabic) we use a system font
 //! and apply contextual shaping + visual BiDi ordering for `fontdue`'s glyph-by-glyph rasterizer.
 use fontdue::{Font, FontSettings};
 use std::borrow::Cow;
 use std::sync::OnceLock;
 use tiny_skia::Pixmap;
 
-pub const TRACKING: f32 = -0.06;
+pub const TRACKING: f32 = -0.005;
 
-pub fn inter(semibold: bool) -> Option<&'static Font> {
+fn bundled(slot: &'static OnceLock<Option<Font>>, bytes: &'static [u8]) -> Option<&'static Font> {
+    slot.get_or_init(|| Font::from_bytes(bytes, FontSettings::default()).ok()).as_ref()
+}
+
+pub fn ui_font(semibold: bool) -> Option<&'static Font> {
     static REGULAR: OnceLock<Option<Font>> = OnceLock::new();
     static SEMIBOLD: OnceLock<Option<Font>> = OnceLock::new();
-    let (slot, bytes): (_, &[u8]) = if semibold {
-        (
-            &SEMIBOLD,
-            include_bytes!("../../../assets/fonts/Inter-SemiBold.ttf"),
-        )
+    if semibold {
+        bundled(&SEMIBOLD, include_bytes!("../../../assets/fonts/AtkinsonHyperlegibleNext-SemiBold.ttf"))
     } else {
-        (
-            &REGULAR,
-            include_bytes!("../../../assets/fonts/Inter-Regular.ttf"),
-        )
-    };
-    slot.get_or_init(|| Font::from_bytes(bytes, FontSettings::default()).ok())
-        .as_ref()
+        bundled(&REGULAR, include_bytes!("../../../assets/fonts/AtkinsonHyperlegibleNext-Regular.ttf"))
+    }
+}
+
+/// Letters the main face doesn't have, first of all Cyrillic.
+fn inter(semibold: bool) -> Option<&'static Font> {
+    static REGULAR: OnceLock<Option<Font>> = OnceLock::new();
+    static SEMIBOLD: OnceLock<Option<Font>> = OnceLock::new();
+    if semibold {
+        bundled(&SEMIBOLD, include_bytes!("../../../assets/fonts/Inter-SemiBold.ttf"))
+    } else {
+        bundled(&REGULAR, include_bytes!("../../../assets/fonts/Inter-Regular.ttf"))
+    }
 }
 
 /// System fallback font for Korean / CJK scripts missing from Inter.
@@ -326,7 +334,10 @@ fn face_for<'a>(primary: &'a Font, ch: char) -> (&'a Font, bool) {
     if primary.lookup_glyph_index(ch) != 0 {
         return (primary, false);
     }
-    let semibold = inter(true).is_some_and(|b| std::ptr::eq(primary, b));
+    let semibold = ui_font(true).is_some_and(|b| std::ptr::eq(primary, b));
+    if let Some(fb) = inter(semibold).filter(|f| f.lookup_glyph_index(ch) != 0) {
+        return (fb, false);
+    }
     if is_rtl_char(ch) {
         if let Some(fb) = arabic_fallback() {
             if fb.lookup_glyph_index(ch) != 0 {
@@ -451,11 +462,13 @@ mod tests {
     #[test]
     fn bundled_faces_and_tracked_truncation() {
         for bold in [false, true] {
-            let font = inter(bold).unwrap();
+            let font = ui_font(bold).unwrap();
             let line = fit("Résumé — detailed project notes.pdf", 14., Some(font), 110.);
             assert!(line.ends_with('…'));
             assert!(measure_text(&line, 14., Some(font)) <= 110.);
-            assert_eq!(advance(10., 20.), 8.8);
+            assert!((advance(10., 20.) - 9.9).abs() < 0.001);
+            let (face, _) = face_for(font, 'Ж');
+            assert_ne!(face.lookup_glyph_index('Ж'), 0, "Cyrillic comes from the second face");
         }
     }
 
@@ -478,7 +491,7 @@ mod tests {
     #[test]
     fn renders_korean_hangul_via_system_fallback() {
         for bold in [false, true] {
-            let primary = inter(bold).unwrap();
+            let primary = ui_font(bold).unwrap();
             let (face, used_fb) = face_for(primary, '한');
             assert!(used_fb, "Korean should resolve via system CJK fallback font");
             assert_ne!(face.lookup_glyph_index('한'), 0);
@@ -489,7 +502,7 @@ mod tests {
         let mut pixmap = Pixmap::new(500, 60).unwrap();
         draw_text(
             &mut pixmap,
-            inter(false).unwrap(),
+            ui_font(false).unwrap(),
             "계산기를 열어주세요. Open Calculator.",
             20.0,
             12,
@@ -521,7 +534,7 @@ pub(crate) fn draw_outlined(pixmap: &mut Pixmap, font: &Font, text: &str, px: f3
 #[test]
 fn outlined_text_has_a_light_face_and_dark_edge_but_no_box() {
     let mut pixmap = Pixmap::new(200, 60).unwrap();
-    draw_outlined(&mut pixmap, inter(true).unwrap(), "Save", 15., 2., 10., 20., (255, 255, 255), (14, 14, 16));
+    draw_outlined(&mut pixmap, ui_font(true).unwrap(), "Save", 15., 2., 10., 20., (255, 255, 255), (14, 14, 16));
     let pixels = pixmap.pixels();
     assert!(pixels.iter().any(|p| p.alpha() == 255 && p.red() > 240));
     assert!(pixels.iter().any(|p| p.alpha() == 255 && p.red() < 30));

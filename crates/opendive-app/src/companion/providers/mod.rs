@@ -65,7 +65,7 @@ fn presets_row(spec: &'static ByokUi, s: &CompanionState) -> El {
                 })
                 .child(
                     text(label)
-                        .font(inter_style(11.0, if active { 600.0 } else { 400.0 }).lh(14.0))
+                        .font(ui_style(11.0, if active { 600.0 } else { 400.0 }).lh(14.0))
                         .color(if active { text_primary() } else { text_muted() }),
                 ),
         );
@@ -121,7 +121,7 @@ pub(super) fn build_byok_config_section(s: &CompanionState, k: &Kit, stack: bool
 
     let status_el = if let Some((ok, ref msg)) = s.byok_test_status {
         text(msg.clone())
-            .font(inter_style(12.5, 500.).lh(17.))
+            .font(ui_style(12.5, 500.).lh(17.))
             .color(if ok { success_color() } else { warning_color() })
             .truncate()
             .grow(1.0)
@@ -249,8 +249,8 @@ pub(super) fn provider_settings(s: &CompanionState, k: &Kit, stack: bool) -> El 
             .map(|a| format!("{} · {}", p.short_label, a.name)).unwrap_or_else(|| p.label.clone());
         let detail = format!("{}  ·  {} model{}", p.protocol, p.models.len(), if p.models.len() == 1 { "" } else { "s" });
         let summary = col().gap(4.)
-            .child(text(name.clone()).truncate().help(name).font(inter_style(14., 520.)).color(text_primary()))
-            .child(text(detail).truncate().font(inter_style(12.5, 420.)).color(text_dim()));
+            .child(text(name.clone()).truncate().help(name).font(ui_style(14., 520.)).color(text_primary()))
+            .child(text(detail).truncate().font(ui_style(12.5, 420.)).color(text_dim()));
         let summary = if stack { summary.w_full() } else { summary.grow(1.).shrink().min_w(0.) };
         let actions = row().items_center().gap(12.).flex_wrap()
             .child(pill_badge(status, color)).child(accounts::controls(s, p, k, "roster"));

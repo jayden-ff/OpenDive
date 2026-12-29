@@ -8,6 +8,7 @@ mod flier;
 pub mod input;
 pub mod lens;
 pub mod overlay;
+pub mod pace;
 #[cfg(windows)]
 mod panel;
 #[cfg(any(target_os = "macos", target_os = "linux"))]

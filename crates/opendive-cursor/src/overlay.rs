@@ -451,6 +451,10 @@ fn run_overlay_loop(
             }
             None => {}
         }
+        // A flight shows every picture the screen can take.
+        if (pointer.motion.is_some() || float.hover.is_flying()) && crate::pace::wait_for_screen() {
+            next_frame = Instant::now();
+        }
     }
     Ok(())
 }
