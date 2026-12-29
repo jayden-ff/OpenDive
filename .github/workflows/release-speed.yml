@@ -14,3 +14,11 @@ jobs:
           persist-credentials: false
       - shell: pwsh
         run: ./scripts/package.ps1
+      - shell: python
+        run: |
+          import re, json, glob, os
+          print("cores", os.cpu_count())
+          t = open(glob.glob("target/cargo-timings/cargo-timing.html")[0], encoding="utf-8").read()
+          units = json.loads(re.search(r"UNIT_DATA = (\[.*?\]);", t, re.S).group(1))
+          for u in sorted(units, key=lambda u: -u["duration"])[:25]:
+              print(u["name"], u["target"], round(u["start"]), round(u["duration"]))

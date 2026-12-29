@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
-    cargo rustc --locked --release -p opendive-app --bin opendive -- -C target-feature=+crt-static
+    cargo rustc --locked --release --timings -p opendive-app --bin opendive -- -C target-feature=+crt-static
     if ($LASTEXITCODE -ne 0) { throw 'Release build failed' }
     $app = Join-Path $PWD 'target\release\opendive.exe'
     $setup = Join-Path $PWD 'target\release\OpenDive-Setup.exe'
