@@ -19,7 +19,7 @@ pub(crate) fn build_models_pane(s: &CompanionState, k: &Kit, stack: bool) -> El 
         })
         .build(k).key("btn-save"));
     let header = row().w_full().items_center().justify_between().flex_wrap().gap(8.)
-        .child(text("Settings").font(inter_style(25., 590.).lh(32.)).color(text_primary()))
+        .child(text("Settings").font(ui_style(34., 640.).lh(42.)).color(text_primary()))
         .child(actions);
 
     let mut tabs = row().key("settings-section").w_full().flex_wrap().gap(if stack { 2. } else { 10. })
@@ -31,7 +31,7 @@ pub(crate) fn build_models_pane(s: &CompanionState, k: &Kit, stack: bool) -> El 
             .hover(text_primary().alpha(0.045))
             .border_sides([0., 0., 2., 0.], if active { accent() } else { Color::TRANSPARENT })
             .on_press(move |s: &mut CompanionState| s.settings_page = idx)
-            .child(text(label).font(inter_style(if stack { 12.5 } else { 14. }, if active { 560. } else { 450. }))
+            .child(text(label).font(ui_style(if stack { 12.5 } else { 14. }, if active { 560. } else { 450. }))
                 .color(if active { accent() } else { text_muted() })));
     }
     let mut overlays = Vec::new();
@@ -48,7 +48,7 @@ pub(crate) fn build_models_pane(s: &CompanionState, k: &Kit, stack: bool) -> El 
                 section_card("App updates", col().w_full().gap(16.)
                     .child(row().w_full().items_center().gap(12.)
                         .child(crate::art::sidebar_mark(30.))
-                        .child(text("OpenDive").font(inter_style(16., 560.)).color(text_primary()))
+                        .child(text("OpenDive").font(ui_style(16., 560.)).color(text_primary()))
                         .child(pill_badge(concat!("Version ", env!("CARGO_PKG_VERSION")), text_muted())))
                     .child(field_label(if s.checking { "Checking GitHub…" } else { &s.update_status }))
                     .child(field_label(if ready && busy { "Finish your task and turn off the microphone to restart." }
@@ -61,12 +61,12 @@ pub(crate) fn build_models_pane(s: &CompanionState, k: &Kit, stack: bool) -> El 
             _ => model_settings(s, k, stack, &mut overlays),
         };
     let body = col().key(format!("settings-content-{}", s.settings_page)).w_full()
-        .grow(1.).shrink().min_h(0.).scroll(ScrollSpec::default()).clip_rounded(0.).px(inset).py(20.)
+        .grow(1.).shrink().min_h(0.).scroll(ScrollSpec::default()).clip_rounded(0.).px(inset).pb(20.)
         .items_center().child(page.w_full().max_w(960.));
     col().grow(1.).shrink().min_h(0.).w_full()
         .child(col().px(inset).pt(12.).gap(12.).w_full().child(header).child(tabs))
         .child(body)
-        .children(s.toast.as_ref().map(|t| text(t.clone()).font(inter_style(13., 450.)).color(text_muted())
+        .children(s.toast.as_ref().map(|t| text(t.clone()).font(ui_style(13., 450.)).color(text_muted())
             .px(inset).py(10.).w_full().truncate().help(t.clone())))
         .children(overlays)
 }
@@ -217,7 +217,7 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                 .gap(12.0)
                 .child(
                     text(format!("Installing Dive Reflex 0.6B · {p}%"))
-                        .font(inter_style(12.5, 500.0).lh(16.0))
+                        .font(ui_style(12.5, 500.0).lh(16.0))
                         .color(text_primary()),
                 )
                 .child(
@@ -248,12 +248,12 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                         .gap(2.0)
                         .child(
                             text("Dive Reflex 0.6B")
-                                .font(inter_style(12.5, 500.0).lh(16.0))
+                                .font(ui_style(12.5, 500.0).lh(16.0))
                                 .color(text_primary()),
                         )
                         .child(
                             text(sub)
-                                .font(inter_style(11.5, 400.0).lh(15.0))
+                                .font(ui_style(11.5, 400.0).lh(15.0))
                                 .color(text_muted())
                                 .wrap(),
                         ),
@@ -288,7 +288,7 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                 .gap(12.0)
                 .child(
                     text(format!("Installing OneJev-0.8B (Vision + Text) · {p}%"))
-                        .font(inter_style(12.5, 500.0).lh(16.0))
+                        .font(ui_style(12.5, 500.0).lh(16.0))
                         .color(text_primary()),
                 )
                 .child(
@@ -319,12 +319,12 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                         .gap(2.0)
                         .child(
                             text("OneJev 0.8B")
-                                .font(inter_style(12.5, 500.0).lh(16.0))
+                                .font(ui_style(12.5, 500.0).lh(16.0))
                                 .color(text_primary()),
                         )
                         .child(
                             text(sub)
-                                .font(inter_style(11.5, 400.0).lh(15.0))
+                                .font(ui_style(11.5, 400.0).lh(15.0))
                                 .color(text_muted())
                                 .wrap(),
                         ),
@@ -376,7 +376,7 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                     .gap(12.0)
                     .child(
                         text(format!("Installing Dive Vision 0.8B · {p}%"))
-                            .font(inter_style(12.5, 500.0).lh(16.0))
+                            .font(ui_style(12.5, 500.0).lh(16.0))
                             .color(text_primary()),
                     )
                     .child(
@@ -407,12 +407,12 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                             .gap(2.0)
                             .child(
                                 text("Dive Vision 0.8B (Unified)")
-                                    .font(inter_style(12.5, 500.0).lh(16.0))
+                                    .font(ui_style(12.5, 500.0).lh(16.0))
                                     .color(text_primary()),
                             )
                             .child(
                                 text(sub)
-                                    .font(inter_style(11.5, 400.0).lh(15.0))
+                                    .font(ui_style(11.5, 400.0).lh(15.0))
                                     .color(text_muted())
                                     .wrap(),
                             ),
@@ -556,10 +556,10 @@ pub(super) fn ultra_fast_card(
         "Reduces reasoning, skips cursor glide and starts navigation early."
     };
     let heading = col().grow(1.).shrink().min_w(0.).gap(5.)
-        .child(text("Ultra-fast mode").font(inter_style(16., 570.).lh(22.)).color(text_primary()))
-        .child(text(description).w_full().wrap().font(inter_style(13., 430.).lh(18.)).color(text_muted()));
+        .child(text("Ultra-fast mode").font(ui_style(20., 600.).lh(26.)).color(text_primary()))
+        .child(text(description).w_full().wrap().font(ui_style(13., 430.).lh(18.)).color(text_muted()));
     let mut card = col().key("ultra-fast-settings").w_full().gap(14.)
-        .px(19.).py(18.).radius(14.).fill(bg_surface()).border(1., border_subtle())
+        .pt(20.).pb(14.).border_sides([1., 0., 0., 0.], border_subtle())
         .child(row().w_full().gap(18.).items_center()
             .child(heading)
             .child(super::super::shell::ultra_fast_switch(s, k, "sw-ultra-fast")));

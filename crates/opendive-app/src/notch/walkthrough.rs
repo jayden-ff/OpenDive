@@ -1,6 +1,7 @@
 //! Reproducible overlay recording. No desktop capture, input injection or provider calls.
 //! OPENDIVE_SNAP_SIZE=1160x770 cargo test -p opendive-app --bin opendive record_walkthrough -- --ignored
-use super::*;
+use super::{paint::rounded_rect, *};
+use tiny_skia::{FillRule, Paint, PixmapPaint, Transform};
 use crate::companion::{render_headless_snap, ActiveTab};
 use opendive_cursor::{
     annotate::{annotation_frame, Ink},
@@ -130,19 +131,7 @@ fn caption(frame: u32, motion: &mut NotchMotion) -> Pixmap {
         typing_active: false,
         draft: "",
     };
-    paint_notch(
-        *motion,
-        1.5,
-        &[0.; 16],
-        &rows,
-        None,
-        None,
-        false,
-        false,
-        false,
-        inter(false),
-        inter(true),
-    )
+    paint_still(*motion, 1.5, &[0.; 16], &rows, None)
     .unwrap()
 }
 

@@ -86,6 +86,12 @@ static ICON_RUN: Icon = Icon {
     view: 16.,
     body: r#"<path d="M8 13.5V2.5M2.75 7.75 8 2.5l5.25 5.25" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,
 };
+/// The arrow of the logo. It marks what OpenDive did.
+static ICON_ARROW: Icon = Icon {
+    name: "dive-arrow",
+    view: 16.,
+    body: r#"<path d="M2.6 13.4 3.4 6l6.6 6.6z" fill="currentColor"/><path d="M14 2 6.4 9.6" stroke="currentColor" stroke-width="2.6"/>"#,
+};
 static ICON_STOP: Icon = Icon {
     name: "opendive-stop",
     view: 16.0,
@@ -129,35 +135,31 @@ static ICON_EXTERNAL: Icon = Icon {
     body: r#"<path d="M9.5 3h3.5v3.5M13 3l-5.5 5.5M6.5 4.2H4a1.2 1.2 0 0 0-1.2 1.2V12A1.2 1.2 0 0 0 4 13.2h6.6a1.2 1.2 0 0 0 1.2-1.2V9.5" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,
 };
 
-// Companion palette. The overlay owns its own colours and text metrics.
-fn bg_void() -> Color { Color::srgb(0x000000) }
-fn bg_sidebar() -> Color { Color::srgb(0x050506) }
-fn bg_surface() -> Color { Color::srgb(0x09090B) }
-fn bg_elevated() -> Color { Color::srgb(0x111113) }
-fn bg_hover() -> Color { Color::srgb(0x1C1C1F) }
-fn bg_code() -> Color { Color::srgb(0x040405) }
-fn border_subtle() -> Color { Color::srgb(0x1D1D20) }
-fn border_strong() -> Color { Color::srgb(0x303034) }
-fn text_primary() -> Color { Color::srgb(0xF4F4F5) }
-fn text_muted() -> Color { Color::srgb(0xB8B8C0) }
-fn text_dim() -> Color { Color::srgb(0x94949D) }
-fn accent() -> Color { Color::srgb(0xE4E4E7) }
-fn success_color() -> Color { Color::srgb(0x81D7BC) }
-fn warning_color() -> Color { Color::srgb(0xF3AB9E) }
+// Companion palette, taken from the logo: night water, cream for what the user says, orange for the
+// hand. Orange is kept for actions, so a glance tells who did what. Yellow means trouble.
+fn bg_void() -> Color { Color::srgb(0x0F1B1F) }
+fn bg_sidebar() -> Color { Color::srgb(0x0A1417) }
+fn bg_surface() -> Color { Color::srgb(0x132227) }
+fn bg_elevated() -> Color { Color::srgb(0x182A30) }
+fn bg_hover() -> Color { Color::srgb(0x213840) }
+fn bg_code() -> Color { Color::srgb(0x0A1417) }
+fn border_subtle() -> Color { Color::srgb(0x22363C) }
+fn border_strong() -> Color { Color::srgb(0x36505A) }
+fn text_primary() -> Color { Color::srgb(0xF5F1E6) }
+fn text_muted() -> Color { Color::srgb(0xB4C2BF) }
+fn text_dim() -> Color { Color::srgb(0x8FA3A1) }
+fn accent() -> Color { Color::srgb(0xF5F1E6) }
+fn success_color() -> Color { Color::srgb(0xF5F1E6) }
+fn warning_color() -> Color { Color::srgb(0xF5C558) }
+fn acting() -> Color { Color::srgb(0xFF6B35) }
+fn switch_on() -> Color { Color::srgb(0x6E8E8C) }
 
 fn run_color(success: Option<bool>) -> Color {
     match success {
-        Some(true) => success_color(),
+        Some(true) => text_dim(),
         Some(false) => warning_color(),
-        None => accent(),
+        None => acting(),
     }
-}
-
-fn logo(size: f32) -> El {
-    static IMAGE: std::sync::OnceLock<rune::Pixels> = std::sync::OnceLock::new();
-    let pixels = IMAGE.get_or_init(|| rune::Pixels::from_rgba(256, 256,
-        include_bytes!(concat!(env!("OUT_DIR"), "/logo.rgba")).to_vec()));
-    el().size(size,size).pixels(pixels)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -419,6 +421,20 @@ impl CompanionState {
             )
             .with_duration(6420),
         );
+        demo_run.events.push(opendive_core::TraceEvent::new(
+            1,
+            TraceEventKind::ToolResult,
+            "Opened youtube.com (210ms)",
+            "Opened YouTube in the browser",
+        ).with_duration(210));
+        // The sample shows the point of the app: the first action starts in the middle of the sentence.
+        let times = [60, 2380, 4180, 4200, 5120, 5300, 6420, 1490];
+        for (ev, ms) in demo_run.events.iter_mut().zip(times) {
+            ev.timestamp = demo_run.started_at + chrono::Duration::milliseconds(ms);
+        }
+        demo_run.events.push(opendive_core::TraceEvent::new(0, TraceEventKind::RunStarted, "Started", "Goal: open youtube"));
+        demo_run.events.last_mut().unwrap().timestamp = demo_run.started_at + chrono::Duration::milliseconds(980);
+        demo_run.events.sort_by_key(|ev| ev.timestamp);
         demo_run.total_ms = Some(6420);
         demo_run.success = Some(true);
         let rid = demo_run.run_id.clone();
@@ -681,6 +697,11 @@ impl CompanionState {
                 deps.hub.send(SteerEvent::text_partial(full, delta, word_count).in_session(self.text_session));
             }
         }
+    }
+
+    /// The start page is open. It shows live speech as its heading.
+    fn at_home(&self) -> bool {
+        self.runs.is_empty() || (self.fresh_session && !self.live_status.running)
     }
 
     fn submit_goal(&mut self) {
@@ -1317,12 +1338,17 @@ impl CompanionState {
     }
 }
 
-// Use the bundled variable face for both slots, including kit labels and trace values.
-const FONTS: &[&[u8]] = &[rune_theme_opencode::FONTS[0]];
-const FAMILIES: (&str, &str) = ("Inter", "Inter");
+// Atkinson Hyperlegible keeps letters apart that are read in passing, like l, I and 1. Inter stays
+// as the fallback for scripts Atkinson doesn't cover, such as Cyrillic.
+const FONTS: &[&[u8]] = &[
+    include_bytes!("../../../assets/fonts/AtkinsonHyperlegibleNext-Variable.ttf"),
+    rune_theme_opencode::FONTS[0],
+];
+const FAMILIES: (&str, &str) = ("Atkinson Hyperlegible Next", "Atkinson Hyperlegible Next");
 
-fn inter_style(size: f32, weight: f32) -> TextStyle {
-    TextStyle::new(size, weight).tracking(-0.06 * size)
+fn ui_style(size: f32, weight: f32) -> TextStyle {
+    // Large lines sit tighter, small ones keep their natural spacing.
+    TextStyle::new(size, weight).tracking(if size > 22. { -0.018 * size } else { -0.003 * size })
 }
 
 fn companion_kit() -> Kit {
@@ -1331,7 +1357,7 @@ fn companion_kit() -> Kit {
     for style in [&mut ty.ui, &mut ty.ui_medium, &mut ty.ui_compact, &mut ty.small,
         &mut ty.small_medium, &mut ty.body, &mut ty.body_medium, &mut ty.text_small,
         &mut ty.text_small_medium, &mut ty.text_xsmall, &mut ty.text_xsmall_medium, &mut ty.mono] {
-        *style = inter_style(style.size, style.weight).lh(style.line_height);
+        *style = ui_style(style.size, style.weight).lh(style.line_height);
     }
     k.c.page = bg_void();
     k.c.bg_base = bg_surface();
@@ -1339,11 +1365,11 @@ fn companion_kit() -> Kit {
     k.c.layer_01 = bg_surface();
     k.c.layer_02 = bg_elevated();
     k.c.layer_03 = bg_hover();
-    k.c.layer_04 = Color::srgb(0x262629);
+    k.c.layer_04 = Color::srgb(0x2A444D);
     k.c.bg_button_neutral = bg_elevated();
     k.c.bg_contrast = accent();
-    k.c.text_contrast = Color::srgb(0x0A0A0A);
-    k.c.icon_contrast = Color::srgb(0x0A0A0A);
+    k.c.text_contrast = bg_void();
+    k.c.icon_contrast = bg_void();
     k.c.border_muted = border_subtle();
     k.c.border_base = border_subtle();
     k.c.border_strong = border_strong();
@@ -1393,7 +1419,7 @@ pub fn view(s: &CompanionState, cx: &mut Cx<CompanionState>) -> El {
     content = content.child(match s.tab {
         ActiveTab::Timeline => {
             let input = timeline::composer(s, &k, layout.stack);
-            if s.runs.is_empty() || (s.fresh_session && !s.live_status.running) {
+            if s.at_home() {
                 layout.home(s, &k, !cx.is_reduced_motion() && cx.window_focused(), input)
             } else {
                 col().w_full().grow(1.).shrink().min_h(0.)
@@ -1414,25 +1440,26 @@ pub fn view(s: &CompanionState, cx: &mut Cx<CompanionState>) -> El {
     }
 }
 
+/// One topic on a settings page: a rule, a title and its rows. No box around it.
 fn section_card(title: &str, content: El) -> El {
-    col().w_full().gap(13.).px(19.).py(18.).radius(14.)
-        .fill(bg_surface()).border(1., border_subtle())
-        .child(text(title.to_owned()).font(inter_style(16., 570.).lh(22.)).color(text_primary()))
+    col().w_full().gap(14.).pt(20.).pb(14.)
+        .border_sides([1., 0., 0., 0.], border_subtle())
+        .child(text(title.to_owned()).font(ui_style(20., 600.).lh(26.)).color(text_primary()))
         .child(content)
 }
 
 fn field_label(label: &str) -> El {
-    text(label.to_owned()).font(inter_style(13., 460.).lh(18.)).color(text_muted()).wrap()
+    text(label.to_owned()).font(ui_style(13., 460.).lh(18.)).color(text_muted()).wrap()
 }
 
 fn pill_badge(label: &str, color: Color) -> El {
     row().px(8.).py(4.).radius(6.).fill(color.alpha(0.08))
-        .child(text(label.to_owned()).font(inter_style(12., 510.).lh(15.)).color(color))
+        .child(text(label.to_owned()).font(ui_style(12., 510.).lh(15.)).color(color))
 }
 
 fn code_block(content: &str, color: Color) -> El {
     el().w_full().px(14.).py(11.).radius(8.).fill(bg_code())
-        .child(text(content.to_owned()).font(inter_style(13., 420.).lh(19.)).color(color).wrap())
+        .child(text(content.to_owned()).font(ui_style(13., 420.).lh(19.)).color(color).wrap())
 }
 
 fn toggle_row(
@@ -1446,11 +1473,11 @@ fn toggle_row(
     row().w_full().py(6.).items_center().justify_between().gap(18.)
         .child(col().grow(1.).shrink().min_w(0.).gap(4.)
             .child(text(title.to_owned()).w_full().wrap()
-                .font(inter_style(14., 510.).lh(19.)).color(text_primary()))
+                .font(ui_style(14., 510.).lh(19.)).color(text_primary()))
             .child(text(subtitle.to_owned()).w_full().wrap()
-                .font(inter_style(12.5, 420.).lh(18.)).color(text_dim())))
+                .font(ui_style(12.5, 420.).lh(18.)).color(text_dim())))
         .child(Switch::new(checked).key(key).label(title).hide_label()
-            .track_on_color(Color::srgb(0x96969E)).on_toggle(on_toggle).build(k))
+            .track_on_color(switch_on()).on_toggle(on_toggle).build(k))
 }
 
 fn truncate(s: &str, max: usize) -> String {
@@ -1851,6 +1878,8 @@ pub fn render_headless_snap(out_path: &str, tab: ActiveTab, screen: &str) -> any
             state.runs.clear();
             state.live_status.running = false;
             state.voice_ui.listening = true;
+            state.voice_ui.waveform = [0.7; 16];
+            state.voice_ui.partial_transcript = "open the calculator and type nine times".into();
         }
         "details" => state.details = true,
         "provider-menu" => { state.tab = ActiveTab::Models; state.provider_picker.open(); }

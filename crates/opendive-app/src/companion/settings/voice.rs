@@ -27,7 +27,7 @@ pub(super) fn voice_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
             .child(pill_badge(if listening { "Listening" } else { "Muted" },
                 if listening { success_color() } else { text_muted() }))
             .child(text(name.to_owned()).grow(1.).min_w(0.).shrink().truncate()
-                .font(inter_style(13., 440.)).color(text_muted()))
+                .font(ui_style(13., 440.)).color(text_muted()))
             .child(row().w(meter_width).h(5.).radius(3.).fill(bg_hover())
                 .child(el().w(level).h_full().radius(3.).fill(success_color()))))
             .children(cfg!(target_os = "macos").then(|| {
@@ -38,7 +38,7 @@ pub(super) fn voice_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                     .gap(10.0)
                     .child(
                         text("Sound from this Mac is left out. To leave out other people and noise, start listening and choose Voice Isolation.")
-                            .font(inter_style(12.0, 400.0).lh(15.0))
+                            .font(ui_style(12.0, 400.0).lh(15.0))
                             .color(text_muted()),
                     )
                     .child(
@@ -77,7 +77,7 @@ pub(super) fn voice_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
     .build(k, overlays);
     let voice_card = section_card("Speech recognition", col().w_full().gap(12.)
             .child(field_label("Cohere Transcribe 2 Nano is the main model. Speech is transcribed locally on this computer."))
-            .child(super::super::welcome::speech_options(s, k, "seg-speech-model", stack))
+            .child(super::super::welcome::speech_options(s, k, "seg-speech-model"))
             .child(legacy_speech)
             .children((s.speech_model == SpeechModel::ParakeetUltra).then(|| {
                 toggle_row(
@@ -139,12 +139,12 @@ pub(super) fn voice_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                             .gap(2.0)
                             .child(
                                 text("Unload speech model when idle")
-                                    .font(inter_style(13.0, 500.0).lh(16.0))
+                                    .font(ui_style(13.0, 500.0).lh(16.0))
                                     .color(text_primary()),
                             )
                             .child(
                                 text("Free memory after a pause. The shortcut reloads the model.")
-                                    .font(inter_style(11.5, 400.0).lh(15.0))
+                                    .font(ui_style(11.5, 400.0).lh(15.0))
                                     .color(text_dim())
                                     .wrap(),
                             ),

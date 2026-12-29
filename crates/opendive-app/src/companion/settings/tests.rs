@@ -11,12 +11,12 @@ pub(crate) fn build_tests_pane(s: &CompanionState, k: &Kit) -> El {
                 .gap(2.0)
                 .child(
                     text("Tests")
-                        .font(inter_style(17.0, 600.0).lh(22.0))
+                        .font(ui_style(17.0, 600.0).lh(22.0))
                         .color(text_primary()),
                 )
                 .child(
                     text("Sandbox tests use a temporary window. Live tests control your desktop.")
-                        .font(inter_style(12.5, 400.0).lh(17.0))
+                        .font(ui_style(12.5, 400.0).lh(17.0))
                         .color(text_muted()),
                 ),
         )
@@ -121,7 +121,7 @@ pub(crate) fn build_tests_pane(s: &CompanionState, k: &Kit) -> El {
     if s.test_results.is_empty() {
         results_col = results_col.child(
             text("Your results will appear here.")
-                .font(inter_style(12.5, 400.0).lh(17.0))
+                .font(ui_style(12.5, 400.0).lh(17.0))
                 .color(text_dim())
                 .py(10.0),
         );
@@ -135,7 +135,7 @@ pub(crate) fn build_tests_pane(s: &CompanionState, k: &Kit) -> El {
                 .child(pill_badge(if r.passed { "Passed" } else { "Failed" }, accent))
                 .child(
                     text(r.name.clone())
-                        .font(inter_style(13.0, 600.0).lh(17.0))
+                        .font(ui_style(13.0, 600.0).lh(17.0))
                         .color(text_primary())
                         .grow(1.0)
                         .shrink()
@@ -143,7 +143,7 @@ pub(crate) fn build_tests_pane(s: &CompanionState, k: &Kit) -> El {
                 )
                 .child(
                     text(format!("{:?} · {} steps · {} ms", r.mode, r.steps, r.duration_ms))
-                        .font(inter_style(11.0, 400.0).lh(14.0))
+                        .font(ui_style(11.0, 400.0).lh(14.0))
                         .color(text_muted()),
                 );
             if let Some(ref rid) = r.run_id {
@@ -174,7 +174,7 @@ pub(crate) fn build_tests_pane(s: &CompanionState, k: &Kit) -> El {
                     .child(row_top)
                     .child(
                         text(r.details.clone())
-                            .font(inter_style(11.5, 400.0).lh(16.0))
+                            .font(ui_style(11.5, 400.0).lh(16.0))
                             .color(text_muted())
                             .wrap(),
                     ),

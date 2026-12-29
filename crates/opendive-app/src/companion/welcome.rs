@@ -15,11 +15,8 @@ pub(super) fn speech_help(model: SpeechModel) -> &'static str {
     }
 }
 
-pub(super) fn speech_options(s: &CompanionState, k: &Kit, id: &'static str, compact: bool) -> El {
+pub(super) fn speech_options(s: &CompanionState, k: &Kit, id: &'static str) -> El {
     let mut choices = row().key(id).w_full().flex_wrap().gap(6.);
-    if compact || s.setup_page.is_some() {
-        choices = choices.justify_center();
-    }
     for model in SpeechModel::PRIMARY {
         let skin = if model == s.speech_model { ButtonVariant::Contrast } else { ButtonVariant::Neutral };
         choices = choices.child(Button::new(speech_label(model)).help(speech_help(model))
@@ -33,50 +30,42 @@ pub(super) fn speech_options(s: &CompanionState, k: &Kit, id: &'static str, comp
 pub(super) fn welcome(s: &CompanionState, page: usize, k: &Kit, window: (f32, f32)) -> El {
     let content_width = (window.0 - 40.).max(0.);
     let small = window.0 < 620.;
-    let wrap = |label: El| if content_width < 810. {
-        label.w(content_width).wrap().align(rune::Align::Center)
-    } else { label };
-    let mut center = col().w_full().grow(1.).center().gap(if small { 10. } else { 14. });
-    let heading = |title: &str| wrap(text(title.to_owned())
-        .font(if small { inter_style(24., 600.).lh(29.) } else { inter_style(34., 600.).lh(46.) }).color(text_primary()));
-    let note = |line: &str| wrap(text(line.to_owned()).font(inter_style(14., 420.).lh(21.)).color(text_muted()));
+    let mut center = col().w_full().max_w(720.).gap(if small { 12. } else { 16. });
+    let heading = |title: &str| text(title.to_owned()).w_full().wrap()
+        .font(if small { ui_style(32., 640.).lh(37.) } else { ui_style(50., 640.).lh(56.) }).color(text_primary());
+    let note = |line: &str| text(line.to_owned()).w_full().max_w(600.).wrap()
+        .font(ui_style(16., 430.).lh(24.)).color(text_muted());
     let next = |label: &'static str, id: &'static str, page| Button::new(label)
         .control_size(ControlSize::Large).variant(if page == 2 && !s.voice_ui.ready { ButtonVariant::GhostMuted } else { ButtonVariant::Contrast })
         .on_press(move |s: &mut CompanionState| s.setup_page = Some(page)).build(k).key(id);
     match page {
         0 => {
-            let t = s.intro_seconds;
-            let light = 1. - (1. - (t / 1.25).clamp(0., 1.)).powi(4);
-            let write = ((t - 0.16) / 1.18).clamp(0., 1.);
-            let fade = ((t - 0.84) / 0.52).clamp(0., 1.);
-            center = center.child(crate::art::light(content_width.min(600.), light))
-                .child(crate::art::signature(write))
-                .child(text("OpenDive").font(inter_style(if small { 42. } else { 54. }, 610.).lh(62.)).color(text_primary()).opacity(fade))
-                .child(note("Speak or type a task. You can step in at any time.").opacity(fade))
-                .child(el().h(16.))
-                .child(next("Get started", "intro-go", 1));
+            let fade = ((s.intro_seconds - 0.35) / 0.6).clamp(0., 1.);
+            center = center.child(heading("OpenDive").opacity(fade))
+                .child(note("Speak or type a task. It starts while you are still speaking, and you can step in at any time.").opacity(fade))
+                .child(el().h(8.))
+                .child(row().child(next("Get started", "intro-go", 1)));
         }
         1 => {
-            center = center.child(crate::art::light(content_width.min(470.), 1.))
-                .child(heading("Set up voice input"))
+            center = center.child(heading("Set up voice input"))
                 .child(note("Choose a language for local transcription. You can also continue with text."))
                 .child(note("Your chosen model receives commands and screen context."))
                 .child(el().h(6.))
                 .child(
-                    speech_options(s, k, "welcome-speech-model", small),
+                    speech_options(s, k, "welcome-speech-model"),
                 )
                 .child(el().h(6.))
                 .child(voice_setup(s, k))
                 .child(el().h(8.))
-                .child(next(if s.voice_ui.ready { "Continue" } else { "Continue with text" }, "voice-next", 2));
+                .child(row().child(next(if s.voice_ui.ready { "Continue" } else { "Continue with text" }, "voice-next", 2)));
         }
         _ => {
-            let mut choices = if small { col() } else { row() }.gap(10.).items_center();
+            let mut choices = if small { col() } else { row() }.gap(10.).w_full().items_start();
             for provider in s.providers.iter().filter(|p| matches!(p.kind, ProviderKind::Claude | ProviderKind::Codex | ProviderKind::Antigravity)) {
                 choices = choices.child(providers::provider_button(s, provider, k, "welcome"));
             }
             let selected = s.providers.iter().find(|p| p.kind == s.cfg_snapshot.provider && p.installed);
-            center = center.child(logo(84.)).child(heading("You’re in control."))
+            center = center.child(heading("You’re in control"))
                 .child(note(&format!("{} toggles the microphone. {} ends the task.", s.cfg_snapshot.hotkeys.toggle_notch,
                     if s.cfg_snapshot.hide_notch { "Esc" } else { "Stop on the notch" })))
                 .child(note("Try saying “Open YouTube” or type a task."))
@@ -89,31 +78,42 @@ pub(super) fn welcome(s: &CompanionState, page: usize, k: &Kit, window: (f32, f3
                     })))
                 .child(choices)
                 .child(text(s.connection_note.clone().unwrap_or_else(|| welcome_note(&s.providers)))
-                    .w(content_width.min(560.)).wrap().align(rune::Align::Center)
-                    .font(inter_style(13., 420.).lh(19.)).color(text_muted()))
-                .child(row().w_full().flex_wrap().gap(12.).center()
+                    .w(content_width.min(560.)).wrap()
+                    .font(ui_style(13., 420.).lh(19.)).color(text_muted()))
+                .child(row().w_full().flex_wrap().gap(12.).items_center()
                     .child(Button::new("Choose model").variant(ButtonVariant::Neutral).control_size(ControlSize::Large)
                         .on_press(|s: &mut CompanionState| s.finish_setup(true)).build(k).key("choose-model"))
                     .child(Button::new("Open OpenDive").variant(ButtonVariant::Contrast).control_size(ControlSize::Large)
                         .on_press(|s: &mut CompanionState| s.finish_setup(false)).build(k).key("finish")));
         }
     }
-    if window.1 < 700. || small {
-        center = col().grow(1.).shrink().min_h(0.).w_full()
-            .scroll(ScrollSpec::default()).clip_rounded(0.).child(center.py(10.));
-    }
-    let mut dots = row().w_full().h(if small { 40. } else { 68. }).center().gap(6.);
+    let inset = if small { 20. } else { 64. };
+    let center = if window.1 < 700. || small {
+        col().grow(1.).shrink().min_h(0.).w_full()
+            .scroll(ScrollSpec::default()).clip_rounded(0.).child(center.px(inset).py(10.))
+    } else {
+        col().w_full().grow(1.).justify_end().pb(12.).child(center.px(inset))
+    };
+    let mut dots = row().w_full().h(if small { 40. } else { 68. }).px(inset).items_center().gap(6.);
     for i in 0..3 {
         dots = dots.child(el().size(if page == i { 20. } else { 6. }, 6.).radius(3.)
             .fill(if page == i { text_primary() } else { border_strong() }));
     }
-    col().w_full().h_full().fill(bg_void())
+    // The upper right corner belongs to the arrow.
+    let dots = dots.child(el().grow(1.)).child(Button::new("Skip setup").variant(ButtonVariant::GhostMuted)
+        .on_press(|s: &mut CompanionState| s.finish_setup(false)).build(k).key("intro-skip"));
+    // The same mark as on the start page, so setup ends where the app begins. On the first page the
+    // arrow dives in, afterwards it steps back a little on every page to leave room for the choices.
+    let landed = 1. - (1. - (s.intro_seconds / 0.9).clamp(0., 1.)).powi(4);
+    let scenery = crate::art::hero(crate::art::Hero {
+        voice: None, away: if page == 0 { 1. - landed } else { 0. }, motion: page != 0,
+        calm: bg_elevated(), lit: text_primary(), hand: acting(),
+    }, (window.0, window.1 - 34.)).key("setup-mark");
+    col().w_full().h_full().fill(bg_void()).clip_rounded(0.).children((!small || page == 0).then_some(scenery))
         .child(row().w_full().h(if small { 48. } else { 68. }).px(24.).justify_between().items_center()
             .child(Button::new("Back").variant(ButtonVariant::GhostMuted).disabled(page == 0)
                 .on_press(move |s: &mut CompanionState| s.setup_page = Some(page.saturating_sub(1)))
-                .build(k).key("intro-back").opacity(if page == 0 { 0. } else { 1. }))
-            .child(Button::new("Skip setup").variant(ButtonVariant::GhostMuted)
-                .on_press(|s: &mut CompanionState| s.finish_setup(false)).build(k).key("intro-skip")))
+                .build(k).key("intro-back").opacity(if page == 0 { 0. } else { 1. })))
         .child(center).child(dots)
 }
 
@@ -145,7 +145,7 @@ pub(super) fn speech_model_banner(s: &CompanionState, k: &Kit) -> Option<El> {
             .gap(12.0)
             .child(
                 text(format!("Installing {model} · {p}%"))
-                    .font(inter_style(12.0, 500.0).lh(15.0))
+                    .font(ui_style(12.0, 500.0).lh(15.0))
                     .color(text_primary()),
             )
             .child(
@@ -170,7 +170,7 @@ pub(super) fn speech_model_banner(s: &CompanionState, k: &Kit) -> Option<El> {
                     .gap(2.0)
                     .child(
                         text(format!("{model} voice model not installed"))
-                            .font(inter_style(12.5, 600.0).lh(16.0))
+                            .font(ui_style(12.5, 600.0).lh(16.0))
                             .color(text_primary()),
                     )
                     .child(
@@ -180,7 +180,7 @@ pub(super) fn speech_model_banner(s: &CompanionState, k: &Kit) -> Option<El> {
                                 .unwrap_or_else(|| format!("{} speech recognition on this computer ({} MB).",
                                     s.speech_model.language_summary(), crate::install::download_mb(s.speech_model, true))),
                         )
-                        .font(inter_style(11.5, 400.0).lh(15.0))
+                        .font(ui_style(11.5, 400.0).lh(15.0))
                         .color(text_muted())
                         .truncate(),
                     ),
@@ -218,10 +218,10 @@ pub(super) fn startup_notice(provider: &ProviderKind, (width, height): (f32, f32
     let inset = if compact { 10. } else { 18. };
     let title = format!("Starting {} CLI", provider.short_name());
     let mut copy = col().grow(1.).shrink().min_w(0.).gap(2.)
-        .child(text(title.clone()).truncate().font(inter_style(13.5, 560.).lh(18.)).color(text_primary()));
+        .child(text(title.clone()).truncate().font(ui_style(13.5, 560.).lh(18.)).color(text_primary()));
     if !compact {
         copy = copy.child(text("The first launch can take a few seconds.")
-            .truncate().font(inter_style(12.5, 430.).lh(17.)).color(text_muted()));
+            .truncate().font(ui_style(12.5, 430.).lh(17.)).color(text_muted()));
     }
     row().key("cli-startup").role("status").label(title)
         .pin(None, None, Some(inset), Some(inset))
@@ -235,7 +235,7 @@ pub(super) fn startup_notice(provider: &ProviderKind, (width, height): (f32, f32
 }
 
 pub(super) fn voice_setup(s: &CompanionState, k: &Kit) -> El {
-    let mut panel = col().w_full().gap(12.).items_center();
+    let mut panel = col().w_full().gap(12.).items_start();
     let model = s.speech_model.label();
     if let Some(p) = s.installing {
         return panel.child(field_label(&format!("Installing {model}  ·  {p}%")))

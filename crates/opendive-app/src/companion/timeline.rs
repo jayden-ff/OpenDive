@@ -3,14 +3,14 @@ use super::*;
 pub(super) fn composer(s: &CompanionState, k: &Kit, stack: bool) -> El {
     let mic_skin = if s.voice_ui.listening {
         ButtonSkin::for_variant(k, ButtonVariant::Neutral)
-            .fill(success_color().alpha(0.12)).ink(success_color()).icon(success_color())
+            .fill(text_primary()).ink(bg_void()).icon(bg_void())
     } else {
         ButtonSkin::for_variant(k, ButtonVariant::GhostMuted).icon(text_muted()).ink(text_muted())
     };
 
     let input = TextInput::new(&s.goal_edit)
         .width(None)
-        .height(38.).plain().text_style(inter_style(15., 440.).lh(22.))
+        .height(38.).plain().text_style(ui_style(16., 430.).lh(22.))
         .placeholder(if s.live_status.running { "Add a correction…" } else { "Describe a task…" })
         .on_edit(|s: &mut CompanionState| &mut s.goal_edit)
         .on_change(|s: &mut CompanionState, _| s.handle_goal_changed())
@@ -22,7 +22,7 @@ pub(super) fn composer(s: &CompanionState, k: &Kit, stack: bool) -> El {
     let run_btn = IconButton::new(&ICON_RUN)
         .control_size(ControlSize::ExtraLarge)
         .side(38.)
-        .skin(ButtonSkin::for_variant(k, ButtonVariant::Contrast).icon(k.c.icon_contrast))
+        .skin(ButtonSkin::for_variant(k, ButtonVariant::Contrast).fill(acting()).sheen(None).shadows(Vec::new()).icon(bg_void()))
         .label(action)
         .help(action)
         .on_press(|s: &mut CompanionState| s.submit_goal())
@@ -86,9 +86,9 @@ pub(super) fn composer(s: &CompanionState, k: &Kit, stack: bool) -> El {
             .any(|label| label == status.as_str());
         (!startup).then_some(status)
     }
-        else if !s.voice_ui.partial_transcript.is_empty() { Some(&s.voice_ui.partial_transcript) }
+        else if !s.voice_ui.partial_transcript.is_empty() && !s.at_home() { Some(&s.voice_ui.partial_transcript) }
         else { s.toast.as_ref() };
-    let mut panel = col().w_full().px(28.).pb(26.).pt(14.).gap(10.).fill(bg_void());
+    let mut panel = col().w_full().px(28.).pb(26.).pt(14.).gap(10.);
     if let Some(ref net_msg) = s.live_status.network_prompt {
         let badge = s
             .live_status
@@ -107,15 +107,15 @@ pub(super) fn composer(s: &CompanionState, k: &Kit, stack: bool) -> El {
                 .border(1., border_strong())
                 .child(
                     text(badge.to_string())
-                        .font(inter_style(11.5, 650.))
-                        .color(Color::srgb(0xFBBF24)),
+                        .font(ui_style(11.5, 650.))
+                        .color(warning_color()),
                 )
                 .child(
                     text(net_msg.clone())
                         .grow(1.)
                         .shrink()
                         .min_w(0.)
-                        .font(inter_style(12., 450.))
+                        .font(ui_style(12., 450.))
                         .color(text_muted())
                         .truncate(),
                 ),
@@ -138,7 +138,7 @@ pub(super) fn composer(s: &CompanionState, k: &Kit, stack: bool) -> El {
                         .grow(1.)
                         .shrink()
                         .min_w(0.)
-                        .font(inter_style(11.8, 550.))
+                        .font(ui_style(11.8, 550.))
                         .color(text_muted())
                         .truncate(),
                 )
@@ -154,11 +154,11 @@ pub(super) fn composer(s: &CompanionState, k: &Kit, stack: bool) -> El {
     }
     if s.live_status.running && !s.live_status.thinking_text.is_empty()
         && !s.live_status.thinking_text.starts_with("First-time CLI startup · ") {
-        panel = panel.child(text(format!("Thinking  ·  {}", s.live_status.thinking_text))
-            .font(inter_style(13., 500.)).color(text_primary()).truncate());
+        panel = panel.child(text(s.live_status.thinking_text.clone())
+            .font(ui_style(13., 500.)).color(text_primary()).truncate());
     }
     if let Some(msg) = message {
-        panel = panel.child(text(msg.clone()).font(inter_style(13., 440.).lh(18.)).color(text_muted()).truncate().help(msg.clone()));
+        panel = panel.child(text(msg.clone()).font(ui_style(13., 440.).lh(18.)).color(text_muted()).truncate().help(msg.clone()));
     }
     if stack {
         panel = panel.px(12.).pb(12.);
@@ -191,15 +191,16 @@ pub(super) fn build_timeline_pane(s: &CompanionState, k: &Kit, stack: bool) -> E
         short_model(&run.model)
     };
     let inset = if stack { 16. } else { 32. };
-    let duration = run.total_ms.map(|ms| format!("  ·  {:.2} s", ms as f64 / 1000.)).unwrap_or_default();
-    let description = col().grow(1.).shrink().min_w(0.).gap(9.)
-        .child(text(run.goal.clone()).font(inter_style(24., 590.).lh(30.)).color(text_primary())
-            .truncate().help(run.goal.clone()))
+    let duration = run.total_ms.map(|ms| format!(" in {:.1} s", ms as f64 / 1000.)).unwrap_or_default();
+    let size = if stack { 26. } else if run.goal.chars().count() > 90 { 30. } else { 40. };
+    let description = col().w_full().gap(10.)
+        .child(text(run.goal.clone()).key("run-goal").w_full().max_w(860.).max_lines(3)
+            .font(ui_style(size, 420.).lh((size * 1.14_f32).round())).color(text_primary()).help(run.goal.clone()))
         .child(row().w_full().gap(8.).items_center()
-            .child(el().size(7., 7.).radius(4.).fill(run_color(run.success)))
-            .child(text(state).font(inter_style(13., 500.)).color(run_color(run.success)))
-            .child(text(format!("·  {shown_model}{duration}")).truncate().grow(1.).shrink().min_w(0.)
-                .font(inter_style(13., 430.)).color(text_dim())));
+            .child(text(format!("{state}{duration}")).font(ui_style(15., 600.).lh(20.))
+                .color(if run.success.is_some() { run_tone(run.success) } else { acting() }))
+            .child(text(shown_model).truncate().grow(1.).shrink().min_w(0.)
+                .font(ui_style(15., 430.).lh(20.)).color(text_dim())));
     let actions = row().gap(5.).items_center().flex_wrap()
         .child(Button::new(if s.details {"Summary"} else {"Details"})
             .variant(ButtonVariant::Neutral).on_press(|s: &mut CompanionState| s.details = !s.details).build(k).key("details"))
@@ -212,48 +213,20 @@ pub(super) fn build_timeline_pane(s: &CompanionState, k: &Kit, stack: bool) -> E
                 if let Some(r) = s.runs.iter().find(|r| r.run_id == json_id) { s.copy_text(&r.to_json_pretty(), "run data"); }
             }).build(k).key("copy-json"));
 
-    let header = if stack {
-        col().gap(12.).child(description.w_full()).child(actions.w_full())
-    } else {
-        row().gap(16.).items_center().child(description).child(actions)
-    }.w_full().px(inset).pt(14.).pb(22.);
+    let mut header = col().w_full().px(inset).pt(if stack { 12. } else { 20. }).pb(10.).gap(16.)
+        .child(description);
+    if let Some(strip) = Strip::of(run) {
+        header = header.child(strip.view());
+    }
+    let header = header.child(actions.w_full());
 
-    let mut feed = col().w_full().px(inset).pb(14.).gap(if s.details { 12. } else { 0. });
-    for (idx, ev) in run.events.iter().enumerate().rev() {
+    let mut feed = col().w_full().px(inset).pt(6.).pb(14.).gap(0.);
+    let mut said = String::new();
+    for (idx, ev) in run.events.iter().enumerate() {
         if !s.details {
-            let (label, body) = match ev.kind {
-                TraceEventKind::RunStarted => ("You", ev.content.trim_start_matches("Goal: ")),
-                TraceEventKind::ContextHandoff => ("Handoff", ev.content.as_str()),
-                TraceEventKind::WordSteer => ("Update", ev.content.split(" | New:").next()
-                    .unwrap_or_default().trim_start_matches("Full: ").trim_matches('"')),
-                TraceEventKind::ModelThought if ev.title == "Plan Thought" => ("Thinking", ev.content.as_str()),
-                TraceEventKind::ToolResult => ("Action", ev.content.as_str()),
-                TraceEventKind::Error => ("Error", ev.content.as_str()),
-                TraceEventKind::RunCompleted => ("Done", ev.content.as_str()),
-                TraceEventKind::RunCancelled => ("Stopped", ev.content.as_str()),
-                _ => continue,
-            };
-            let tone = match ev.kind {
-                TraceEventKind::RunCompleted => success_color(),
-                TraceEventKind::RunCancelled | TraceEventKind::Error => warning_color(),
-                TraceEventKind::WordSteer | TraceEventKind::RunStarted => accent(),
-                _ => text_muted(),
-            };
-            let mut title = row().w_full().items_center().gap(10.)
-                .child(text(label).font(inter_style(13., 530.).lh(18.)).color(tone));
-            if let Some(ms) = ev.duration_ms {
-                title = title.child(text(format!("{ms} ms")).font(inter_style(12., 420.)).color(text_dim()));
+            if let Some(line) = Line::of(ev, &mut said) {
+                feed = feed.child(line.view(stack).key(format!("event-{}", ev.id)));
             }
-            let marker = col().w(14.).items_center().gap(5.).pt(3.)
-                .child(el().size(12., 12.).radius(6.).fill(tone.alpha(0.13)).center()
-                    .child(el().size(6., 6.).radius(3.).fill(tone)))
-                .child(el().w(1.).grow(1.).fill(border_strong()));
-            feed = feed.child(row().key(format!("event-{}", ev.id)).w_full()
-                .gap(14.).items_stretch().child(marker)
-                .child(col().grow(1.).shrink().min_w(0.).gap(5.).pb(23.)
-                    .child(title)
-                    .child(text(body.to_owned()).w_full().wrap()
-                        .font(inter_style(15., 420.).lh(22.)).color(text_primary()))));
             continue;
         }
         let (tone, tag) = match ev.kind {
@@ -283,8 +256,7 @@ pub(super) fn build_timeline_pane(s: &CompanionState, k: &Kit, stack: bool) -> E
             .grow(1.0)
             .shrink()
             .min_w(0.0)
-            .px(16.)
-            .py(14.)
+            .py(16.)
             .gap(10.)
             .child(
                 row()
@@ -297,7 +269,7 @@ pub(super) fn build_timeline_pane(s: &CompanionState, k: &Kit, stack: bool) -> E
                         el().grow(1.)
                     } else {
                         text(ev.title.clone()).help(ev.title.clone())
-                            .font(inter_style(13., 550.).lh(17.)).color(text_primary())
+                            .font(ui_style(13., 550.).lh(17.)).color(text_primary())
                             .truncate().grow(1.).shrink().min_w(0.)
                     })
                     .child(
@@ -305,7 +277,7 @@ pub(super) fn build_timeline_pane(s: &CompanionState, k: &Kit, stack: bool) -> E
                             Some(ms) => format!("{} ms  ·  {}", ms, time_str),
                             None => time_str,
                         })
-                        .font(inter_style(11.0, 400.0).lh(14.0))
+                        .font(ui_style(11.0, 400.0).lh(14.0))
                         .color(text_dim()),
                     )
                     .child(
@@ -324,7 +296,7 @@ pub(super) fn build_timeline_pane(s: &CompanionState, k: &Kit, stack: bool) -> E
 
         if stack {
             card_inner = card_inner.child(text(ev.title.clone()).w_full().wrap()
-                .font(inter_style(14., 550.).lh(19.)).color(text_primary()));
+                .font(ui_style(14., 550.).lh(19.)).color(text_primary()));
         }
         if let Some(ref args) = ev.tool_args {
             let pretty = serde_json::to_string_pretty(args).unwrap_or_default();
@@ -341,7 +313,7 @@ pub(super) fn build_timeline_pane(s: &CompanionState, k: &Kit, stack: bool) -> E
             } else {
                 card_inner = card_inner.child(
                     text(ev.content.trim().to_string())
-                        .font(inter_style(14., 420.).lh(20.))
+                        .font(ui_style(14., 420.).lh(20.))
                         .color(text_primary().alpha(0.9))
                         .wrap(),
                 );
@@ -351,9 +323,7 @@ pub(super) fn build_timeline_pane(s: &CompanionState, k: &Kit, stack: bool) -> E
         let card = row()
             .key(format!("ev-card-{}", ev.id))
             .w_full()
-            .radius(13.)
-            .fill(bg_surface())
-            .border(1., border_subtle())
+            .border_sides([1., 0., 0., 0.], border_subtle())
             .child(card_inner);
 
         feed = feed.child(card);
@@ -369,6 +339,177 @@ pub(super) fn build_timeline_pane(s: &CompanionState, k: &Kit, stack: bool) -> E
             feed.key(format!("feed-{}-{}", run.run_id, s.details)).grow(1.0)
                 .shrink()
                 .min_h(0.0)
-                .scroll(ScrollSpec::default()).clip_rounded(0.),
+                .scroll(ScrollSpec { stick_bottom: run.success.is_none(), ..ScrollSpec::default() }).clip_rounded(0.),
         )
+}
+
+fn run_tone(success: Option<bool>) -> Color {
+    if success == Some(false) { warning_color() } else { text_primary() }
+}
+
+/// One line of a run. What the person says stands on the left, what OpenDive does on the right,
+/// so it shows which action started before the sentence was over.
+enum Line {
+    Said(String),
+    Did { what: String, ms: Option<u64> },
+    Thought(String),
+    Ended { what: String, trouble: bool },
+}
+
+impl Line {
+    fn of(ev: &opendive_core::TraceEvent, said: &mut String) -> Option<Self> {
+        let content = ev.content.trim();
+        Some(match ev.kind {
+            TraceEventKind::RunStarted | TraceEventKind::WordSteer => {
+                let full = content.split(" | New:").next().unwrap_or_default()
+                    .trim_start_matches("Goal: ").trim_start_matches("Full: ").trim_matches('"').trim();
+                let new = full.strip_prefix(said.as_str()).unwrap_or(full).trim().to_owned();
+                *said = full.to_owned();
+                if new.is_empty() { return None; }
+                Line::Said(new)
+            }
+            TraceEventKind::ToolResult if !content.is_empty() => Line::Did { what: content.to_owned(), ms: ev.duration_ms },
+            TraceEventKind::ContextHandoff => Line::Thought(content.to_owned()),
+            TraceEventKind::ModelThought if ev.title == "Plan Thought" => Line::Thought(content.to_owned()),
+            TraceEventKind::Error => Line::Ended { what: content.to_owned(), trouble: true },
+            TraceEventKind::RunCompleted => Line::Ended { what: content.to_owned(), trouble: false },
+            TraceEventKind::RunCancelled => Line::Ended { what: content.to_owned(), trouble: true },
+            _ => return None,
+        })
+    }
+
+    fn view(self, stack: bool) -> El {
+        let body = |line: String, weight: f32, color: Color| text(line).grow(1.).shrink().min_w(0.).wrap()
+            .font(ui_style(17., weight).lh(24.)).color(color);
+        let spoken = matches!(self, Line::Said(_));
+        let inner = match self {
+            Line::Said(words) => body(words, 420., text_primary()),
+            Line::Did { what, ms } => row().w_full().gap(10.).items_start()
+                .child(icon(&ICON_ARROW, 16.).color(acting()).mt(4.))
+                .child(body(what, 600., text_primary()))
+                .children(ms.map(|ms| text(format!("{ms} ms")).font(ui_style(14., 430.).lh(24.)).color(text_dim()))),
+            Line::Thought(what) => row().w_full().pl(26.).child(body(what, 420., text_dim())),
+            Line::Ended { what, trouble } => row().w_full().pl(26.)
+                .child(body(what, 600., if trouble { warning_color() } else { text_primary() })),
+        };
+        // Words come in from the person's side, actions along the arrow's own line.
+        let enter = if spoken { rune::Transition::offset(-14., 0.) } else { rune::Transition::offset(12., -12.) };
+        let line = if stack {
+            col().w_full().child(inner.w_full())
+        } else if spoken {
+            row().w_full().gap(24.).child(row().w_frac(0.4).child(inner)).child(el().grow(1.))
+        } else {
+            row().w_full().gap(24.).child(el().w_frac(0.4)).child(row().grow(1.).shrink().min_w(0.).child(inner))
+        };
+        line.py(7.).transition(enter.combined(rune::Transition::opacity()))
+    }
+}
+
+/// The run on one line, drawn from its real times. Cream ticks are words, orange blocks are actions,
+/// dim blocks are the model thinking.
+struct Strip {
+    words: Vec<f32>,
+    actions: Vec<[f32; 2]>,
+    thoughts: Vec<[f32; 2]>,
+    seconds: f32,
+}
+
+impl Strip {
+    /// Pauses between two commands of one session are cut to this many seconds.
+    const PAUSE: f32 = 2.;
+
+    fn of(run: &RunTrace) -> Option<Self> {
+        let mut spans = Vec::new();
+        for ev in &run.events {
+            let end = (ev.timestamp - run.started_at).num_milliseconds().max(0) as f32 / 1000.;
+            let start = (end - ev.duration_ms.unwrap_or(0) as f32 / 1000.).max(0.);
+            let lane = match ev.kind {
+                TraceEventKind::RunStarted | TraceEventKind::WordSteer => 0,
+                TraceEventKind::ToolResult => 1,
+                TraceEventKind::ModelThought => 2,
+                TraceEventKind::RunCompleted | TraceEventKind::RunCancelled => 3,
+                _ => continue,
+            };
+            spans.push((if matches!(lane, 0 | 3) { end } else { start }, end, lane));
+        }
+        spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let (mut words, mut actions, mut thoughts) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut reached, mut cut) = (0_f32, 0_f32);
+        for (start, end, lane) in spans {
+            cut += (start - reached - Self::PAUSE).max(0.);
+            reached = reached.max(end);
+            let span = [start - cut, end - cut];
+            match lane { 0 => words.push(span[0]), 1 => actions.push(span), 2 => thoughts.push(span), _ => {} }
+        }
+        let seconds = reached - cut;
+        (seconds > 0.05 && !actions.is_empty()).then_some(Self { words, actions, thoughts, seconds })
+    }
+
+    fn view(self) -> El {
+        let label = format!("{:.1} s", self.seconds);
+        let (cream, orange, dim, line) = (text_primary(), acting(), border_strong(), border_subtle());
+        let picture = rune::canvas_with(move |[w, h], _| {
+            let x = |t: f32| (t / self.seconds).clamp(0., 1.) * (w - 3.);
+            let middle = h / 2.;
+            let mut shape = rune::Shape::new().rect([0., middle - 0.5, w, 1.], line);
+            let block = |span: &[f32; 2]| [x(span[0]), (x(span[1]) - x(span[0])).max(3.)];
+            for span in &self.thoughts {
+                let [left, wide] = block(span);
+                shape = shape.rect([left, middle + 5., wide, 4.], dim);
+            }
+            for span in &self.actions {
+                let [left, wide] = block(span);
+                shape = shape.rect([left, middle + 5., wide, middle - 5.], orange);
+            }
+            for at in &self.words {
+                shape = shape.rect([x(*at), 0., 3., middle - 5.], cream);
+            }
+            shape
+        }).key("run-strip").w_full().h(44.).label("Words above, actions below, over time");
+        let note = |line: &str, color: Color| text(line.to_owned()).font(ui_style(13., 450.).lh(17.)).color(color);
+        col().w_full().gap(6.).child(picture)
+            .child(row().w_full().gap(14.)
+                .child(note("You spoke", text_primary())).child(note("OpenDive acted", acting()))
+                .child(el().grow(1.)).child(note(&label, text_dim())))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use opendive_core::TraceEvent;
+
+    fn at(run: &RunTrace, ms: i64, mut ev: TraceEvent) -> TraceEvent {
+        ev.timestamp = run.started_at + chrono::Duration::milliseconds(ms);
+        ev
+    }
+
+    #[test]
+    fn the_strip_keeps_real_times_and_cuts_long_pauses() {
+        let mut run = RunTrace::new("open notes", "local", "none", "low");
+        let events = [
+            at(&run, 200, TraceEvent::new(0, TraceEventKind::RunStarted, "", "Goal: open")),
+            at(&run, 500, TraceEvent::new(0, TraceEventKind::ToolResult, "", "Opened Notes").with_duration(100)),
+            at(&run, 60_500, TraceEvent::new(1, TraceEventKind::ToolResult, "", "Closed Notes").with_duration(500)),
+        ];
+        run.events.extend(events);
+        let strip = Strip::of(&run).unwrap();
+        assert!((strip.words[0] - 0.2).abs() < 0.01);
+        assert!((strip.actions[0][0] - 0.4).abs() < 0.01 && (strip.actions[0][1] - 0.5).abs() < 0.01);
+        assert!((strip.actions[1][0] - 2.5).abs() < 0.01, "{:?}", strip.actions);
+        assert!((strip.seconds - 3.).abs() < 0.01);
+    }
+
+    #[test]
+    fn spoken_lines_show_only_the_new_words() {
+        let mut said = String::new();
+        let mut words = |content: &str| match Line::of(&TraceEvent::new(0, TraceEventKind::WordSteer, "", content), &mut said) {
+            Some(Line::Said(words)) => words,
+            _ => String::new(),
+        };
+        assert_eq!(words("Goal: open youtube"), "open youtube");
+        assert_eq!(words("Full: \"open youtube and play\" | New: \"and play\""), "and play");
+        assert_eq!(words("Full: \"open youtube and play\""), "");
+        assert_eq!(words("Full: \"something else\""), "something else");
+    }
 }

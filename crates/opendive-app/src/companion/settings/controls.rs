@@ -19,12 +19,12 @@ pub(super) fn control_settings(s: &CompanionState, k: &Kit, stack: bool) -> El {
                             .gap(2.0)
                             .child(
                                 text("Notch style")
-                                    .font(inter_style(13.0, 500.0).lh(16.0))
+                                    .font(ui_style(13.0, 500.0).lh(16.0))
                                     .color(text_primary()),
                             )
                             .child(
                                 text("Choose how much detail to show. Click the notch to switch views.")
-                                    .font(inter_style(11.5, 400.0).lh(15.0))
+                                    .font(ui_style(11.5, 400.0).lh(15.0))
                                     .color(text_dim())
                                     .wrap(),
                             ),
@@ -222,9 +222,9 @@ pub(super) fn control_settings(s: &CompanionState, k: &Kit, stack: bool) -> El {
                                 .or_else(|| s.live_status.network_badge.clone())
                                 .unwrap_or_else(|| "Internet health · ready to check".into()),
                         )
-                        .font(inter_style(11.5, 450.0).lh(15.0))
+                        .font(ui_style(11.5, 450.0).lh(15.0))
                         .color(if s.live_status.network_badge.is_some() {
-                            Color::srgb(0xFBBF24)
+                            warning_color()
                         } else {
                             text_muted()
                         }),
@@ -277,12 +277,12 @@ pub(super) fn control_settings(s: &CompanionState, k: &Kit, stack: bool) -> El {
                             .gap(2.0)
                             .child(
                                 text("Saved memory & history")
-                                    .font(inter_style(13.0, 500.0).lh(16.0))
+                                    .font(ui_style(13.0, 500.0).lh(16.0))
                                     .color(text_primary()),
                             )
                             .child(
                                 text("Wipe local scratchpad, long-term memory, recent tabs, and session logs, and start a fresh context.")
-                                    .font(inter_style(11.5, 400.0).lh(15.0))
+                                    .font(ui_style(11.5, 400.0).lh(15.0))
                                     .color(text_dim())
                                     .wrap(),
                             ),
@@ -306,7 +306,7 @@ pub(super) fn control_settings(s: &CompanionState, k: &Kit, stack: bool) -> El {
                             .gap(2.0)
                             .child(
                                 text("Microphone shortcut")
-                                    .font(inter_style(13.0, 500.0).lh(16.0))
+                                    .font(ui_style(13.0, 500.0).lh(16.0))
                                     .color(text_primary()),
                             )
                             .child(
@@ -323,7 +323,7 @@ pub(super) fn control_settings(s: &CompanionState, k: &Kit, stack: bool) -> El {
                                             }
                                         }),
                                 )
-                                .font(inter_style(11.5, 400.0).lh(15.0))
+                                .font(ui_style(11.5, 400.0).lh(15.0))
                                 .color(text_dim()),
                             ),
                     )

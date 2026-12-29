@@ -277,7 +277,7 @@ pub(super) fn panel(s: &CompanionState, k: &Kit) -> El {
     } else {
         let mut header = row().w_full().items_center().flex_wrap().gap(8.).child(
             text(s.cfg_snapshot.model_pill_label())
-                .font(inter_style(14., 600.))
+                .font(ui_style(14., 600.))
                 .color(text_primary())
                 .grow(1.)
                 .truncate(),
@@ -340,7 +340,7 @@ pub(super) fn panel(s: &CompanionState, k: &Kit) -> El {
                         .child(
                             text(kind.short_name())
                                 .w(100.)
-                                .font(inter_style(12., 500.))
+                                .font(ui_style(12., 500.))
                                 .color(text_muted()),
                         )
                         .child(picker(s, k, kind, "provider")),

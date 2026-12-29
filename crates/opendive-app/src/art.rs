@@ -1,15 +1,13 @@
-//! Original, cached Rune artwork. Only the reveal and layout animate.
-use rune::{El, Pixels, el};
+//! The mark, drawn as vectors so it stays sharp at every size.
+//! The ring is the listener, the arrow is the hand. They are separate layers, so they can move apart.
+use rune::{canvas_with, el, Color, El, LineCap, Path, Pixels, Shape, Spring};
 use std::sync::OnceLock;
-use tiny_skia::{Color, Paint, PathBuilder, Pixmap, Stroke, Transform, GradientStop, Point, LinearGradient, SpreadMode};
+use tiny_skia::Pixmap;
 
-fn pixels(canvas: Pixmap) -> Pixels {
-    let rgba = canvas.pixels().iter().flat_map(|p| {
-        let c = p.demultiply();
-        [c.red(), c.green(), c.blue(), c.alpha()]
-    }).collect();
-    Pixels::from_rgba(canvas.width(), canvas.height(), rgba)
-}
+/// Everything the arrow does follows this diagonal, from the upper right to its tip.
+const DIAGONAL: f32 = std::f32::consts::FRAC_1_SQRT_2;
+/// Half of the opening the arrow comes through, in radians.
+const OPENING: f32 = 0.46;
 
 /// Transparent mark, with the same aspect ratio as the source artwork.
 pub fn sidebar_mark(height: f32) -> El {
@@ -18,60 +16,96 @@ pub fn sidebar_mark(height: f32) -> El {
         let image = Pixmap::decode_png(include_bytes!("../../../assets/cursor.png"))
             .expect("bundled cursor artwork");
         let aspect = image.width() as f32 / image.height() as f32;
-        (pixels(image), aspect)
+        let rgba = image.pixels().iter().flat_map(|p| {
+            let c = p.demultiply();
+            [c.red(), c.green(), c.blue(), c.alpha()]
+        }).collect();
+        (Pixels::from_rgba(image.width(), image.height(), rgba), aspect)
     });
     el().size(height * aspect, height).pixels(mark)
 }
 
-pub fn light(width: f32, reveal: f32) -> El {
-    static LIGHT: OnceLock<Pixels> = OnceLock::new();
-    let picture = LIGHT.get_or_init(|| {
-        let mut frame = Pixmap::new(1400, 400).unwrap();
-        let mut pen = Paint::default();
-        for i in 0..56 {
-            let u = i as f32 / 55.;
-            let mut path = PathBuilder::new();
-            path.move_to(0., 220.);
-            path.cubic_to(280., 130. + 175.*u, 415., 490. - 510.*u, 667., 224. - 45.*u);
-            path.cubic_to(970., -105. + 478.*u, 1050., 337. - 144.*u, 1400., 182.);
-            let alpha = (35. + 132. * (u * std::f32::consts::PI).sin().powi(3)) as u8;
-            let stops = [(0., 201, 127, 253, 0), (0.23, 169, 115, 251, alpha),
-                (0.44, 255, 157, 197, alpha), (0.54, 255, 205, 146, alpha),
-                (0.68, 241, 140, 193, alpha), (0.83, 120, 231, 206, alpha), (1., 120, 234, 212, 0)];
-            pen.shader = LinearGradient::new(Point::from_xy(0., 0.), Point::from_xy(1400., 0.),
-                stops.map(|(t,r,g,b,a)| GradientStop::new(t,Color::from_rgba8(r,g,b,a))).to_vec(),
-                SpreadMode::Pad, Transform::identity()).unwrap();
-            let path = path.finish().unwrap();
-            frame.stroke_path(&path, &pen, &Stroke {width: 1.35, ..Stroke::default()}, Transform::identity(), None);
-        }
-        // Place the supplied cursor on a soft dark core in the ribbon.
-        for radius in (35..165).rev().step_by(3) {
-            pen.set_color(Color::from_rgba8(10,10,11,20));
-            frame.fill_path(&PathBuilder::from_circle(700.,200.,radius as f32).unwrap(), &pen,
-                tiny_skia::FillRule::Winding, Transform::identity(),None);
-        }
-        let mark = Pixmap::decode_png(include_bytes!("../../../assets/cursor.png")).unwrap();
-        frame.draw_pixmap(0,0,mark.as_ref(),&tiny_skia::PixmapPaint {
-            quality: tiny_skia::FilterQuality::Bicubic,..Default::default()
-        },Transform::from_row(1.6,0.,0.,1.6,640.,132.),None);
-        pixels(frame)
-    });
-    el().size(width * (0.6 + 0.4 * reveal), width / 3.5).pixels(picture).opacity(reveal)
+fn ring(radius: f32, width: f32, color: Color) -> El {
+    let side = radius * 2. + width;
+    canvas_with(move |[w, h], _| {
+        let (start, sweep) = (OPENING - std::f32::consts::FRAC_PI_4, std::f32::consts::TAU - 2. * OPENING);
+        // One filled outline. A stroked arc would show gaps between its segments at this width.
+        let steps = ((radius * 0.6) as usize).clamp(48, 240);
+        let edge = |r: f32, i: usize| {
+            let (sin, cos) = (start + sweep * i as f32 / steps as f32).sin_cos();
+            [w / 2. + r * cos, h / 2. + r * sin]
+        };
+        let (outer, inner) = (radius + width / 2., radius - width / 2.);
+        let points: Vec<[f32; 2]> = (0..=steps).map(|i| edge(outer, i))
+            .chain((0..=steps).rev().map(|i| edge(inner, i))).collect();
+        Shape::new().fill(points, color)
+    }).size(side, side).a11y_hidden()
 }
 
-pub fn signature(t: f32) -> El {
-    static LETTERS: OnceLock<Pixels> = OnceLock::new();
-    let letters = LETTERS.get_or_init(|| {
-        let font = opendive_cursor::typography::inter(false);
-        let mut canvas = Pixmap::new(960, 192).unwrap();
-        if let Some(font) = font {
-            let word = "Welcome to";
-            let size = 129.;
-            let width: f32 = opendive_cursor::typography::measure_text(word, size, Some(font));
-            opendive_cursor::typography::draw_text(&mut canvas, font, word, size, ((960. - width) / 2.) as i32, 134, (246,243,249));
-        }
-        pixels(canvas)
-    });
-    el().size(320.,64.).child(el().size(320.*t,64.).clip_rounded(0.1)
-        .child(el().size(320.,64.).min_w(320.).pixels(letters)))
+fn arrow(radius: f32, color: Color) -> El {
+    let side = radius * 2.4;
+    canvas_with(move |[w, h], _| {
+        let at = |x: f32, y: f32| [w / 2. + x * radius, h / 2. + y * radius];
+        let head = Path::new().move_to(at(-0.48, 0.48)).line_to(at(-0.376, -0.288))
+            .line_to(at(0.288, 0.376)).close();
+        Shape::new()
+            .line(at(1.1, -1.1), at(-0.1, 0.1), 0.27 * radius, LineCap::Butt, color)
+            .fill_path(&head, color)
+    }).size(side, side).a11y_hidden()
+}
+
+#[derive(Clone, Copy)]
+pub struct Hero {
+    /// Voice level from 0 to 1 while the microphone is on.
+    pub voice: Option<f32>,
+    /// How far the arrow still is from its place, from 1 to 0.
+    pub away: f32,
+    pub motion: bool,
+    pub calm: Color,
+    pub lit: Color,
+    pub hand: Color,
+}
+
+/// The mark as large scenery in a box of the given size. It is cropped on the right, so the arrow
+/// comes in from the edge of the screen and points at the place where commands are written.
+pub fn hero(spec: Hero, (width, height): (f32, f32)) -> El {
+    let radius = spec.radius(width, height);
+    let side = radius * 3.6;
+    scene(spec, radius).absolute(width - radius * 0.62 - side / 2., radius * 1.2 - side / 2.)
+}
+
+impl Hero {
+    pub fn radius(&self, width: f32, height: f32) -> f32 {
+        // In a narrow window it stays above the words instead of beside them.
+        if width < 560. { height * 0.15 } else { (width * 0.30).min(height * 0.335) }
+    }
+}
+
+fn scene(spec: Hero, radius: f32) -> El {
+    let Hero { voice, away, motion, calm, lit, hand } = spec;
+    let settle = if motion { Spring::new(0.55, 0.12) } else { Spring::NONE };
+    let follow = if motion { Spring::new(0.14, 0.) } else { Spring::NONE };
+    let level = if motion { voice.unwrap_or(0.) } else { 0. };
+    let on = voice.is_some();
+    let side = radius * 3.6;
+    let place = |inner: El, size: f32| inner.absolute((side - size) / 2., (side - size) / 2.);
+    let width = 0.24 * radius;
+    let ring_side = radius * 2. + width;
+    // The arrow steps back along its own line to make room for the voice.
+    let back = if on { 0.62 } else { 0. } + away * 2.2;
+    let shift = back * radius * DIAGONAL;
+    let mut scene = el().size(side, side).min_w(side).inert()
+        .child(place(ring(radius, width, calm).key("mark-ring"), ring_side))
+        .child(place(ring(radius, width, lit).key("mark-lit")
+            .opacity(if on { 1. } else { 0. }).opacity_motion(settle)
+            .scale(1. - 0.10 * level).scale_motion(follow), ring_side));
+    if on {
+        let thin = 0.035 * radius;
+        let outer = radius * 1.17;
+        scene = scene.child(place(ring(outer, thin, lit).key("voice-level")
+            .opacity(0.25 + 0.75 * level).opacity_motion(follow)
+            .scale(1. + 0.10 * level).scale_motion(follow), outer * 2. + thin));
+    }
+    scene.child(place(arrow(radius, hand).key("mark-arrow")
+        .offset(shift, -shift).offset_motion(settle), radius * 2.4))
 }
