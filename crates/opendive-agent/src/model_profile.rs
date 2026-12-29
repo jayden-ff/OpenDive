@@ -98,6 +98,32 @@ pub fn complex_task(goal: &str) -> bool {
         || goal.split(|c: char| !c.is_alphanumeric()).any(|word| KINDS.contains(&word))
 }
 
+/// Which of `CLAUDE_MODELS` a request needs: 0 for everyday commands and questions, 1 for work that takes
+/// comparing or summing up, 2 for creating something larger.
+pub fn demand(goal: &str) -> usize {
+    const LONG: usize = 25;
+    const DEMANDING: &[&str] = &[
+        "vergleich", "zusammenfass", "analys", "auswert", "tabelle", "excel", "sortier", "organisier", "recherchier", "zeichn",
+        "compar", "summar", "analyz", "spreadsheet", "organiz", "organis", "research", "draw",
+    ];
+    const CREATING: &[&str] = &[
+        "präsentation", "programmier", "businessplan", "ausführlich", "gründlich", "presentation", "slides", "thorough", "debug", "refactor",
+    ];
+    let goal = goal.to_lowercase();
+    let words: Vec<&str> = goal.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    let any = |kinds: &[&str]| words.iter().any(|w| kinds.iter().any(|k| w.starts_with(k)));
+    // "Öffne Excel" is about a program, not about work in it.
+    if words.len() < 4 {
+        0
+    } else if any(CREATING) {
+        2
+    } else if any(DEMANDING) || goal.contains("fass ") && goal.contains(" zusammen") || words.len() >= LONG {
+        1
+    } else {
+        0
+    }
+}
+
 /// Tracks consecutive stuck turns (`stale_target`, parse error, or repeated no-progress action)
 /// and triggers **exactly one** recovery turn on `stuck_escalation_model` before returning
 /// immediately to the cheap default model (DIVE3 §3.4).
@@ -177,6 +203,21 @@ mod tests {
             let full = prof.build_system_prompt(base);
             assert!(full.starts_with(base), "cache prefix must stay byte-identical");
             assert!(prof.addendum.len() < 700, "addendum must stay compact");
+        }
+    }
+
+    #[test]
+    fn picks_the_model_by_the_task() {
+        for (goal, model) in [
+            ("Öffne Excel", 0),
+            ("Zeig mir Flüge von Köln nach Rom", 0),
+            ("Erklär mir kurz was ein Primzahlzwilling ist", 0),
+            ("Fass mir diese Seite kurz zusammen", 1),
+            ("Vergleich die Preise auf den beiden Seiten", 1),
+            ("Compare the prices on these two pages", 1),
+            ("Erstell mir eine Präsentation über den Regenwald", 2),
+        ] {
+            assert_eq!(demand(goal), model, "{goal}");
         }
     }
 

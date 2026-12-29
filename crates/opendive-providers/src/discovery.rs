@@ -145,6 +145,7 @@ pub fn fallback_models(kind: &ProviderKind) -> Vec<ModelInfo> {
             ModelInfo { id: "gpt-5.6-luna".into(), name: "GPT-5.6-Luna".into(), description: "".into(), supported_efforts: effort_4() },
         ],
         ProviderKind::Claude => vec![
+            ModelInfo { id: opendive_core::AUTO_MODEL.into(), name: "Automatic (Haiku, Sonnet or Opus)".into(), description: "Haiku for quick tasks, Sonnet or Opus for demanding ones".into(), supported_efforts: effort_4() },
             ModelInfo { id: "claude-opus-5-6".into(), name: "Claude Opus 5.6".into(), description: "Flagship reasoning".into(), supported_efforts: effort_4() },
             ModelInfo { id: "claude-sonnet-5-6".into(), name: "Claude Sonnet 5.6".into(), description: "Fast balanced flagship".into(), supported_efforts: effort_4() },
             ModelInfo { id: "claude-fable-5-2".into(), name: "Claude Fable 5.2".into(), description: "Deep synthesis & agents".into(), supported_efforts: effort_4() },

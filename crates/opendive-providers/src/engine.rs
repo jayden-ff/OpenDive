@@ -1,6 +1,6 @@
 use crate::acp::WarmAcpClient;
 use crate::byok::WarmByokClient;
-use crate::claude_stream::WarmClaudeClient;
+use crate::claude_stream::{AheadTurn, WarmClaudeClient};
 use crate::cli_runners::{run_cli_turn_with_opts, CliTurnOptions};
 use crate::codex_app::WarmCodexClient;
 use crate::readiness::{ReadinessCache, ReadinessKey};
@@ -684,6 +684,29 @@ impl ProviderEngine {
             },
         )
         .await
+    }
+
+    /// Whether a plan can be made while the user is still speaking, beside the running conversation.
+    pub fn can_think_ahead(kind: &ProviderKind) -> bool {
+        matches!(kind, ProviderKind::Claude)
+    }
+
+    /// Starts a plan that is only used once it fits what the user really said.
+    pub async fn think_ahead(&self, kind: &ProviderKind, req: TurnRequest, deltas: mpsc::UnboundedSender<TurnDelta>) -> Result<AheadTurn> {
+        anyhow::ensure!(Self::can_think_ahead(kind), "this provider can't plan ahead");
+        Ok(self.get_or_create_claude().await?.think_ahead(req, deltas))
+    }
+
+    /// The finished plan. The conversation goes on from it.
+    pub async fn adopt(&self, turn: AheadTurn) -> Result<TurnResponse> {
+        self.get_or_create_claude().await?.adopt(turn).await
+    }
+
+    /// Ends what is left of planning ahead.
+    pub async fn stop_thinking_ahead(&self) {
+        if let Some(client) = self.warm_claude.lock().await.get(&self.account) {
+            client.drop_spares();
+        }
     }
 
     pub async fn cancel_inflight(&self, kind: &ProviderKind) {
