@@ -280,7 +280,7 @@ def logo(c):
         orange = sum(1 for r, g, b in small.getdata() if r > 235 and 85 < g < 135 and 30 < b < 90)
         if orange > 12:
             seen += 1
-            if seen <= 14:
+            if seen % 4 == 1 and seen <= 60:
                 picture.save(os.path.join(OUT, f"logo-{seen:02}-{int((time.time() - begin) * 1000)}.png"))
         time.sleep(0.05)
     say("frames with the logo:", seen)

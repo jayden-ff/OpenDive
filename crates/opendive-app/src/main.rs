@@ -1084,13 +1084,16 @@ fn play_recording(samples: &[f32], mut recognizer: TranscribeEngine, voice: &ope
             continue;
         }
         quiet = if voiced { 0 } else { quiet + 1 };
+        let decoding = std::time::Instant::now();
         let text = recognizer.feed_voiced(frame, voiced)?;
+        let decoding = decoding.elapsed().as_millis();
         let heard = text.trim();
         let confirmed = !confirmed_once && !heard.is_empty() && heard == last && recognizer.decodes().is_some_and(|d| d > decode);
         if !heard.is_empty() && (heard != last || confirmed) {
             confirmed_once = confirmed;
             decode = recognizer.decodes().unwrap_or(0);
-            println!("{:>6} ms  heard: {heard}", started.elapsed().as_millis());
+            println!("{:>6} ms  heard: {heard}  (spoken until {} ms, recognized in {decoding} ms)",
+                started.elapsed().as_millis(), (n + 1) * 32);
             last = heard.to_string();
             while let (SteerDecision::EmitPartial { full, delta, word_count, .. }, signal) = steerer.on_partial_adaptive(&text, false) {
                 hub.send(SteerEvent::voice_partial(full, delta, word_count).in_session(1).in_utterance(1)

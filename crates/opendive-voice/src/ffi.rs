@@ -403,6 +403,13 @@ impl MoonshineWindowedStream {
                 return self.last_decoded_len < tail_end;
             }
         }
+        // Instructions end at a short breath. Decode there at once instead of waiting for the cadence.
+        const BREATH: usize = 3_072; // 192 ms at 16 kHz
+        if family == SttModelFamily::CohereTranscribe2 && self.quiet_samples >= BREATH
+            && self.last_decoded_len < len.saturating_sub(self.quiet_samples)
+        {
+            return true;
+        }
         len.saturating_sub(self.last_decoded_len) >= family.decode_cadence(len, self.last_decode)
     }
 
