@@ -5,7 +5,7 @@ use opendive_cursor::{
     capture_screenshot_with_som, capture_snippet, capture_snippet_sized, clear_screen_annotations,
     clipboard_read,
     clipboard_write_files, clipboard_write_image_file, clipboard_write_text,
-    emergency_release_all_inputs, ensure_foreground_pointer_allowed, focus_window_by_hwnd,
+    emergency_release_all_inputs, ensure_foreground_pointer_allowed, focus_for_keys, focus_window_by_hwnd,
     foreground_window_rect, format_som_legend, generate_arc_points, generate_ellipse_points,
     generate_star_points, hold_key, hover_point, manage_window_hwnd, mouse_click,
     mouse_drag_cancellable, mouse_scroll, relative_move, send_hotkey, show_screen_annotations,
@@ -645,13 +645,13 @@ impl ToolExecutor {
                     output = self.apps.launch_app(app, extra_args)?;
                     if observe_after {
                         let wait_budget_ms = if is_slow_launch_app(&app_low) { 4500 } else { 1500 };
-                        let settle_after_ms = if is_slow_launch_app(&app_low) { 500 } else { 260 };
+                        let settle_after_ms = if is_slow_launch_app(&app_low) { 500 } else { 120 };
                         let deadline = Instant::now() + Duration::from_millis(wait_budget_ms);
                         while Instant::now() < deadline {
                             if cancel_hub.as_ref().is_some_and(|h| h.is_cancelled()) {
                                 break;
                             }
-                            tokio::time::sleep(Duration::from_millis(180)).await;
+                            tokio::time::sleep(Duration::from_millis(60)).await;
                             if let Ok(wins) = self.uia.list_windows().await {
                                 if let Some(launched) = wins.into_iter().find(|w| {
                                     !w.title.is_empty()
@@ -1234,7 +1234,7 @@ impl ToolExecutor {
                         }
                         if !value_set {
                             if window != 0 {
-                                let _ = focus_window_by_hwnd(window);
+                                focus_for_keys(window)?;
                             }
                             let focused = self.uia.focus(&node.id).await;
                             #[cfg(target_os = "linux")]
@@ -1244,15 +1244,16 @@ impl ToolExecutor {
                             } else {
                                 let _ = mouse_click(window, cx, cy, false, false);
                             }
-                            tokio::time::sleep(Duration::from_millis(25)).await;
+                            tokio::time::sleep(Duration::from_millis(if cfg!(windows) { 4 } else { 25 })).await;
+                            if cfg!(windows) {
+                                self.wait_for_focus(node).await?;
+                            }
                         }
                     }
                 } else if id.is_some() || name.is_some() {
                     return Err(anyhow!("Typing target missing from the observed window"));
                 } else {
-                    if window != 0 {
-                        let _ = focus_window_by_hwnd(window);
-                    }
+                    focus_for_keys(window)?;
                 }
 
                 if aborted_by_user {
@@ -1268,6 +1269,13 @@ impl ToolExecutor {
                         #[cfg(target_os = "linux")]
                         check_cancel()?;
                         type_unicode_text(text)?;
+                        // Browsers handle keys late. Without this the next step could move the focus
+                        // while the last characters are still on their way.
+                        if cfg!(windows) && matched_node.is_some() && !text.contains(['\n', '\t'])
+                            && last_snap.is_some_and(|s| is_chromium_or_browser(&s.window.process_name))
+                        {
+                            self.wait_for_typed(text).await;
+                        }
                     }
                     if press_enter {
                         #[cfg(target_os = "linux")]
@@ -1401,8 +1409,8 @@ impl ToolExecutor {
                         "Active window changed before keyboard input");
                     check_cancel()?;
                 }
-                if window != 0 && !frame_follows_keys {
-                    let _ = focus_window_by_hwnd(window);
+                if !frame_follows_keys {
+                    focus_for_keys(window)?;
                 }
                 if let Some((hx, hy)) = hover_xy.filter(|_| !independent) {
                     let _scope = BatchCursorScope::enter();
@@ -1897,9 +1905,7 @@ impl ToolExecutor {
                 };
                 clipboard_write_text(text)?;
                 if paste {
-                    if window != 0 {
-                        let _ = focus_window_by_hwnd(window);
-                    }
+                    focus_for_keys(window)?;
                     if let Some((hx, hy)) = hover_xy.filter(|_| !independent) {
                         let _scope = BatchCursorScope::enter();
                         let _ = hover_point(window, hx, hy);
@@ -2963,6 +2969,45 @@ impl ToolExecutor {
         })
     }
 
+    /// Waits until the field really has the focus. Browsers move it after the call has returned, and
+    /// keys sent before that go into the previous field.
+    async fn wait_for_focus(&self, field: &UiNode) -> Result<()> {
+        let started = Instant::now();
+        let (x, y) = field.center();
+        loop {
+            let waited = started.elapsed().as_millis();
+            match self.uia.query_focused().await {
+                Ok(Some(now)) => {
+                    let holds = now.rect.left <= x && x <= now.rect.right && now.rect.top <= y && y <= now.rect.bottom;
+                    let (cx, cy) = now.center();
+                    let part = field.rect.left <= cx && cx <= field.rect.right && field.rect.top <= cy && cy <= field.rect.bottom;
+                    // A surrounding page can be all that is reported, but only after the field had time.
+                    if now.rect == field.rect || part || (holds && waited > 250) {
+                        return Ok(());
+                    }
+                }
+                // Some programs never report the focus.
+                _ if waited > 250 => return Ok(()),
+                _ => {}
+            }
+            anyhow::ensure!(waited < 600, "\"{}\" did not take the keyboard focus, so nothing was typed", field.name);
+            tokio::time::sleep(Duration::from_millis(8)).await;
+        }
+    }
+
+    async fn wait_for_typed(&self, text: &str) {
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_millis(250) {
+            match self.uia.query_focused().await {
+                // Long values are shortened, so they can't be compared.
+                Ok(Some(now)) if now.value.as_deref().is_some_and(|v| v.contains(text) || v.ends_with('…')) => return,
+                Ok(Some(now)) if now.value.is_some() => {}
+                _ => return,
+            }
+            tokio::time::sleep(Duration::from_millis(8)).await;
+        }
+    }
+
     pub fn focus_hwnd(&self, hwnd: isize) -> Result<()> {
         focus_window_by_hwnd(hwnd)
     }
@@ -3402,7 +3447,7 @@ fn window_matches_query(w: &WindowInfo, query_low: &str) -> bool {
     false
 }
 
-fn is_chromium_or_browser(process_name: &str) -> bool {
+pub(crate) fn is_chromium_or_browser(process_name: &str) -> bool {
     let p = process_name.to_ascii_lowercase();
     if cfg!(target_os = "linux") && opendive_uia::is_browser_process(&p) {
         return true;

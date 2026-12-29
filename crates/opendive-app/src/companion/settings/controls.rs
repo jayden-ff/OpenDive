@@ -165,7 +165,7 @@ pub(super) fn control_settings(s: &CompanionState, k: &Kit, stack: bool) -> El {
             ))
             .child(toggle_row(
                 "Keep my mouse free",
-                if cfg!(target_os = "linux") { "Use accessible controls or independent touch taps on Hyprland. Block gestures that need your mouse." } else { "Use accessible controls and skip mouse gestures. Apps can still take keyboard focus." },
+                if cfg!(target_os = "linux") { "Use accessible controls or independent touch taps on Hyprland. Block gestures that need your mouse." } else { "Use the mouse only when no control does the job, such as drawing. Apps can still take keyboard focus." },
                 s.cfg_snapshot.pointer_independent_mode,
                 "sw-ptr-indep",
                 |s: &mut CompanionState| {

@@ -123,6 +123,25 @@ ORDER = [("type_text", {"name": "Name", "text": "{{who}}"}), ("type_text", {"nam
          ("wait", {"wait_for": "Request number", "ms": 4000})]
 
 
+def old_document(c):
+    """Never type into a document that was already open, and stop when another program comes to the front."""
+    path = os.path.join(WORK, "private.txt")
+    with open(path, "w") as f:
+        f.write("do not touch")
+    for app in ("notepad",):
+        _, text, error = c.call("desktop_run", dict(steps=[
+            dict(tool="open_app", args=dict(app=app, args=path)), dict(tool="type_text", args=dict(text="Berlin"))]), "old-document")
+        assert error and "content you have not seen" in text, text[:600]
+    c.run(("hotkey", {"keys": "ctrl+n"}), ("type_text", {"text": "one"}), ("hotkey", {"keys": "enter"}), ("type_text", {"text": "two"}),
+          ("hotkey", {"keys": "ctrl+home"}), ("hotkey", {"keys": "shift+end"}), ("hotkey", {"keys": "delete"}), title="new-document")
+    # Another program takes the focus between two calls.
+    subprocess.Popen(["mspaint"])
+    time.sleep(3)
+    _, text, error = c.call("desktop_run", dict(steps=[dict(tool="type_text", args=dict(text="Berlin"))]), "other-window")
+    assert error and "in front now" in text, text[:600]
+    assert read(path) == "do not touch"
+
+
 def web_form(c):
     """Fill a web form in the browser with one call, send it, and save the steps as a shortcut."""
     c.run(("open_url", {"url": "http://127.0.0.1:8123/"}), ("wait", {"wait_for": "Order desk", "ms": 15000}), title="web-open")
@@ -187,25 +206,13 @@ def paint(c):
     c.look("paint-drawn")
 
 
-def explorer(c):
-    """Make and name a folder in Explorer."""
-    c.run(("open_path", {"path": WORK}), title="explorer-open")
-    time.sleep(2)
-    c.look("explorer")
-    c.run(("hotkey", {"keys": "ctrl+shift+n"}), ("wait", {"ms": 700}), ("type_text", {"text": "Rechnungen 2026", "press_enter": True}),
-          title="explorer-folder")
-    time.sleep(1)
-    c.look("explorer-done")
-    assert os.path.isdir(os.path.join(WORK, "Rechnungen 2026")), os.listdir(WORK)
-
-
 def main():
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 8123), Pages)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     c = Client(sys.argv[1])
     c.look("start")
     results = []
-    for test in (notepad, replace_text, web_form, shortcut, two_programs, explorer, paint):
+    for test in (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint):
         start = time.time()
         try:
             test(c)

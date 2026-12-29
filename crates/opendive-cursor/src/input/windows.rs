@@ -103,6 +103,13 @@ fn same_process_hwnd(a: HWND, b: HWND) -> bool {
     pid_a != 0 && pid_a == pid_b
 }
 
+/// Whether keys go to this window, or to a dialog of the same program.
+pub fn keyboard_reaches(window: isize) -> bool {
+    let front = unsafe { GetForegroundWindow() };
+    let window = HWND(window as *mut core::ffi::c_void);
+    front == window || same_process_hwnd(front, window)
+}
+
 impl PointerTarget {
     fn at(expected: isize, x: i32, y: i32) -> Result<Self> {
         Self::at_with_shell(expected, x, y, false)
@@ -921,7 +928,11 @@ pub fn mouse_scroll(window: isize, (x, y): (i32, i32), direction: &str, ticks: i
 pub fn type_unicode_text(text: &str) -> Result<()> {
     let char_count = text.chars().count();
     let pace_ms = if char_count <= 80 { 2 } else { 1 };
-    for ch in text.chars() {
+    let start = unsafe { GetForegroundWindow() };
+    for (done, ch) in text.chars().enumerate() {
+        if done > 0 && !start.0.is_null() && !keyboard_reaches(start.0 as isize) {
+            return Err(anyhow!("Another window came to the front, so typing stopped after {done} of {char_count} characters"));
+        }
         if ch == '\n' {
             send_inputs(&[vk_input(VK_RETURN, false), vk_input(VK_RETURN, true)])?;
             std::thread::sleep(Duration::from_millis(pace_ms));

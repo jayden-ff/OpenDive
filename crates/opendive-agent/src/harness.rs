@@ -2497,7 +2497,7 @@ impl AgentHarness {
                 }
             }
             if cfg!(windows) && cfg.pointer_independent_mode {
-                turn_prompt.push_str("Keep the user's mouse free. Prefer named UIA controls, set_value, select, toggle and accessible scroll. Avoid drags, drawing, hover and raw pointer clicks. If a control requires the mouse, report the limitation instead of retrying.\n");
+                turn_prompt.push_str("Keep the user's mouse free. Prefer named UIA controls, set_value, select, toggle and accessible scroll. Use drags, drawing and clicks by coordinates only when no control does the job.\n");
             }
             if linux_independent {
                 turn_prompt.push_str("Use named controls when available. For visual targets use click with screen x,y alone. Linux can use an independent touch tap on supported native Hyprland windows without moving the mouse. Avoid dragging, drawing and hover gestures. If a tap is unavailable, do not repeat it or guess using Tab, Enter or Find.\n");
@@ -4419,6 +4419,7 @@ impl AgentHarness {
                     // Execute the ENTIRE planned step sequence through to completion without any
                     // arbitrary step cap (like a coding agent completing the full edit, then verifying once).
                     let pre_batch_snap = last_snap.clone();
+                    let mut document_guard = crate::guard::DocumentGuard::default();
                     #[cfg(target_os = "linux")]
                     let rewrite_allowed = early.sent.is_empty();
                     #[cfg(not(target_os = "linux"))]
@@ -5175,16 +5176,24 @@ impl AgentHarness {
                         let is_watch_tool = matches!(planned.tool.as_str(), "wait" | "watch_dom");
                         let action_started = Instant::now();
                         let exec_res = {
-                            let exec_fut = self.executor.execute_batch_step(
-                                &planned.tool,
-                                &planned.args,
-                                last_snap.as_ref(),
-                                &cfg,
-                                observe_after,
-                                Some(self.hub.clone()),
-                                #[cfg(target_os = "linux")]
-                                (key_frame_batch && idx + 1 < batch_len),
-                            );
+                            let unseen = last_snap.as_ref().and_then(|now| {
+                                document_guard.check(pre_batch_snap.as_ref(), now, &planned.tool, &planned.args).err()
+                            });
+                            let exec_fut = async {
+                                if let Some(reason) = unseen {
+                                    anyhow::bail!(reason);
+                                }
+                                self.executor.execute_batch_step(
+                                    &planned.tool,
+                                    &planned.args,
+                                    last_snap.as_ref(),
+                                    &cfg,
+                                    observe_after,
+                                    Some(self.hub.clone()),
+                                    #[cfg(target_os = "linux")]
+                                    (key_frame_batch && idx + 1 < batch_len),
+                                ).await
+                            };
                             tokio::pin!(exec_fut);
                             loop {
                                 tokio::select! {

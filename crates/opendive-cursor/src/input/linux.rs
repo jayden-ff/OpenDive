@@ -594,6 +594,11 @@ pub fn draw_paced(
     Ok(drawn)
 }
 
+/// The callers on this system check the window in front themselves.
+pub fn keyboard_reaches(_window: isize) -> bool {
+    true
+}
+
 pub fn foreground_window_rect() -> Option<(isize, i32, i32, i32, i32)> {
     let win = opendive_uia::foreground_window()?;
     let r = win.rect;

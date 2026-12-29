@@ -20,6 +20,7 @@ pub mod draft_stream;
 pub mod executor;
 pub mod fixture;
 pub mod gate;
+pub mod guard;
 pub mod harness;
 pub mod lens_flow;
 pub mod model_profile;

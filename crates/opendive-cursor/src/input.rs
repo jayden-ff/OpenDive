@@ -17,7 +17,7 @@ mod platform;
 pub use platform::{independent_score_tap, independent_tap};
 
 pub use platform::{
-    draw_paced, foreground_window_rect, hold_key, hover_point, manage_window_hwnd, mouse_click,
+    draw_paced, foreground_window_rect, hold_key, hover_point, keyboard_reaches, manage_window_hwnd, mouse_click,
     mouse_drag_cancellable, mouse_drag_drop_tracked, mouse_multi_drag_drop_tracked, mouse_scroll,
     relative_move, send_hotkey, type_unicode_text, window_tap,
 };
@@ -135,7 +135,8 @@ impl EaseCurve {
 /// Enforces pointer-independent mode cleanly (DIVE2.md §Desktop): never silently moves the
 /// user's physical OS mouse when `pointer_independent_mode` is enabled.
 pub fn ensure_foreground_pointer_allowed(pointer_independent_mode: bool, action: &str) -> Result<()> {
-    if pointer_independent_mode {
+    // Windows puts the pointer back after a click, so there the mode only prefers other ways.
+    if pointer_independent_mode && !cfg!(windows) {
         return Err(anyhow!(
             "Pointer-independent mode is enabled: '{}' requires moving the real pointer. To allow it, turn off Keep my mouse free in Settings > Controls.",
             action
@@ -551,7 +552,7 @@ mod tests {
         assert_eq!(steps.iter().map(|p| p.1).sum::<i32>(), -149);
         assert_eq!(EaseCurve::from_str_loose("ease_in_out"), EaseCurve::EaseInOut);
 
-        assert!(ensure_foreground_pointer_allowed(true, "drag").is_err());
+        assert_eq!(ensure_foreground_pointer_allowed(true, "drag").is_err(), !cfg!(windows));
         assert!(ensure_foreground_pointer_allowed(false, "drag").is_ok());
 
         // Registry tracking + emergency release leaves zero held inputs
@@ -620,6 +621,22 @@ fn split_combo(combo: &str) -> Result<Vec<String>> {
         return Err(anyhow!("empty hotkey"));
     }
     Ok(parts)
+}
+
+/// Brings the window to the front for keyboard input, and fails when another one keeps the focus.
+pub fn focus_for_keys(window: isize) -> Result<()> {
+    if window == 0 {
+        return Ok(());
+    }
+    let _ = focus_window_by_hwnd(window);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(200);
+    while !keyboard_reaches(window) {
+        if std::time::Instant::now() >= deadline {
+            return Err(anyhow!("Another window keeps the keyboard focus, so nothing was typed"));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
+    Ok(())
 }
 
 pub fn focus_window_by_hwnd(hwnd_raw: isize) -> Result<()> {
