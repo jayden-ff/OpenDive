@@ -18,6 +18,7 @@ pub mod types;
 pub mod web;
 
 pub use cli_runners::test_byok_connection;
+pub use claude_stream::AheadTurn;
 pub use cli_version::{CliVersion, OutdatedCli, check_version};
 pub use decision::{AgentDecision, PlannedStep, extract_decision};
 pub use discovery::{clean_provider_env, discover_provider, probe_all_providers, resolve_executable};

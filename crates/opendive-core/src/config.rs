@@ -695,6 +695,9 @@ pub struct AppConfig {
     /// Execute validated streamed actions incrementally as tokens arrive (can be toggled off per-user)
     #[serde(default = "default_true")]
     pub streaming_execution: bool,
+    /// Let Claude plan while the user is still speaking. Faster, but uses more of the plan's limits.
+    #[serde(default = "default_true")]
+    pub think_ahead: bool,
     /// Strict pointer-independent mode: never move the physical OS cursor; explain when foreground pointer is required
     #[serde(default = "default_pointer_protection")]
     pub pointer_independent_mode: bool,
@@ -776,6 +779,7 @@ impl Default for AppConfig {
             dom_debounce_ms: 85,
             human_override_enabled: false,
             streaming_execution: true,
+            think_ahead: true,
             pointer_independent_mode: default_pointer_protection(),
             controller_observation_mode: false,
             readiness_ttl_secs: default_readiness_ttl_secs(),

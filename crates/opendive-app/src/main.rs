@@ -970,6 +970,10 @@ async fn speak(text: String, wav: Option<String>, words_per_minute: u64, provide
         let status = Arc::clone(&harness.live_status);
         logo.watch(move || if status.read().running { Mood::Working } else { Mood::Listening(0.5) });
     }
+    // The companion does the same as soon as it runs.
+    let prompt = opendive_agent::harness::standby_system_prompt(&cfg);
+    let _ = providers.for_account(cfg.account_id(&cfg.provider)).with_cli_isolation(cfg.cli_isolation_enabled())
+        .warm_up_session(cfg.provider.clone(), &cfg.model, cfg.reasoning_effort, &prompt).await;
     let mut events = hub.subscribe();
     let started;
     let speech_end;
@@ -1009,6 +1013,14 @@ async fn speak(text: String, wav: Option<String>, words_per_minute: u64, provide
                 }
             }
             let full = words.join(" ");
+            // The recognizer hears the last words again before it is sure that the sentence is over.
+            tokio::time::sleep_until((started + speech_end + Duration::from_millis(RECOGNITION_MS + 60)).into()).await;
+            while let (opendive_voice::steerer::SteerDecision::EmitPartial { full, delta, word_count, .. }, signal) =
+                steerer.on_partial_adaptive(&full, false)
+            {
+                hub.send(SteerEvent::voice_partial(full, delta, word_count).in_session(1).in_utterance(1)
+                    .with_revision(steerer.revision()).with_signal(signal));
+            }
             let pause = if opendive_agent::chain::is_complete(&full) { 416 } else { 780 };
             tokio::time::sleep_until((started + speech_end + Duration::from_millis(pause)).into()).await;
             if let Some(end) = steerer.finalize_utterance(&full) {

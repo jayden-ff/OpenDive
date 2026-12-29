@@ -44,6 +44,8 @@ struct LiveClaudeProcess {
     child: Arc<Mutex<Option<Child>>>,
     turns_sent: usize,
     last_system_prompt: String,
+    /// Its latest replies were plans made ahead that nobody carried out.
+    drafts: bool,
 }
 
 impl LiveClaudeProcess {
@@ -151,7 +153,93 @@ impl LiveClaudeProcess {
             child: Arc::new(Mutex::new(Some(child))),
             turns_sent: 0,
             last_system_prompt: String::new(),
+            drafts: false,
         })
+    }
+
+    /// Sends one message and collects the reply. `Err` leaves a process that must not be used again.
+    async fn ask(&mut self, payload: &Value, delta_tx: Option<mpsc::UnboundedSender<TurnDelta>>) -> Result<(String, String)> {
+        let (local_tx, mut local_rx) = mpsc::unbounded_channel::<TurnDelta>();
+        let (done_tx, done_rx) = oneshot::channel::<ClaudeTurnDone>();
+        *self.active_turn.lock().await = Some(ActiveClaudeTurn {
+            delta_tx: local_tx,
+            fallback_text: String::new(),
+            done_tx: Some(done_tx),
+        });
+        let collector = tokio::spawn(async move {
+            let (mut text, mut thoughts) = (String::new(), String::new());
+            while let Some(d) = local_rx.recv().await {
+                match &d {
+                    TurnDelta::Thought(t) => thoughts.push_str(t),
+                    TurnDelta::Text(t) => text.push_str(t),
+                }
+                if let Some(ref ext) = delta_tx {
+                    let _ = ext.send(d);
+                }
+            }
+            (text, thoughts)
+        });
+        self.write_line(payload).await?;
+        let done = tokio::time::timeout(Duration::from_secs(45), done_rx).await
+            .map_err(|_| anyhow!("Claude took more than 45 seconds to respond"))?
+            .map_err(|_| anyhow!("Claude stream-json turn channel closed"))?;
+        let (mut text, thoughts) = collector.await.unwrap_or_default();
+        if text.trim().is_empty() {
+            text = [&done.result_text, &done.fallback_text].into_iter()
+                .find(|t| !t.trim().is_empty()).cloned().unwrap_or_default();
+        }
+        if done.is_error {
+            let msg = Some(done.result_text).filter(|t| !t.trim().is_empty())
+                .unwrap_or_else(|| "Claude returned an error result".into());
+            return Err(anyhow!("Claude error: {msg}"));
+        }
+        Ok((text, thoughts))
+    }
+
+    async fn write_line(&self, payload: &Value) -> Result<()> {
+        let mut stdin = self.stdin.lock().await;
+        let line = format!("{payload}\n");
+        tokio::time::timeout(Duration::from_secs(10), async {
+            stdin.write_all(line.as_bytes()).await?;
+            stdin.flush().await
+        }).await.map_err(|_| anyhow!("Claude stdin write timed out"))??;
+        Ok(())
+    }
+
+    /// Stops the reply in progress and keeps the process with its conversation. Starting a new one
+    /// takes a second or more, this takes a few milliseconds.
+    async fn interrupt(self) -> Option<Self> {
+        let (done_tx, done_rx) = oneshot::channel();
+        let busy = match self.active_turn.lock().await.as_mut() {
+            Some(turn) => {
+                turn.delta_tx = mpsc::unbounded_channel().0;
+                turn.done_tx = Some(done_tx);
+                true
+            }
+            None => false,
+        };
+        if busy {
+            let id = uuid::Uuid::new_v4().to_string();
+            let stop = json!({"type": "control_request", "request_id": id, "request": {"subtype": "interrupt"}});
+            let stopped = self.write_line(&stop).await.is_ok()
+                && tokio::time::timeout(Duration::from_millis(700), done_rx).await.is_ok_and(|r| r.is_ok());
+            if !stopped {
+                self.shutdown().await;
+                return None;
+            }
+        }
+        if self.is_alive().await { Some(self) } else { None }
+    }
+
+    /// The prompt for this process: the instructions once, then only what is new.
+    fn first_part(&mut self, system_prompt: &str) -> String {
+        let send = !system_prompt.is_empty() && (self.turns_sent == 0 || self.last_system_prompt != system_prompt);
+        self.turns_sent += 1;
+        if !send {
+            return String::new();
+        }
+        self.last_system_prompt = system_prompt.to_string();
+        format!("{system_prompt}\n\n")
     }
 
     async fn is_alive(&self) -> bool {
@@ -170,6 +258,58 @@ impl LiveClaudeProcess {
     }
 }
 
+type Returning = tokio::task::JoinHandle<Option<LiveClaudeProcess>>;
+
+/// A process while it answers. When the turn is dropped, the reply is stopped and the process comes back.
+struct Lease {
+    process: Option<LiveClaudeProcess>,
+    back: Arc<parking_lot::Mutex<Vec<Returning>>>,
+}
+
+impl Lease {
+    fn finish(mut self) -> Option<LiveClaudeProcess> {
+        self.process.take()
+    }
+}
+
+impl Drop for Lease {
+    fn drop(&mut self) {
+        if let (Some(process), Ok(runtime)) = (self.process.take(), tokio::runtime::Handle::try_current()) {
+            self.back.lock().push(runtime.spawn(process.interrupt()));
+        }
+    }
+}
+
+const NEW_DRAFT: &str = "[NEW DRAFT]: None of your earlier drafts here was carried out. Plan this request again from its beginning.\n";
+
+/// A plan made before the user has finished speaking. Dropping it stops Claude.
+pub struct AheadTurn {
+    task: Option<tokio::task::JoinHandle<Result<TurnResponse>>>,
+    ready: Arc<parking_lot::Mutex<Option<LiveClaudeProcess>>>,
+    /// The process, if the reply had to be stopped.
+    stopped: Arc<parking_lot::Mutex<Vec<Returning>>>,
+    spares: Arc<parking_lot::Mutex<Vec<Returning>>>,
+    request: String,
+}
+
+impl Drop for AheadTurn {
+    fn drop(&mut self) {
+        let (Some(task), Ok(runtime)) = (self.task.take(), tokio::runtime::Handle::try_current()) else { return };
+        task.abort();
+        let (ready, stopped) = (Arc::clone(&self.ready), Arc::clone(&self.stopped));
+        self.spares.lock().push(runtime.spawn(async move {
+            let _ = task.await;
+            let finished = ready.lock().take();
+            let stopped = stopped.lock().pop();
+            match (finished, stopped) {
+                (Some(process), _) => Some(process),
+                (None, Some(returning)) => returning.await.ok().flatten(),
+                _ => None,
+            }
+        }));
+    }
+}
+
 /// Persistent warm bidirectional NDJSON client for Claude Code CLI
 /// (`claude -p --input-format stream-json --output-format stream-json`).
 /// Keeps process + auth + multi-turn KV-cached conversation alive across steps,
@@ -185,6 +325,10 @@ pub struct WarmClaudeClient {
     /// The conversation lives in the process, which is killed when a turn is cancelled.
     /// Its replacement gets these turns.
     history: Mutex<Vec<PastTurn>>,
+    /// The process of a turn that was dropped, on its way back.
+    returning: Arc<parking_lot::Mutex<Vec<Returning>>>,
+    /// Processes that planned ahead and are free again.
+    spares: Arc<parking_lot::Mutex<Vec<Returning>>>,
 }
 
 impl WarmClaudeClient {
@@ -200,6 +344,8 @@ impl WarmClaudeClient {
             active: Arc::new(Mutex::new(None)),
             standby: Arc::new(Mutex::new(None)),
             history: Mutex::new(Vec::new()),
+            returning: Arc::default(),
+            spares: Arc::default(),
         })
     }
 
@@ -218,6 +364,8 @@ impl WarmClaudeClient {
             active: Arc::new(Mutex::new(None)),
             standby: Arc::new(Mutex::new(None)),
             history: Mutex::new(Vec::new()),
+            returning: Arc::default(),
+            spares: Arc::default(),
         }
     }
 
@@ -268,111 +416,35 @@ impl WarmClaudeClient {
             earlier
         };
 
-        let mut proc = self.take_or_spawn_active(clean_model, req.effort, req.new_session).await?;
+        let proc = self.take_or_spawn_active(clean_model, req.effort, req.new_session).await?;
+        let mut lease = Lease { process: Some(proc), back: Arc::clone(&self.returning) };
+        let proc = lease.process.as_mut().expect("just set");
 
         // Include full SYSTEM_PROMPT once on turn 1 (or if system_prompt switched mid-session),
         // then omit on follow-up turns so Claude reuses its persistent KV-cached conversation!
-        let include_sys = !req.system_prompt.is_empty()
-            && (proc.turns_sent == 0 || proc.last_system_prompt != req.system_prompt);
-        let mut prompt_text = String::new();
-        if include_sys {
-            prompt_text.push_str(&req.system_prompt);
-            prompt_text.push_str("\n\n");
+        let fresh = proc.turns_sent == 0;
+        let mut prompt_text = proc.first_part(&req.system_prompt);
+        let drafts = std::mem::take(&mut proc.drafts);
+        if drafts {
+            prompt_text.push_str(NEW_DRAFT);
         }
-        if proc.turns_sent == 0 {
+        if fresh || drafts {
             prompt_text.push_str(&earlier_turns_block(&earlier));
         }
         prompt_text.push_str(&req.prompt);
         let payload = build_claude_user_message(&prompt_text, &req.images);
-
-        let (local_tx, mut local_rx) = mpsc::unbounded_channel::<TurnDelta>();
-        let (done_tx, done_rx) = oneshot::channel::<ClaudeTurnDone>();
-        {
-            let mut guard = proc.active_turn.lock().await;
-            *guard = Some(ActiveClaudeTurn {
-                delta_tx: local_tx,
-                fallback_text: String::new(),
-                done_tx: Some(done_tx),
-            });
-        }
-
-        let delta_fwd = delta_tx.clone();
-        let collector = tokio::spawn(async move {
-            let mut text = String::new();
-            let mut thoughts = String::new();
-            while let Some(d) = local_rx.recv().await {
-                match &d {
-                    TurnDelta::Thought(t) => thoughts.push_str(t),
-                    TurnDelta::Text(t) => text.push_str(t),
-                }
-                if let Some(ref ext) = delta_fwd {
-                    let _ = ext.send(d);
-                }
-            }
-            (text, thoughts)
-        });
-
-        // Write NDJSON message line to warm Claude stdin
-        let write_res = {
-            let mut stdin = proc.stdin.lock().await;
-            let line = format!("{}\n", payload);
-            tokio::time::timeout(Duration::from_secs(10), async {
-                stdin.write_all(line.as_bytes()).await?;
-                stdin.flush().await?;
-                Ok::<_, std::io::Error>(())
-            })
-            .await
-        };
-
-        if let Err(err) = write_res.map_err(|_| anyhow!("Claude stdin write timed out")).and_then(|r| r.map_err(anyhow::Error::from)) {
-            proc.active_turn.lock().await.take();
-            let _ = collector.await;
-            proc.shutdown().await;
-            return Err(err);
-        }
-
-        let wait_res = tokio::time::timeout(Duration::from_secs(45), done_rx).await;
-        let done = match wait_res {
-            Ok(Ok(d)) => d,
-            Ok(Err(_)) => {
-                proc.active_turn.lock().await.take();
-                let _ = collector.await;
+        let answer = proc.ask(&payload, delta_tx).await;
+        let proc = lease.finish().expect("still set");
+        let (text, thoughts) = match answer {
+            Ok(a) => a,
+            Err(e) => {
                 proc.shutdown().await;
-                return Err(anyhow!("Claude stream-json turn channel closed"));
-            }
-            Err(_) => {
-                proc.active_turn.lock().await.take();
-                let _ = collector.await;
-                proc.shutdown().await;
-                return Err(anyhow!("Claude took more than 45 seconds to respond"));
+                return Err(e);
             }
         };
-
-        let (mut text, thoughts) = collector.await.unwrap_or_default();
-        if text.trim().is_empty() {
-            if !done.result_text.trim().is_empty() {
-                text = done.result_text.clone();
-            } else if !done.fallback_text.trim().is_empty() {
-                text = done.fallback_text.clone();
-            }
-        }
-
-        if done.is_error {
-            proc.shutdown().await;
-            let msg = if !done.result_text.trim().is_empty() {
-                done.result_text
-            } else {
-                "Claude returned an error result".into()
-            };
-            return Err(anyhow!("Claude error: {msg}"));
-        }
 
         if let Some(turn) = self.history.lock().await.last_mut() {
             turn.1 = Some(text.clone());
-        }
-        proc.turns_sent += 1;
-        if include_sys {
-            proc.last_system_prompt = req.system_prompt.clone();
         }
         if proc.is_alive().await {
             *self.active.lock().await = Some(proc);
@@ -387,13 +459,106 @@ impl WarmClaudeClient {
         })
     }
 
+    /// Starts planning on a process of its own. Nothing it plans is carried out by this call.
+    pub fn think_ahead(self: &Arc<Self>, req: TurnRequest, deltas: mpsc::UnboundedSender<TurnDelta>) -> AheadTurn {
+        let ready = Arc::new(parking_lot::Mutex::new(None));
+        let stopped: Arc<parking_lot::Mutex<Vec<Returning>>> = Arc::default();
+        let (client, done, back, request) = (Arc::clone(self), Arc::clone(&ready), Arc::clone(&stopped), req.prompt.clone());
+        let task = tokio::spawn(async move {
+            let started = Instant::now();
+            let proc = client.lane(req.model.trim(), req.effort).await?;
+            let mut lease = Lease { process: Some(proc), back };
+            let proc = lease.process.as_mut().expect("just set");
+            let mut prompt = proc.first_part(&req.system_prompt);
+            if proc.drafts {
+                prompt.push_str(NEW_DRAFT);
+            }
+            proc.drafts = true;
+            prompt.push_str(&req.prompt);
+            let answer = proc.ask(&build_claude_user_message(&prompt, &req.images), Some(deltas)).await;
+            let proc = lease.finish().expect("still set");
+            match answer {
+                Ok((raw_text, thoughts)) => {
+                    *done.lock() = Some(proc);
+                    Ok(TurnResponse { raw_text, thoughts, elapsed_ms: started.elapsed().as_millis() as u64 })
+                }
+                Err(e) => {
+                    proc.shutdown().await;
+                    Err(e)
+                }
+            }
+        });
+        AheadTurn { task: Some(task), ready, stopped, spares: Arc::clone(&self.spares), request }
+    }
+
+    /// Waits for a plan made ahead and goes on with its conversation.
+    pub async fn adopt(&self, mut turn: AheadTurn) -> Result<TurnResponse> {
+        let task = turn.task.as_mut().expect("only a drop takes it");
+        let response = task.await.map_err(|e| anyhow!("planning ahead stopped: {e}"))??;
+        turn.task = None;
+        let mut process = turn.ready.lock().take();
+        if let Some(process) = &mut process {
+            process.drafts = false;
+        }
+        *self.history.lock().await = vec![(std::mem::take(&mut turn.request), Some(response.raw_text.clone()))];
+        self.returning.lock().clear();
+        if let Some(old) = std::mem::replace(&mut *self.active.lock().await, process) {
+            old.shutdown().await;
+        }
+        Ok(response)
+    }
+
+    /// Ends the processes that are left over from planning ahead.
+    pub fn drop_spares(&self) {
+        self.spares.lock().clear();
+    }
+
+    /// A process for planning ahead. The second one starts in the background as soon as the first is in use.
+    async fn lane(self: &Arc<Self>, model: &str, effort: ReasoningEffort) -> Result<LiveClaudeProcess> {
+        if let Some(proc) = self.take_spare(model, effort).await {
+            return Ok(proc);
+        }
+        let standby = self.standby.lock().await.take();
+        let (client, name) = (Arc::clone(self), model.to_string());
+        self.spares.lock().push(tokio::spawn(async move { LiveClaudeProcess::spawn(&client, &name, effort).await.ok() }));
+        if let Some(proc) = standby {
+            if proc.model == model && proc.effort == effort && proc.is_alive().await {
+                return Ok(proc);
+            }
+            proc.shutdown().await;
+        }
+        LiveClaudeProcess::spawn(self, model, effort).await
+    }
+
+    async fn take_spare(&self, model: &str, effort: ReasoningEffort) -> Option<LiveClaudeProcess> {
+        loop {
+            let next = {
+                let mut spares = self.spares.lock();
+                // One that is still being stopped or started takes longer.
+                let at = spares.iter().position(|s| s.is_finished()).or_else(|| spares.len().checked_sub(1))?;
+                spares.remove(at)
+            };
+            let Ok(Some(proc)) = next.await else { continue };
+            if proc.model == model && proc.effort == effort && proc.turns_sent < MAX_CLAUDE_HISTORY_TURNS && proc.is_alive().await {
+                return Some(proc);
+            }
+            proc.shutdown().await;
+        }
+    }
+
     async fn take_or_spawn_active(
         &self,
         model: &str,
         effort: ReasoningEffort,
         new_session: bool,
     ) -> Result<LiveClaudeProcess> {
-        let existing = self.active.lock().await.take();
+        let returning = std::mem::take(&mut *self.returning.lock());
+        let mut existing = self.active.lock().await.take();
+        for process in returning {
+            if let Ok(Some(proc)) = process.await {
+                existing = Some(proc);
+            }
+        }
         if let Some(proc) = existing {
             if !new_session
                 && proc.model == model
@@ -414,6 +579,9 @@ impl WarmClaudeClient {
             proc.shutdown().await;
         }
 
+        if let Some(proc) = self.take_spare(model, effort).await {
+            return Ok(proc);
+        }
         LiveClaudeProcess::spawn(self, model, effort).await
     }
 
@@ -426,6 +594,8 @@ impl WarmClaudeClient {
     }
 
     pub async fn shutdown(&self) {
+        self.drop_spares();
+        self.returning.lock().clear();
         if let Some(proc) = self.active.lock().await.take() {
             proc.shutdown().await;
         }
@@ -742,7 +912,7 @@ for line in sys.stdin:
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Correcting the user's request mid-turn kills the process that holds the conversation.
+    /// Correcting the user's request mid-turn stops the reply. Process and conversation stay.
     #[tokio::test]
     async fn a_cancelled_turn_does_not_lose_the_earlier_steps() {
         let dir = std::env::temp_dir().join(format!("opendive-mock-claude-{}", uuid::Uuid::new_v4()));
@@ -753,7 +923,11 @@ for line in sys.stdin:
             &script,
             r#"import sys, json
 for line in sys.stdin:
-    text = json.loads(line)["message"]["content"][-1]["text"]
+    line = json.loads(line)
+    if line["type"] == "control_request":
+        print(json.dumps({"type":"result","subtype":"error_during_execution","is_error":True}), flush=True)
+        continue
+    text = line["message"]["content"][-1]["text"]
     print(json.dumps({"type":"stream_event","event":{"delta":{"type":"thinking_delta","thinking":"received"}}}), flush=True)
     if "HANG" not in text.split("CURRENT:")[-1]:
         print(json.dumps({"type":"result","is_error":False,"result":"REPLY<" + text + ">"}), flush=True)
@@ -780,15 +954,14 @@ for line in sys.stdin:
             _ = client.send_turn(&interrupted, Some(tx)) => panic!("the mock never answers this"),
             received = rx.recv() => assert!(received.is_some()),
         }
-        client.cancel_active_turn().await;
-
         let r = client.send_turn(&request("write to Ann", false), None).await.unwrap().raw_text;
-        assert!(r.contains("SYS_CONTRACT"), "{r}");
-        assert!(r.contains("open mail") && r.contains("REPLY<"), "{r}");
-        assert!(r.contains("write to Bob"), "{r}");
-        assert!(r.ends_with("CURRENT:write to Ann>"), "{r}");
+        assert_eq!(r, "REPLY<CURRENT:write to Ann>", "the process still knows the rest");
 
-        // The new process now knows the earlier steps, so they are sent only once.
+        // If the process is lost, a new one is told everything once.
+        client.cancel_active_turn().await;
+        let r = client.send_turn(&request("and to Eve", false), None).await.unwrap().raw_text;
+        assert!(r.contains("SYS_CONTRACT") && r.contains("open mail") && r.contains("write to Bob"), "{r}");
+        assert!(r.ends_with("CURRENT:and to Eve>"), "{r}");
         let r = client.send_turn(&request("send it", false), None).await.unwrap().raw_text;
         assert_eq!(r, "REPLY<CURRENT:send it>");
 
@@ -797,6 +970,46 @@ for line in sys.stdin:
         let r = client.send_turn(&request("open maps", true), None).await.unwrap().raw_text;
         assert!(!r.contains("mail") && !r.contains("Ann"), "{r}");
 
+        client.shutdown().await;
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn plans_ahead_on_two_processes_and_goes_on_from_the_right_plan() {
+        let dir = std::env::temp_dir().join(format!("opendive-mock-claude-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = dir.join("mock_claude.py");
+        std::fs::write(&script, r#"import sys, json, os
+for line in sys.stdin:
+    line = json.loads(line)
+    if line["type"] == "control_request":
+        print(json.dumps({"type":"result","is_error":True}), flush=True)
+        continue
+    text = line["message"]["content"][-1]["text"]
+    print(json.dumps({"type":"stream_event","event":{"delta":{"type":"thinking_delta","thinking":"received"}}}), flush=True)
+    if "HANG" not in text:
+        print(json.dumps({"type":"result","is_error":False,"result":str(os.getpid()) + "|" + text}), flush=True)
+"#).unwrap();
+        let client = Arc::new(WarmClaudeClient::for_test_exe(python_shim(&script)));
+        let request = |prompt: &str, new_session| TurnRequest {
+            system_prompt: "SYS".into(), prompt: prompt.into(), images: vec![], model: "m".into(),
+            effort: ReasoningEffort::Low, codex_fast: false, new_session,
+        };
+        let pid = |r: &str| r.split('|').next().unwrap().to_string();
+        let (tx, mut hears) = mpsc::unbounded_channel();
+        let stuck = client.think_ahead(request("HANG open", true), tx.clone());
+        assert!(hears.recv().await.is_some());
+        let plan = client.think_ahead(request("open mail", true), tx.clone());
+        // The first is dropped while it is answering. Its process is free again for the next draft.
+        drop(stuck);
+        let next = client.think_ahead(request("open mail now", true), tx);
+        let plan = client.adopt(plan).await.unwrap().raw_text;
+        assert!(plan.ends_with("|SYS\n\nopen mail"), "{plan}");
+        let next = client.adopt(next).await.unwrap().raw_text;
+        assert!(next.contains("NEW DRAFT") && next.ends_with("open mail now") && !next.contains("SYS"), "{next}");
+        assert_ne!(pid(&plan), pid(&next));
+        let on = client.send_turn(&request("go on", false), None).await.unwrap().raw_text;
+        assert_eq!(on, format!("{}|go on", pid(&next)));
         client.shutdown().await;
         let _ = std::fs::remove_dir_all(&dir);
     }

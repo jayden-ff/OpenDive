@@ -1,0 +1,315 @@
+//! Planning while the user is still speaking.
+//!
+//! Every new piece of the sentence gets its own complete plan, up to two at a time. A harmless step runs
+//! as soon as the model is sure of it whatever comes next, or two plans agree on it. The plan that fits
+//! the finished sentence is used as it is.
+
+use opendive_providers::{AgentDecision, AheadTurn, PlannedStep, StreamParseEvent, StreamingActionParser, TurnDelta, extract_decision};
+use std::future::Future;
+use std::time::{Duration, Instant};
+use tokio::sync::mpsc;
+
+/// Plans for one sentence. Each one counts towards the limits of the user's plan.
+const MAX_DRAFTS: usize = 6;
+/// Kept back for the words the user stops at, which matter most.
+const RESERVED: usize = 3;
+const LANES: usize = 2;
+/// Without new words for this long, the sentence may be over.
+pub const SETTLED: Duration = Duration::from_millis(300);
+/// Words arrive a few at a time. Without any for this long, even a sentence that seems to break off gets a plan.
+const PAUSED: Duration = Duration::from_millis(1500);
+
+/// The words alone. The final text often differs from the last partial only in punctuation.
+pub fn words(text: &str) -> String {
+    text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect::<Vec<_>>().join(" ")
+}
+
+/// Whether there is enough to plan with.
+pub fn worth_planning(text: &str) -> bool {
+    const LEADS_ON: &[&str] = &[
+        "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "und", "oder", "aber", "dann",
+        "nach", "von", "vom", "zum", "zur", "im", "ins", "am", "bei", "für", "über", "wie", "was", "wo",
+        "the", "a", "and", "or", "then", "of", "for", "from", "with", "how", "what", "where",
+    ];
+    let words = words(text);
+    words.split(' ').count() >= 3 && words.rsplit(' ').next().is_some_and(|last| !LEADS_ON.contains(&last))
+}
+
+/// Whether two plans mean the same step. Search words may come in another order.
+pub fn same_step(a: &PlannedStep, b: &PlannedStep) -> bool {
+    if a.tool != b.tool {
+        return false;
+    }
+    match (a.args["url"].as_str(), b.args["url"].as_str()) {
+        (Some(x), Some(y)) => {
+            let parts = |url: &str| {
+                let url = url.trim_start_matches("https://").trim_start_matches("http://").trim_start_matches("www.");
+                let (page, query) = url.split_once('?').unwrap_or((url, ""));
+                let mut query: Vec<String> = query.split(['&', '+', '=']).flat_map(|w| w.split("%20")).map(str::to_lowercase).collect();
+                query.sort();
+                (page.trim_end_matches('/').to_lowercase(), query)
+            };
+            parts(x) == parts(y)
+        }
+        _ => a.args == b.args,
+    }
+}
+
+/// Steps that lead somewhere without looking at the screen first.
+fn needs_no_screen(step: &PlannedStep) -> bool {
+    matches!(step.tool.as_str(), "open_url" | "open_app" | "open_path" | "switch_tab")
+}
+
+/// How many of the first steps the model is sure of. It says so before the steps.
+fn sure_steps(text: &str) -> usize {
+    let Some((_, rest)) = text.split_once("\"sure\"") else { return 0 };
+    rest.trim_start_matches([':', ' ']).chars().take_while(char::is_ascii_digit).collect::<String>().parse().unwrap_or(0)
+}
+
+/// Where the steps begin, if nothing but the word about being sure comes before them.
+fn steps_begin(text: &str) -> Option<usize> {
+    let at = text.find("\"steps\"")?;
+    let before: String = text[..at].chars().filter(|c| !c.is_whitespace() && !c.is_ascii_digit()).collect();
+    let before = before.trim_start_matches("```json").trim_start_matches("```");
+    matches!(before, "{" | "{\"sure\":,").then_some(at)
+}
+
+pub struct Draft {
+    pub words: String,
+    turn: AheadTurn,
+    deltas: mpsc::UnboundedReceiver<TurnDelta>,
+    text: String,
+    read_to: usize,
+    parser: StreamingActionParser,
+    steps: Vec<PlannedStep>,
+    /// How many of the steps done so far this plan was told about.
+    knows: usize,
+    finished: bool,
+}
+
+impl Draft {
+    pub fn new(text: &str, knows: usize, turn: AheadTurn, deltas: mpsc::UnboundedReceiver<TurnDelta>) -> Self {
+        Self {
+            words: words(text), knows, turn, deltas, text: String::new(), read_to: 0, parser: StreamingActionParser::steps_first(),
+            steps: Vec::new(), finished: false,
+        }
+    }
+
+    /// Reads on. Returns once there is something new.
+    async fn read(&mut self) {
+        match self.deltas.recv().await {
+            Some(TurnDelta::Text(t)) => {
+                self.text.push_str(&t);
+                // The parser wants the steps first, so it starts there.
+                if self.read_to == 0 && let Some(at) = steps_begin(&self.text) {
+                    self.parser.push_chunk("{");
+                    self.read_to = at;
+                }
+                if self.read_to > 0 && !self.parser.has_failed() {
+                    for event in self.parser.push_chunk(&self.text[self.read_to..]) {
+                        if let StreamParseEvent::Action(action) = event {
+                            self.steps.push(action.step);
+                        }
+                    }
+                    self.read_to = self.text.len();
+                }
+            }
+            Some(_) => {}
+            None => self.finished = true,
+        }
+    }
+
+    /// The next step of this plan and its place, given what was done already.
+    fn next(&self, done: &[PlannedStep]) -> Option<(usize, &PlannedStep)> {
+        let unknown = &done[self.knows.min(done.len())..];
+        let next = self.steps.iter().enumerate().find(|(_, s)| !unknown.iter().any(|d| same_step(d, s)))?;
+        (unknown.is_empty() || needs_no_screen(next.1)).then_some(next)
+    }
+
+    /// Whether this plan can answer for the finished sentence.
+    fn usable(&self) -> bool {
+        !self.finished || match extract_decision(&self.text) {
+            Ok(AgentDecision::Done { summary, .. }) => !summary.trim().is_empty(),
+            Ok(_) => !self.steps.is_empty(),
+            Err(_) => false,
+        }
+    }
+
+    /// The plan without what was done already. `None` when nothing is left of it.
+    pub fn rest(&self, done: &[PlannedStep]) -> Option<String> {
+        let unknown = &done[self.knows.min(done.len())..];
+        match extract_decision(&self.text).ok()? {
+            AgentDecision::Steps { steps, .. } => {
+                let steps: Vec<_> = steps.into_iter().filter(|s| !unknown.iter().any(|d| same_step(d, s))).collect();
+                (!steps.is_empty()).then(|| serde_json::json!({"steps": steps}).to_string())
+            }
+            _ => Some(self.text.clone()),
+        }
+    }
+
+    pub fn into_turn(self) -> AheadTurn {
+        self.turn
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Move {
+    Wait,
+    Start,
+    /// Give up the older plan for a new one.
+    Replace,
+}
+
+/// Whether the words heard now get a plan of their own.
+pub fn next_move(planned: bool, running: usize, drafts: usize, worth: bool, unchanged: Duration) -> Move {
+    let settled = unchanged >= SETTLED;
+    if planned || !worth && unchanged < PAUSED || drafts >= MAX_DRAFTS + RESERVED || drafts >= MAX_DRAFTS && !settled {
+        Move::Wait
+    } else if running < LANES {
+        Move::Start
+    } else if settled {
+        Move::Replace
+    } else {
+        Move::Wait
+    }
+}
+
+/// All plans for the current sentence.
+pub struct Foresight {
+    drafts: Vec<Draft>,
+    pub count: usize,
+    pub changed: Instant,
+}
+
+impl Default for Foresight {
+    fn default() -> Self {
+        Self { drafts: Vec::new(), count: 0, changed: Instant::now() }
+    }
+}
+
+impl Foresight {
+    pub fn next_move(&self, text: &str) -> Move {
+        let heard = words(text);
+        let running = self.drafts.iter().filter(|d| !d.finished).count();
+        if heard.split(' ').count() < 3 {
+            return Move::Wait;
+        }
+        next_move(self.drafts.iter().any(|d| d.words == heard), running, self.count, worth_planning(text), self.changed.elapsed())
+    }
+
+    pub fn add(&mut self, draft: Draft) {
+        self.count += 1;
+        self.drafts.push(draft);
+    }
+
+    /// Stops the plan that is furthest behind.
+    pub fn stop_oldest(&mut self) {
+        if let Some(at) = self.drafts.iter().position(|d| !d.finished) {
+            self.drafts.remove(at);
+        }
+    }
+
+    /// What the newest plan starts with, to keep the wording of the next one.
+    pub fn latest_step(&self) -> Option<&PlannedStep> {
+        self.drafts.iter().rev().find_map(|d| d.steps.first())
+    }
+
+    /// The step that is certain enough to be done before the sentence is over.
+    pub fn agreed(&self, done: &[PlannedStep]) -> Option<PlannedStep> {
+        let (at, newest) = self.drafts.iter().enumerate().rev().find(|(_, d)| !d.steps.is_empty())?;
+        // A newer plan that has nothing to do speaks against it.
+        if self.drafts[at + 1..].iter().any(|d| d.finished) {
+            return None;
+        }
+        let (place, step) = newest.next(done)?;
+        let sure = place < sure_steps(&newest.text);
+        let confirmed = || self.drafts.iter().any(|d| d.words != newest.words && d.steps.iter().any(|other| same_step(other, step)));
+        (sure || confirmed()).then(|| step.clone())
+    }
+
+    /// Once the sentence is over: its plan alone. All others stop. False if there is none.
+    pub fn settle_on(&mut self, text: &str) -> bool {
+        let heard = words(text);
+        let plan = self.drafts.iter().rposition(|d| d.words == heard && d.usable()).map(|at| self.drafts.swap_remove(at));
+        self.drafts.clear();
+        self.drafts.extend(plan);
+        !self.drafts.is_empty()
+    }
+
+    /// The next step of the plan for the finished sentence.
+    pub fn next_step(&self, done: &[PlannedStep]) -> Option<PlannedStep> {
+        Some(self.drafts.first()?.next(done)?.1.clone())
+    }
+
+    pub fn finished(&self) -> bool {
+        self.drafts.iter().all(|d| d.finished)
+    }
+
+    /// Reads on in all plans at once.
+    pub async fn read(&mut self) {
+        let mut reading: Vec<_> = self.drafts.iter_mut().filter(|d| !d.finished).map(|d| Box::pin(d.read())).collect();
+        std::future::poll_fn(|cx| {
+            // Without a plan this never ends, so it can wait next to other things.
+            if reading.iter_mut().any(|r| r.as_mut().poll(cx).is_ready()) { std::task::Poll::Ready(()) } else { std::task::Poll::Pending }
+        }).await;
+    }
+
+    /// The plan for the finished sentence, if it is of use.
+    pub fn take(self) -> Option<Draft> {
+        self.drafts.into_iter().next().filter(Draft::usable)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn open(url: &str) -> PlannedStep {
+        serde_json::from_value(json!({"tool": "open_url", "args": {"url": url}})).unwrap()
+    }
+
+    #[test]
+    fn plans_only_what_makes_sense_on_its_own() {
+        assert!(!worth_planning("Finde heraus"));
+        assert!(!worth_planning("Finde heraus wie"));
+        assert!(!worth_planning("Zeig mir Flüge nach"));
+        assert!(worth_planning("Zeig mir Flüge nach Rom"));
+        assert!(worth_planning("Erklär mir was ein Primzahlzwilling ist"));
+        assert_eq!(words("Zeig mir Flüge, nach Rom."), words("zeig mir flüge nach rom"));
+    }
+
+    #[test]
+    fn search_words_may_change_places_but_not_meaning() {
+        let a = open("https://www.google.com/search?q=eiffelturm+höhe");
+        assert!(same_step(&a, &open("https://google.com/search?q=Höhe+Eiffelturm")));
+        assert!(!same_step(&a, &open("https://www.google.com/search?q=eiffelturm+hotels")));
+        assert!(!same_step(&a, &open("https://www.google.com/maps?q=eiffelturm+höhe")));
+    }
+
+    #[test]
+    fn two_plans_at_a_time_and_a_limited_number() {
+        let (new, old) = (Duration::ZERO, SETTLED);
+        assert_eq!(next_move(false, 0, 0, true, new), Move::Start);
+        assert_eq!(next_move(false, 1, 1, true, new), Move::Start);
+        assert_eq!(next_move(false, 2, 2, true, new), Move::Wait);
+        assert_eq!(next_move(false, 2, 2, true, old), Move::Replace);
+        assert_eq!(next_move(true, 0, 2, true, old), Move::Wait);
+        assert_eq!(next_move(false, 0, 2, false, new), Move::Wait);
+        assert_eq!(next_move(false, 0, 2, false, old), Move::Wait);
+        assert_eq!(next_move(false, 0, 2, false, PAUSED), Move::Start);
+        assert_eq!(next_move(false, 0, MAX_DRAFTS, true, new), Move::Wait);
+        assert_eq!(next_move(false, 0, MAX_DRAFTS, true, old), Move::Start);
+        assert_eq!(next_move(false, 0, MAX_DRAFTS + RESERVED, true, old), Move::Wait);
+    }
+
+    #[test]
+    fn hears_how_sure_the_model_is() {
+        assert_eq!(sure_steps(r#"{"sure": 2, "steps""#), 2);
+        assert_eq!(sure_steps(r#"{"sure":0,"steps""#), 0);
+        assert_eq!(sure_steps(r#"{"steps":[]}"#), 0);
+        assert_eq!(steps_begin(r#"{"sure": 1, "steps":["#), Some(12));
+        assert_eq!(steps_begin("```json\n{\"steps\":["), Some(9));
+        assert_eq!(steps_begin(r#"{"thought":"the \"steps\"","steps":["#), None);
+    }
+}
