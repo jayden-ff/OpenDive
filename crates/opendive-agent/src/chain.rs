@@ -382,6 +382,10 @@ pub fn next(text: &str, is_final: bool, done: &[Step], apps: Option<&AppCatalog>
     if is_final {
         return Next::Planner;
     }
+    // "rechne 108 und" is often the first guess for "rechne 128 mal 46".
+    if sum_begins(clause.text) && clause.text.split_whitespace().count() <= 3 {
+        return Next::Wait;
+    }
     let could_be_ours = compile(clause.text, true, true, previous, apps).is_some()
         || clause.text.split_whitespace().count() < 2
         || dictates(clause.text) || searches(clause.text) || opens(clause.text) || sum_begins(clause.text);
@@ -395,6 +399,12 @@ fn sum_begins(clause: &str) -> bool {
 /// Whether the first part can start without a model, while more parts follow or may still follow.
 pub fn begins(text: &str, is_final: bool, apps: Option<&AppCatalog>) -> bool {
     split(text, is_final).first().is_some_and(|c| c.closed || !is_final) && matches!(next(text, is_final, &[], apps), Next::Run(_))
+}
+
+/// Whether the rest of a sentence can go on without a model after `done`, for example once a
+/// misheard part was corrected.
+pub fn resumes(text: &str, is_final: bool, done: &[Step], apps: Option<&AppCatalog>) -> bool {
+    !done.is_empty() && next(text, is_final, done, apps) != Next::Planner
 }
 
 /// Whether every part can run without a model, so a short pause is enough to end the sentence.
@@ -511,7 +521,7 @@ mod tests {
         // As the real recognizer reported it, with its full stops and wrong numbers.
         let mut done = Vec::new();
         for (heard, runs) in [("Öffne den Rechner", true), ("Öffne den Rechner. und rechne", false), ("Öffne den Rechner und rechne 108.", false),
-            ("Öffne den Rechner und rechne 128 mal 6 und", false)] {
+            ("Öffne den Rechner und rechne 108 und", false), ("Öffne den Rechner und rechne 128 mal 6 und", false)] {
             match next(heard, false, &done, None) {
                 Next::Run(step) => { assert!(runs, "{heard}"); done.push(step); }
                 other => assert!(!runs && other == Next::Wait, "{heard}: {other:?}"),

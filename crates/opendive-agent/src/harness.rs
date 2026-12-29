@@ -764,6 +764,10 @@ impl AgentHarness {
             .map(|p| p.pending_tasks.clone()).unwrap_or_default();
         let mut transition: Option<Change> = None;
         let mut round = 0usize;
+        // What the words themselves have done so far, before any model took over.
+        let mut chain_done: Vec<crate::chain::Step> = Vec::new();
+        let mut chain_log: Vec<String> = Vec::new();
+        let actions_before = total_actions_count;
         let mut offline_attempts = 0u8;
         let linux_independent = cfg!(target_os = "linux") && cfg.pointer_independent_mode;
         let readiness_ttl = Duration::from_secs(cfg.readiness_ttl_secs.max(15));
@@ -1207,18 +1211,21 @@ impl AgentHarness {
                     self.apply_steer_event(&run_id, step, &ev, &mut input, &mut committed_prefix, &mut steer_notes);
                 }
             }
-            // Also after the model was asked about words that were misheard at first and corrected since.
-            let untouched = round == 1 || (matches!(input.source, SteerSource::VoiceFinal | SteerSource::VoicePartial)
-                && local_actions_count + streamed_actions_count + total_actions_count == 0);
-            if untouched && pinned_hwnd.is_none() && last_action_report.is_empty() && pending.is_empty()
-                && !cfg.controller_observation_mode
-                && crate::chain::begins(&input.text, input.is_final, Some(&self.executor.apps))
+            // Also after the model was asked about words that were misheard at first and corrected since,
+            // as long as nothing but this sentence has acted.
+            let by_voice = matches!(input.source, SteerSource::VoiceFinal | SteerSource::VoicePartial);
+            let only_chain = streamed_actions_count == 0 && total_actions_count == actions_before + chain_done.len();
+            let starts = (round == 1 || by_voice) && only_chain && chain_done.is_empty() && last_action_report.is_empty()
+                && crate::chain::begins(&input.text, input.is_final, Some(&self.executor.apps));
+            let resumes = by_voice && only_chain
+                && crate::chain::resumes(&input.text, input.is_final, &chain_done, Some(&self.executor.apps));
+            if (starts || resumes) && pinned_hwnd.is_none() && pending.is_empty() && !cfg.controller_observation_mode
             {
                 let before_end = !input.is_final;
                 if !model_ready && !crate::chain::is_complete(&input.text) {
                     self.warm_planner(&cfg);
                 }
-                let ran = self.run_chain(&run_id, step, &cfg, cancel_epoch, &mut exec_gate, &mut input,
+                let ran = self.run_chain(&run_id, step, &cfg, cancel_epoch, &mut exec_gate, &mut chain_done, &mut input,
                     &mut committed_prefix, &mut steer_notes, steer_rx).await;
                 task_record.ingest_utterance(&input);
                 let count = ran.log.len();
@@ -1236,6 +1243,7 @@ impl AgentHarness {
                     });
                 }
                 recent_actions.extend(ran.log.iter().cloned());
+                chain_log.extend(ran.log);
                 match ran.end {
                     ChainEnd::Cancelled => continue 'planning,
                     ChainEnd::Change(change) => {
@@ -1246,16 +1254,16 @@ impl AgentHarness {
                         final_success = true;
                         verification_state = VerificationState::Executed;
                         final_quiet = true;
-                        final_summary = ran.log.join("\n");
+                        final_summary = chain_log.join("\n");
                         self.traces.push_event(&run_id, TraceEvent::new(step, TraceEventKind::RunCompleted,
                             "Done", &final_summary).with_duration(started.elapsed().as_millis() as u64));
                         break 'planning;
                     }
                     ChainEnd::Planner => {
-                        if count > 0 {
+                        if !chain_log.is_empty() {
                             last_action_report = format!(
                                 "These parts of the request were already carried out while the user was speaking:\n{}\nDo not repeat them. Continue with the rest of the request.",
-                                ran.log.join("\n"));
+                                chain_log.join("\n"));
                             tokio::select! {
                                 biased;
                                 _ = self.hub.cancelled() => continue 'planning,
@@ -3864,7 +3872,7 @@ impl AgentHarness {
                     }
                     // The rest of the sentence may need no model at all, so hear it out before giving up.
                     if !input.is_final && input.source == SteerSource::VoicePartial
-                        && local_actions_count + streamed_actions_count + total_actions_count == 0
+                        && streamed_actions_count == 0 && total_actions_count == actions_before + chain_done.len()
                     {
                         match await_pending_speech_or_cancel(steer_rx, &input, &self.hub, Duration::from_secs(4)).await {
                             PendingSpeechWake::Cancelled => continue 'planning,
@@ -6072,11 +6080,10 @@ impl AgentHarness {
     #[allow(clippy::too_many_arguments)]
     async fn run_chain(
         &self, run_id: &str, step: usize, cfg: &AppConfig, cancel_epoch: u64, exec_gate: &mut ExecutionGate,
-        input: &mut SteerEvent, committed_prefix: &mut String, notes: &mut Vec<String>,
+        done: &mut Vec<crate::chain::Step>, input: &mut SteerEvent, committed_prefix: &mut String, notes: &mut Vec<String>,
         steer_rx: &mut tokio::sync::broadcast::Receiver<SteerEvent>,
     ) -> ChainRun {
         use crate::chain::{self, Next};
-        let mut done: Vec<chain::Step> = Vec::new();
         let mut run = ChainRun { log: Vec::new(), action_ms: 0, first_dispatch: None, end: ChainEnd::Planner };
         let mut before_open: Option<WindowInfo> = None;
         run.end = 'chain: loop {
@@ -6085,7 +6092,7 @@ impl AgentHarness {
                 heard.push(ev);
             }
             if heard.is_empty() {
-                match chain::next(&input.text, input.is_final, &done, Some(&self.executor.apps)) {
+                match chain::next(&input.text, input.is_final, done, Some(&self.executor.apps)) {
                     Next::Finished => break ChainEnd::Finished,
                     Next::Planner => break ChainEnd::Planner,
                     Next::Wait => match await_pending_speech_or_cancel(steer_rx, input, &self.hub, Duration::from_secs(4)).await {

@@ -887,23 +887,31 @@ async fn a_misheard_beginning_does_not_end_the_sentence() {
     cfg.animate_cursor = false;
     cfg.network_health_monitoring = false;
 
-    let part = |text: &str, revision| {
-        SteerEvent::voice_partial(text, text, text.split_whitespace().count())
-            .in_session(1).in_utterance(1).with_revision(revision)
-    };
-    let mut events = hub.subscribe();
-    let speech = hub.clone();
-    let (second, third) = (part("Scroll down and", 2), SteerEvent::voice_final("Scroll down and scroll up", 5)
-        .in_session(1).in_utterance(1).with_revision(3));
-    tokio::spawn(async move {
-        tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
-        speech.send(second);
-        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-        speech.send(third);
-    });
-    let out = harness.run_with_events(part("Scrawl the town.", 1), cfg, None, None, &mut events).await.unwrap();
-    assert!(out.success, "the corrected sentence needs no model: {}", out.summary);
-    let run = traces.get_run(&out.run_id).unwrap();
-    let done = run.events.iter().filter(|e| matches!(e.kind, TraceEventKind::ToolCall)).count();
-    assert_eq!(done, 2, "both parts must run once: {}", out.summary);
+    for sentence in [
+        // The first words are wrong.
+        ["Scrawl the town.", "Scroll down and", "Scroll down and scroll up"],
+        // A later part is wrong, after the first one has already run.
+        ["Scroll down and calculate how a cup and", "Scroll down and scroll up", "Scroll down and scroll up"],
+    ] {
+        let part = |text: &str, revision| {
+            SteerEvent::voice_partial(text, text, text.split_whitespace().count())
+                .in_session(1).in_utterance(1).with_revision(revision)
+        };
+        let mut events = hub.subscribe();
+        let speech = hub.clone();
+        let (second, third) = (part(sentence[1], 2), SteerEvent::voice_final(sentence[2], 5)
+            .in_session(1).in_utterance(1).with_revision(3));
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+            speech.send(second);
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            speech.send(third);
+        });
+        let out = harness.run_with_events(part(sentence[0], 1), cfg.clone(), None, None, &mut events).await.unwrap();
+        assert!(out.success, "{sentence:?} needs no model: {}\n{:#?}", out.summary,
+                traces.get_run(&out.run_id).unwrap().events.iter().map(|e| format!("{} {:?} {} {}", e.timestamp, e.kind, e.title, e.content)).collect::<Vec<_>>());
+        let run = traces.get_run(&out.run_id).unwrap();
+        let done = run.events.iter().filter(|e| matches!(e.kind, TraceEventKind::ToolCall)).count();
+        assert_eq!(done, 2, "both parts must run once: {}", out.summary);
+    }
 }

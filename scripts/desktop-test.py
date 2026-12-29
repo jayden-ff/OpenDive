@@ -277,7 +277,7 @@ def main():
     c = Client(sys.argv[1])
     c.look("start")
     results = []
-    for test in (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web, heard_web, heard_sum):
+    for test in (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web, *(heard_web, heard_sum) * 3):  # what is heard differs each time
         start = time.time()
         try:
             test(c)
