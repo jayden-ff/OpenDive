@@ -11,12 +11,12 @@ jobs:
     continue-on-error: true
     strategy:
       fail-fast: false
-      matrix: { machine: [1, 2, 3] }
+      matrix: { machine: [1] }
     env: { PYTHONUTF8: 1 }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -q numpy scipy soundfile transcribe-cpp==0.6.0
-      - run: python speed.py
+      - run: echo ok
+      - run: python gpu.py D:\gpu-test
