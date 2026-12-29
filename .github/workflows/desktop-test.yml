@@ -1,8 +1,8 @@
-name: Test on a real Windows desktop
+name: Test the look on a real Windows desktop
 
 on:
   push:
-    branches: [desktop-test]
+    branches: [desktop-test-ui]
   workflow_dispatch:
 
 permissions:
@@ -58,6 +58,7 @@ jobs:
           New-Item -Force HKLM:\SOFTWARE\Policies\Microsoft\Edge | Out-Null
           Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Edge HideFirstRunExperience 1
           pip install -q pillow
+          python scripts/desktop-look.py target/debug/opendive.exe results | Tee-Object look.txt
           python scripts/desktop-test.py target/debug/opendive.exe results
       - uses: actions/upload-artifact@v4
         if: always()
@@ -67,7 +68,7 @@ jobs:
   pictures:
     # The newest screenshots, so a failed step can be looked at in the repository.
     needs: desktop
-    if: always() && github.ref == 'refs/heads/desktop-test'
+    if: always() && github.ref == 'refs/heads/desktop-test-ui'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -79,6 +80,6 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd results && git init -q -b desktop-results && git add -A
+          cd results && git init -q -b desktop-results-ui && git add -A
           git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Desktop test ${{ github.sha }}"
-          git push -qf "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}" desktop-results
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}" desktop-results-ui
