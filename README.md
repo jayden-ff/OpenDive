@@ -117,7 +117,7 @@ Measured on a Windows desktop at GitHub with a simulated voice (150 words per mi
 | *The speaker finishes* | *4.0 s* |
 | The page scrolls | 4.5 s |
 
-With a real recording, speech recognition on that slow computer adds up to about 2 s to longer sentences.
+With a real German recording and the real recognizer on that computer, without a graphics card, Wikipedia opens after 1.1–1.2 s. A sentence with three parts that takes 3.3 s to say is done after 4.6–5.1 s.
 
 Most of the waiting in computer control is model round trips, so OpenDive avoids them:
 
