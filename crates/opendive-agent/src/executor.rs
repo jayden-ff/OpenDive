@@ -1123,7 +1123,8 @@ impl ToolExecutor {
                         let activation = if independent && node.role == "edit" {
                             self.uia.focus(&node.id).await
                         } else if independent && node.actions.contains(&opendive_uia::UiAction::Select)
-                            && !node.actions.contains(&opendive_uia::UiAction::Invoke)
+                            // Invoking a file opens it. One click only selects it.
+                            && (is_explorer_file_item || !node.actions.contains(&opendive_uia::UiAction::Invoke))
                         {
                             self.uia.select(&node.id).await
                         } else {

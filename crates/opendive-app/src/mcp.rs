@@ -480,7 +480,11 @@ async fn run_batch(
         Value::Null if name.is_some() || save.is_some() => json!({}),
         values => values.clone(),
     };
-    let steps = parse_steps(&json!({ "steps": crate::shortcuts::fill(&template, &values)? }))?;
+    let mut steps = crate::shortcuts::fill(&template, &values)?;
+    if name.is_some() {
+        crate::shortcuts::replace_old_values(&mut steps);
+    }
+    let steps = parse_steps(&json!({ "steps": steps }))?;
     let mut result = run_steps(executor, hub, cfg, observed, &steps).await;
     if let Some((save_as, steps)) = save {
         let note = if result["isError"] == true {

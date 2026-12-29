@@ -158,7 +158,7 @@ def shortcut(c):
     c.run(("hotkey", {"keys": "alt+left"}), ("wait", {"wait_for": "Order desk", "ms": 4000}), title="shortcut-back")
     took, text, error = c.call("desktop_run", dict(shortcut="order", values=dict(who="Tom", item="Desk", amount="2")), "shortcut")
     assert not error, text[:500]
-    assert ORDERS[-1]["who"] == "Tom" and ORDERS[-1]["amount"] == "2", ORDERS
+    assert ORDERS[-1]["who"] == "Tom" and ORDERS[-1]["amount"] == "2" and ORDERS[-1].get("gift") == "on", ORDERS
     c.run(("hotkey", {"keys": "alt+left"}), ("wait", {"wait_for": "Order desk", "ms": 4000}), title="shortcut-back")
     start = time.time()
     done = subprocess.run([sys.argv[1], "shortcut", "order", "who=Ida", "item=Chair", "amount=1"], capture_output=True, text=True,

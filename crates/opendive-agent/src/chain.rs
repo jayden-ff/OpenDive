@@ -57,6 +57,11 @@ fn word(raw: &str) -> String {
     fold(raw.trim_matches(|c: char| !c.is_alphanumeric()))
 }
 
+/// The words alone. The recognizer adds and removes full stops while it listens.
+fn plain(clause: &str) -> String {
+    clause.split_whitespace().map(word).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
+}
+
 /// Byte ranges of the words in `text`.
 fn words(text: &str) -> Vec<(usize, usize)> {
     text.split_whitespace()
@@ -301,7 +306,7 @@ fn compile(clause: &str, ended: bool, is_final: bool, previous: Option<&Step>, a
     if clause.split_whitespace().any(|w| NEGATIONS.contains(&word(w).as_str())) {
         return None;
     }
-    let make = |tool, args| Some(Step { clause: fold(clause), tool, args });
+    let make = |tool, args| Some(Step { clause: plain(clause), tool, args });
     if ended {
         if is_app(previous, &["calculator", "calc"]) {
             if let Some(keys) = sum(clause) {
@@ -359,7 +364,7 @@ fn ends_with_opening(rest: &str) -> bool {
 pub fn next(text: &str, is_final: bool, done: &[Step], apps: Option<&AppCatalog>) -> Next {
     let clauses = split(text, is_final);
     // A changed beginning means the recognizer corrected a part that has already run.
-    if done.len() > clauses.len() || done.iter().zip(&clauses).any(|(d, c)| d.clause != fold(c.text)) {
+    if done.len() > clauses.len() || done.iter().zip(&clauses).any(|(d, c)| d.clause != plain(c.text)) {
         return if is_final { Next::Planner } else { Next::Wait };
     }
     let Some(clause) = clauses.get(done.len()) else {
@@ -387,9 +392,9 @@ fn sum_begins(clause: &str) -> bool {
     clause.split_whitespace().next().map(word).is_some_and(|w| matches!(w.as_str(), "rechne" | "berechne" | "calculate"))
 }
 
-/// Whether the sentence has several parts and the first can start without a model.
+/// Whether the first part can start without a model, while more parts follow or may still follow.
 pub fn begins(text: &str, is_final: bool, apps: Option<&AppCatalog>) -> bool {
-    split(text, is_final).first().is_some_and(|c| c.closed) && matches!(next(text, is_final, &[], apps), Next::Run(_))
+    split(text, is_final).first().is_some_and(|c| c.closed || !is_final) && matches!(next(text, is_final, &[], apps), Next::Run(_))
 }
 
 /// Whether every part can run without a model, so a short pause is enough to end the sentence.
@@ -499,6 +504,21 @@ mod tests {
         let done = match next("Öffne YouTube und", false, &[], None) { Next::Run(s) => vec![s], other => panic!("{other:?}") };
         assert_eq!(next("Öffne YouTube Music und", false, &done, None), Next::Wait);
         assert_eq!(next("Öffne YouTube Music und spiel Jazz", true, &done, None), Next::Planner);
+    }
+
+    #[test]
+    fn a_first_part_can_start_before_anything_follows() {
+        // As the real recognizer reported it, with its full stops and wrong numbers.
+        let mut done = Vec::new();
+        for (heard, runs) in [("Öffne den Rechner", true), ("Öffne den Rechner. und rechne", false), ("Öffne den Rechner und rechne 108.", false),
+            ("Öffne den Rechner und rechne 128 mal 6 und", false)] {
+            match next(heard, false, &done, None) {
+                Next::Run(step) => { assert!(runs, "{heard}"); done.push(step); }
+                other => assert!(!runs && other == Next::Wait, "{heard}: {other:?}"),
+            }
+        }
+        assert!(matches!(next("Öffne den Rechner und rechne 128 mal 46.", true, &done, None), Next::Run(s) if s.args["text"] == "128*46"));
+        assert!(begins("Öffne den Rechner", false, None));
     }
 
     #[test]
