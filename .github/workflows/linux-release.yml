@@ -1,0 +1,38 @@
+name: Build OpenDive for Linux
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y pkg-config libasound2-dev libxkbcommon-dev libx11-dev
+      - name: Build and verify Linux executable
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          cargo build --release --locked -p opendive-app
+          test "$(uname -m)" = "$ARCH"
+          target/release/opendive --version
+          cp target/release/opendive "OpenDive-Linux-$ARCH"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenDive-Linux-${{ matrix.arch }}
+          path: OpenDive-Linux-${{ matrix.arch }}
+          if-no-files-found: error
