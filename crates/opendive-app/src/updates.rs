@@ -629,7 +629,7 @@ mod tests {
     #[test]
     fn same_exe_path_ignores_windows_case_and_verbatim_prefix() {
         let a = Path::new(r"C:\Users\Alice\AppData\Local\Programs\OpenDive\opendive.exe");
-        let b = Path::new(r"\\?\c:\users\alice\appdata\local\programs\open dive\OPENDIVE.EXE");
+        let b = Path::new(r"\\?\c:\users\alice\appdata\local\programs\opendive\OPENDIVE.EXE");
         assert!(same_exe_path(a, b));
         assert!(!same_exe_path(a, Path::new(r"C:\Temp\opendive.exe")));
     }
