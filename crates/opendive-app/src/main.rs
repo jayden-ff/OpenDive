@@ -90,7 +90,11 @@ enum Commands {
     },
     /// Hear a sentence word by word, as if it was spoken, and show when each action started
     Speak {
+        #[arg(default_value = "")]
         text: String,
+        /// Play this recording into the speech recognition instead, at normal speed
+        #[arg(long)]
+        wav: Option<String>,
         /// How fast to speak. Normal speech is 130 to 170 words per minute
         #[arg(long, default_value_t = 150)]
         words_per_minute: u64,
@@ -294,8 +298,8 @@ fn main() -> Result<()> {
             steer_delay_ms,
             trace_out,
         )),
-        Commands::Speak { text, words_per_minute, provider, model } =>
-            run_desktop_task(&rt, speak(text, words_per_minute, provider, model)),
+        Commands::Speak { text, wav, words_per_minute, provider, model } =>
+            run_desktop_task(&rt, speak(text, wav, words_per_minute, provider, model)),
         Commands::UiaDump { max_nodes } => rt.block_on(run_uia_dump(max_nodes)),
         Commands::Providers { discover } => rt.block_on(run_providers_probe(discover)),
         Commands::TestStt { wav, model } => run_test_stt(wav, model),
@@ -923,7 +927,7 @@ async fn run_cli_task(
 /// The recognizer needs about this long until a spoken word arrives as text.
 const RECOGNITION_MS: u64 = 300;
 
-async fn speak(text: String, words_per_minute: u64, provider: Option<String>, model: Option<String>) -> Result<()> {
+async fn speak(text: String, wav: Option<String>, words_per_minute: u64, provider: Option<String>, model: Option<String>) -> Result<()> {
     let mut cfg = AppConfig::load();
     if let Some(p) = provider.and_then(|s| ProviderKind::from_id(&s)) {
         cfg.provider = p;
@@ -941,12 +945,30 @@ async fn speak(text: String, words_per_minute: u64, provider: Option<String>, mo
     let executor = ToolExecutor::new(uia, None, AppCatalog::new_indexed());
     let harness = AgentHarness::new(providers.clone(), executor, traces.clone(), hub.clone());
     let mut events = hub.subscribe();
-    let words: Vec<String> = text.split_whitespace().map(String::from).collect();
+    let started;
+    let speech_end;
+    let says = if let Some(path) = wav {
+        let voice = installed_voice(&cfg).await?;
+        let mut recognizer = TranscribeEngine::load_for_voice(&voice)?;
+        let (samples, ..) = load_pcm16_wav_resampled(&path)?;
+        let loud = samples.iter().rposition(|s| s.abs() > 0.02).unwrap_or(samples.len());
+        speech_end = Duration::from_millis(loud as u64 / 16);
+        // The first decode after loading is slow. The companion has long been running when someone speaks.
+        recognizer.begin_stream()?;
+        for frame in samples.chunks(512).take(60) { let _ = recognizer.feed_voiced(frame, true); }
+        recognizer.reset();
+        started = std::time::Instant::now();
+        let hub = hub.clone();
+        tokio::task::spawn_blocking(move || {
+            if let Err(e) = play_recording(&samples, recognizer, &voice, &hub, started) { eprintln!("{e:#}"); }
+        })
+    } else {
+        let words: Vec<String> = text.split_whitespace().map(String::from).collect();
     anyhow::ensure!(!words.is_empty(), "say something");
     let gap = Duration::from_millis(60_000 / words_per_minute.clamp(30, 600));
-    let speech_end = gap * words.len() as u32;
-    let started = std::time::Instant::now();
-    let says = tokio::spawn({
+    speech_end = gap * words.len() as u32;
+    started = std::time::Instant::now();
+    tokio::spawn({
         let hub = hub.clone();
         async move {
             let mut steerer = opendive_voice::steerer::IncrementalWordSteerer::new(3);
@@ -970,11 +992,14 @@ async fn speak(text: String, words_per_minute: u64, provider: Option<String>, mo
                 hub.send(ev);
             }
         }
-    });
-    let first = loop {
-        let ev = events.recv().await?;
-        if ev.is_user_intent() && has_words(&ev) { break ev; }
+    })
     };
+    let first = tokio::time::timeout(Duration::from_secs(60), async {
+        loop {
+            let ev = events.recv().await?;
+            if ev.is_user_intent() && has_words(&ev) { return anyhow::Ok(ev); }
+        }
+    }).await.map_err(|_| anyhow::anyhow!("no words were recognized"))??;
     let outcome = harness.run_with_events(first, cfg, None, None, &mut events).await?;
     let _ = says.await;
     println!("Speech ended after {} ms", speech_end.as_millis());
@@ -988,6 +1013,76 @@ async fn speak(text: String, words_per_minute: u64, provider: Option<String>, mo
     println!("Finished after {} ms: {}", started.elapsed().as_millis(), outcome.summary);
     providers.shutdown_all().await;
     anyhow::ensure!(outcome.success, "{}", outcome.summary);
+    Ok(())
+}
+
+/// The voice settings, with the speech pack downloaded if it is missing.
+async fn installed_voice(cfg: &AppConfig) -> Result<opendive_core::VoiceConfig> {
+    if Path::new(&cfg.voice.stt_model_path).is_file() && Path::new(&cfg.voice.transcribe_dll_path).is_file() {
+        return Ok(cfg.voice.clone());
+    }
+    let model = opendive_core::SpeechModel::Cohere2Nano;
+    let dir = install::folder()?;
+    println!("Downloading the speech pack ({} MB)", install::download_mb(model, false));
+    install::download(&dir, model, |_| {}).await?;
+    let mut voice = cfg.voice.clone();
+    install::configure(&mut voice, &dir, model);
+    Ok(voice)
+}
+
+/// Feeds a recording to the speech recognition at the speed it was spoken, like the microphone does.
+fn play_recording(samples: &[f32], mut recognizer: TranscribeEngine, voice: &opendive_core::VoiceConfig, hub: &SteeringHub,
+    started: std::time::Instant) -> Result<()> {
+    use opendive_voice::{IncrementalWordSteerer, SteerDecision, VadEngine};
+    let mut vad = VadEngine::load_or_fallback(Path::new(&voice.vad_model_path), voice.vad_silence_ms, 32);
+    let mut steerer = IncrementalWordSteerer::new(voice.steer_word_stride);
+    let (mut speaking, mut quiet, mut last, mut decode) = (false, 0, String::new(), 0);
+    let mut confirmed_once = false;
+    let silence = vec![0.0; 512];
+    let mut lead: Vec<f32> = Vec::new();
+    for n in 0.. {
+        let frame = samples.get(n * 512..(n + 1) * 512).unwrap_or(&silence);
+        let due = started + Duration::from_millis((n as u64 + 1) * 32);
+        std::thread::sleep(due.saturating_duration_since(std::time::Instant::now()));
+        let (voiced, ..) = vad.process(frame);
+        if !speaking {
+            lead.extend_from_slice(frame);
+            if !voiced {
+                lead.drain(..lead.len().saturating_sub(512 * 13));
+                anyhow::ensure!(n < 1000, "no speech in the recording");
+                continue;
+            }
+            recognizer.begin_stream()?;
+            speaking = true;
+            recognizer.feed_voiced(&lead, true)?;
+            continue;
+        }
+        quiet = if voiced { 0 } else { quiet + 1 };
+        let text = recognizer.feed_voiced(frame, voiced)?;
+        let heard = text.trim();
+        let confirmed = !confirmed_once && !heard.is_empty() && heard == last && recognizer.decodes().is_some_and(|d| d > decode);
+        if !heard.is_empty() && (heard != last || confirmed) {
+            confirmed_once = confirmed;
+            decode = recognizer.decodes().unwrap_or(0);
+            println!("{:>6} ms  heard: {heard}", started.elapsed().as_millis());
+            last = heard.to_string();
+            while let (SteerDecision::EmitPartial { full, delta, word_count, .. }, signal) = steerer.on_partial_adaptive(&text, false) {
+                hub.send(SteerEvent::voice_partial(full, delta, word_count).in_session(1).in_utterance(1)
+                    .with_revision(steerer.revision()).with_signal(signal));
+            }
+        }
+        if quiet >= voice.vad_silence_ms as usize / 32 || (quiet == 13 && opendive_agent::chain::is_complete(&last)) {
+            break;
+        }
+    }
+    let mut full = recognizer.finalize()?;
+    if full.trim().is_empty() { full = last; }
+    println!("{:>6} ms  complete: {}", started.elapsed().as_millis(), full.trim());
+    if let Some(end) = steerer.finalize_utterance(&full) {
+        let ev = if end.text_changed { SteerEvent::voice_final(end.full, end.word_count) }
+            else { SteerEvent::utterance_end(end.full, end.word_count, end.revision) };
+        hub.send(ev.in_session(1).in_utterance(1).with_revision(end.revision));
+    }
     Ok(())
 }
 

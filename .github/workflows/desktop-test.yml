@@ -30,7 +30,19 @@ jobs:
             target
           key: desktop-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
           restore-keys: desktop-${{ hashFiles('Cargo.lock') }}-
+      - uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/OpenDive
+          key: speech-pack-1
       - run: cargo build --locked -p opendive-app
+      - name: Install a German voice to speak to the recognizer
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          pip install -q piper-tts
+          mkdir voices
+          python -m piper.download_voices de_DE-thorsten-medium --data-dir voices
+          "PIPER_VOICES=$pwd\voices" >> $env:GITHUB_ENV
       - name: Use real programs
         shell: pwsh
         run: |

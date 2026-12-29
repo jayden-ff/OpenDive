@@ -207,7 +207,7 @@ def paint(c):
 
 
 def speak(sentence, *extra):
-    done = subprocess.run([sys.argv[1], "speak", sentence, *extra], capture_output=True, text=True, encoding="utf-8", timeout=90)
+    done = subprocess.run([sys.argv[1], "speak", sentence, *extra], capture_output=True, text=True, encoding="utf-8", timeout=400)
     say(f"--- speak: {sentence}\n{done.stdout}\n{done.stderr[-600:]}")
     assert done.returncode == 0, done.stdout[-500:] + done.stderr[-300:]
     return done.stdout
@@ -245,13 +245,39 @@ def spoken_web(c):
     assert "Berlin" in text, text[:900]
 
 
+def recording(name, sentence):
+    """A German sentence as sound. Needs `pip install piper-tts` and the voice in VOICES."""
+    path = os.path.join(WORK, name + ".wav")
+    voice = os.environ.get("PIPER_VOICES")
+    if not voice:
+        raise RuntimeError("no voice installed")
+    subprocess.run([sys.executable, "-X", "utf8", "-m", "piper", "-m", "de_DE-thorsten-medium", "--data-dir", voice, "-f", path, "--", sentence],
+                   check=True, timeout=120)
+    return path
+
+
+def heard_web(c):
+    """The same with real sound and the real speech recognition."""
+    out = speak("", "--wav", recording("web", "Öffne Wikipedia und suche nach Berlin und dann öffne den Rechner."))
+    assert "while speaking" in out, out
+    c.look("heard-web")
+
+
+def heard_sum(c):
+    out = speak("", "--wav", recording("sum", "Öffne den Rechner und rechne 128 mal 46."))
+    assert "while speaking" in out, out
+    time.sleep(0.5)
+    text = c.look("heard-sum")
+    assert re.search(r"5[.,\s]?888", text), text[:900]
+
+
 def main():
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 8123), Pages)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     c = Client(sys.argv[1])
     c.look("start")
     results = []
-    for test in (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web):
+    for test in (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web, heard_web, heard_sum):
         start = time.time()
         try:
             test(c)

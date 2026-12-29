@@ -859,7 +859,7 @@ impl TranscribeEngine {
     }
 
     /// Number of partial decodes so far, or `None` for models that stream by themselves.
-    pub(crate) fn decodes(&self) -> Option<u64> {
+    pub fn decodes(&self) -> Option<u64> {
         self.uses_windowed_run().then_some(self.moonshine_window.decodes)
     }
 

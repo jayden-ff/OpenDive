@@ -58,7 +58,33 @@ Choose one under **Settings → Providers** and test it with **Test API**. You c
 
 API keys are stored in OpenDive's local configuration file. Keep that file private.
 
+**Your own headers and fields.** Under **Extra request options** you can add JSON for services with special needs. `null` removes a field that OpenDive would send:
+
+```json
+{"headers": {"X-Title": "OpenDive"}, "body": {"provider": {"sort": "throughput"}, "temperature": null}}
+```
+
+A key is optional for addresses you enter yourself.
+
+## Shortcuts: do it once, repeat it without a model
+
+When Claude has finished a task with `desktop_run`, ask it to save the steps. Parts that change become values:
+
+```sh
+opendive shortcut                              # list them
+opendive shortcut order who=Ida amount=2       # run one, no model involved
+opendive shortcut order --delete
+```
+
+They are stored as readable JSON in `shortcuts.json` next to the settings.
+
 ## Speed
+
+**It acts while you are still speaking.** “Open YouTube | and search for cats | and then open the calculator” is split into parts, in English and German. A part starts as soon as the next one begins, without a model. Keys that change something, such as closing a tab, wait until you have finished. Everything OpenDive does not fully understand goes to the model, together with what is already done. You can watch the timing with a simulated voice:
+
+```sh
+opendive speak "Öffne YouTube und such nach Katzen und dann öffne den Rechner"
+```
 
 Most of the waiting in computer control is model round trips, so OpenDive avoids them:
 
@@ -81,6 +107,7 @@ OpenDive can click and type anything you can, so:
 
 - **Esc** stops it.
 - It asks before it presses buttons that send, buy, publish or delete. It recognises these in English, German, Polish and Romanian. This is based on the button's label and can miss some.
+- It types only into the program it has just been working in, and never into a document that was already open with content the model has not seen.
 - Password fields are hidden from the model, and you can exclude apps.
 - Speech is transcribed on your computer. Your request, the visible controls and screenshots go to the model you chose. With Ollama or LM Studio they stay on your computer.
 
@@ -104,7 +131,7 @@ cargo test --locked --workspace
 
 ## Credits and license
 
-[MIT](LICENSE). OpenDive is based on [BUA Dive](https://github.com/AliSharjeell/BUADive) by Ali Sharjeel, which did most of the groundwork. OpenDive adds batched actions and screenshots over MCP, Claude Desktop setup, German voice commands and German button protection.
+[MIT](LICENSE). OpenDive is based on [BUA Dive](https://github.com/AliSharjeell/BUADive) by Ali Sharjeel, which did most of the groundwork. OpenDive adds batched actions and screenshots over MCP, Claude Desktop setup, acting on sentences while they are spoken, German voice commands, shortcuts and safeguards for typing.
 
 OpenDive is not affiliated with OpenAI or Anthropic. Other projects also use the name OpenDive.
 
@@ -118,5 +145,7 @@ OpenDive steuert deinen Computer per Sprache oder Text, mit der KI, die du schon
 2. **Claude ohne API-Key:** `opendive connect claude` für Claude Code oder `opendive connect claude-desktop` für die Claude-App ausführen. Danach kann Claude deinen PC bedienen. Es gelten die Limits deines Claude-Abos.
 3. **Andere APIs:** in OpenDive unter **Settings → Providers** auswählen, Schlüssel eintragen, testen.
 4. **Alt+Umschalt+Leertaste** zum Sprechen, **Esc** zum Stoppen.
+
+OpenDive handelt schon, während du sprichst: Bei „Öffne YouTube und such nach Katzen und dann öffne den Rechner“ startet jeder Teil, sobald der nächste beginnt.
 
 Ohne Modell und damit sofort gehen zum Beispiel „Öffne den Taschenrechner“, „Scroll runter“, „Tab schließen“ und „Mach YouTube auf“.
