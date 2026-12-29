@@ -57,8 +57,69 @@ class Rect(ctypes.Structure):
     _fields_ = [(n, ctypes.c_long) for n in ("left", "top", "right", "bottom")]
 
 
+ENV = dict(os.environ, OPENDIVE_CAPTURE_OVERLAYS="1", OPENDIVE_FRAMES="1")
+
+
+class Video:
+    """Everything on the screen, the arrows included, at 60 pictures a second."""
+
+    def __init__(self, name):
+        import imageio_ffmpeg
+        self.path = os.path.join(OUT, name + ".mp4")
+        self.log = open(os.path.join(OUT, name + ".txt"), "w")
+        self.run = subprocess.Popen([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-f", "gdigrab", "-framerate", "60", "-draw_mouse", "1",
+                                     "-i", "desktop", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "17", "-pix_fmt", "yuv420p",
+                                     self.path], stdin=subprocess.PIPE, stdout=self.log, stderr=self.log)
+        time.sleep(1.5)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.run.stdin.write(b"q")
+        self.run.stdin.close()
+        self.run.wait(30)
+
+
+def clear_desk():
+    subprocess.run(["powershell", "-NoProfile", "-Command", "(New-Object -ComObject Shell.Application).MinimizeAll()"])
+    time.sleep(1)
+
+
+def speak(name, sentence, film=True, *more):
+    print("==", name, sentence, flush=True)
+    def run():
+        done = subprocess.run([sys.argv[1], "speak", sentence, *more], env=ENV, capture_output=True, encoding="utf-8", errors="replace", timeout=90)
+        print(done.stdout[-1500:], "\n".join(l for l in done.stderr.splitlines() if l.startswith("frames")), flush=True)
+    try:
+        if film:
+            with Video(name):
+                run()
+        else:
+            run()
+    except Exception as error:
+        print("failed:", error, flush=True)
+
+
+clear_desk()
+speak("many-early", "Öffne den Rechner und dann öffne Wikipedia und such nach Berlin und dann scroll runter", False)
+os.system("taskkill /f /im msedge.exe >nul 2>&1")
+os.system("taskkill /f /im CalculatorApp.exe >nul 2>&1")
+clear_desk()
+speak("many", "Öffne den Rechner und dann öffne Wikipedia und such nach Berlin und dann scroll runter")
+os.system("taskkill /f /im msedge.exe >nul 2>&1")
+os.system("taskkill /f /im CalculatorApp.exe >nul 2>&1")
+clear_desk()
+speak("one-start", "Öffne den Rechner", False)
+time.sleep(1)
+speak("one", "click the Seven")
+speak("one-more", "click the Five")
+shot("0-calculator")
+os.system("taskkill /f /im CalculatorApp.exe >nul 2>&1")
+clear_desk()
+
 log = open(os.path.join(OUT, "app.txt"), "w")
-app = subprocess.Popen([sys.argv[1]], stdout=log, stderr=log)
+app = subprocess.Popen([sys.argv[1]], stdout=log, stderr=log, env=ENV)
 for i in range(60):
     window = user.FindWindowW(None, "OpenDive")
     if window: break
@@ -68,6 +129,7 @@ for i in range(6):
     shot(f"1-setup-{i}")
     time.sleep(0.15)
 time.sleep(2)
+user.SetForegroundWindow(window)
 shot("2-setup")
 rect = Rect()
 user.GetWindowRect(window, ctypes.byref(rect))
@@ -75,6 +137,7 @@ scale = user.GetDpiForWindow(window) / 96
 print("window", rect.left, rect.top, rect.right, rect.bottom, "scale", scale, flush=True)
 click(rect.right - 100 * scale, rect.bottom - 34 * scale)  # Skip setup
 time.sleep(0.12)
+film = Video("app")
 shot("3-home-arriving")
 time.sleep(1.5)
 shot("4-home")
@@ -94,5 +157,8 @@ for key in (0x12, 0x10, 0x20): user.keybd_event(key, 0, 0, 0)  # Alt+Shift+Space
 for key in (0x20, 0x10, 0x12): user.keybd_event(key, 0, 2, 0)
 frames(1.5, "listening notch")
 shot("8-listening")
+film.__exit__()
 print("still running:", app.poll() is None, flush=True)
 app.kill()
+log.close()
+print("\n".join(l.strip() for l in open(log.name, encoding="utf-8", errors="replace") if l.startswith("frames")), flush=True)
