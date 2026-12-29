@@ -1088,7 +1088,8 @@ fn play_recording(samples: &[f32], mut recognizer: TranscribeEngine, voice: &ope
         let text = recognizer.feed_voiced(frame, voiced)?;
         let decoding = decoding.elapsed().as_millis();
         let heard = text.trim();
-        let confirmed = !confirmed_once && !heard.is_empty() && heard == last && recognizer.decodes().is_some_and(|d| d > decode);
+        let confirmed = !confirmed_once && !heard.is_empty() && heard == last
+            && (recognizer.heard_to_the_end() || recognizer.decodes().is_some_and(|d| d > decode));
         if !heard.is_empty() && (heard != last || confirmed) {
             confirmed_once = confirmed;
             decode = recognizer.decodes().unwrap_or(0);

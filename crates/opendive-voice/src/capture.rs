@@ -862,7 +862,7 @@ fn run_continuous_listening(
                 let trimmed = text.trim();
                 // "Öffne den Rechner" heard twice in a row is complete, even without a pause after it.
                 let confirmed = !cfg!(target_os = "linux") && !partial_confirmed && !trimmed.is_empty() && trimmed == last_partial
-                    && stt.decodes().map_or(quiet_frames == 8, |n| n > partial_decode);
+                    && (stt.heard_to_the_end() || stt.decodes().map_or(quiet_frames == 8, |n| n > partial_decode));
                 if !trimmed.is_empty() && (trimmed != last_partial || confirmed) {
                     partial_confirmed = confirmed;
                     partial_decode = stt.decodes().unwrap_or(0);

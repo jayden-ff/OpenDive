@@ -379,8 +379,16 @@ impl MoonshineWindowedStream {
     }
 
     #[cfg(not(target_os = "linux"))]
-    fn has_decoded_tail(&self, _: SttModelFamily) -> bool {
-        false
+    fn has_decoded_tail(&self, family: SttModelFamily) -> bool {
+        self.heard_to_the_end(family)
+    }
+
+    /// Whether the last decode reached into the silence after the last word. Decoding again would
+    /// only cost time.
+    fn heard_to_the_end(&self, family: SttModelFamily) -> bool {
+        const SILENCE: usize = 2_048; // 128 ms at 16 kHz
+        family == SttModelFamily::CohereTranscribe2 && !self.active_text.is_empty()
+            && self.last_decoded_len >= self.window_pcm.len().saturating_sub(self.quiet_samples) + SILENCE
     }
 
     #[cfg(target_os = "linux")]
@@ -478,6 +486,13 @@ impl TranscribeEngine {
             cfg.n_threads,
             cfg.use_vulkan,
         )?;
+        // A starting browser takes every core. The recognizer then waited seconds for its threads,
+        // although it needs them only for a moment.
+        #[cfg(windows)]
+        unsafe {
+            use windows::Win32::System::Threading::{ABOVE_NORMAL_PRIORITY_CLASS, GetCurrentProcess, SetPriorityClass};
+            let _ = SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
+        }
         engine.cohere_vietnamese = cfg.cohere_vietnamese;
         engine.romanian_speech = cfg.romanian_speech;
         Ok(engine)
@@ -806,7 +821,8 @@ impl TranscribeEngine {
             // Padding alone can push a completed phrase past the clause threshold.
             // Keep the entire window available for a correction without re-decoding it.
             let cached_tail = self.moonshine_window.has_decoded_tail(self.model_family);
-            if !hard_commit && cached_tail {
+            // Elsewhere a finished phrase leaves the window, which keeps later decodes short.
+            if !hard_commit && cached_tail && (cfg!(target_os = "linux") || !pause_commit) {
                 return Ok(self.moonshine_window.combined_text());
             }
             if pause_commit || hard_commit {
@@ -863,6 +879,11 @@ impl TranscribeEngine {
         self.model_family == SttModelFamily::CohereTranscribe2
             && (w.has_decoded_tail(self.model_family)
                 || (w.window_pcm.is_empty() && !w.committed.is_empty()))
+    }
+
+    /// The speaker has paused and every word up to the pause is recognized.
+    pub fn heard_to_the_end(&self) -> bool {
+        self.uses_windowed_run() && self.moonshine_window.heard_to_the_end(self.model_family)
     }
 
     /// Number of partial decodes so far, or `None` for models that stream by themselves.
@@ -1136,6 +1157,28 @@ mod tests {
         window.append_frame(&[0.1; 8_192], true);
         assert!(window.partial_due(family));
         assert!(!window.has_decoded_tail(family));
+    }
+
+    #[test]
+    fn a_pause_is_decoded_once() {
+        let family = SttModelFamily::CohereTranscribe2;
+        let mut window = MoonshineWindowedStream::default();
+        window.append_frame(&[0.1; 16_000], true);
+        window.active_text = "Öffne den".into();
+        window.last_decoded_len = 15_000;
+        assert!(!window.heard_to_the_end(family));
+        window.append_frame(&[0.0; 3_072], false);
+        assert!(!window.heard_to_the_end(family));
+        #[cfg(not(target_os = "linux"))]
+        assert!(window.partial_due(family));
+        window.last_decoded_len = window.window_pcm.len();
+        window.active_text = "Öffne den Rechner".into();
+        window.append_frame(&[0.0; 16_000], false);
+        assert!(window.heard_to_the_end(family));
+        window.append_frame(&[0.1; 512], true);
+        assert!(!window.heard_to_the_end(family));
+        window.append_frame(&[0.0; 1_024], false);
+        assert!(!window.heard_to_the_end(family));
     }
 
     #[test]
