@@ -318,8 +318,11 @@ impl IncrementalWordSteerer {
             && (self.has_started || has_actionable_starter(&complete_words[..complete_words.len() - 1]));
         // "… und dann öffne den Rechner." heard twice: the speaker is not adding words right now.
         let settled = self.has_started && prev_hyp_eq && !again && !require_word_boundary && complete_words.len() > prev_len;
+        // "… und dann öffne den Rechner.": a known program after a link is complete at first hearing.
+        let opens = self.has_started && !again && !require_word_boundary && complete_words.len() > prev_len
+            && raw_text.trim_end().ends_with(['.', '!']) && ends_with_local(complete_words);
         if complete_words.len() < prev_len + self.stride {
-            if !closes && !settled {
+            if !closes && !settled && !opens {
                 return SteerDecision::None;
             }
             let (full, delta) = (complete_words.join(" "), complete_words[prev_len..].join(" "));
@@ -417,6 +420,12 @@ impl IncrementalWordSteerer {
 /// Whether the last word links to another instruction.
 fn ends_instruction(words: &[String]) -> bool {
     words.len() > 1 && words.last().is_some_and(|w| matches!(norm_token(w).as_str(), "und" | "dann" | "danach" | "and" | "then"))
+}
+
+/// Whether the part after the last "und" or "dann" is a short command that needs no model.
+fn ends_with_local(words: &[String]) -> bool {
+    let start = words.iter().rposition(|w| matches!(norm_token(w).as_str(), "und" | "dann" | "danach" | "and" | "then"));
+    start.is_some_and(|at| classify_speech_signal(&words[at + 1..].join(" ")) == SteerSignal::DirectLocal)
 }
 
 fn norm_token(w: &str) -> String {
@@ -1255,5 +1264,11 @@ mod tests {
         assert_eq!(emitted(&mut s, "Öffne Wikipedia und Spotify."), None);
         assert_eq!(emitted(&mut s, "Öffne Wikipedia und Spotify."), Some("Öffne Wikipedia und Spotify.".into()));
         assert_eq!(emitted(&mut s, "Öffne Wikipedia und Spotify."), None);
+
+        let mut s = IncrementalWordSteerer::new(3);
+        assert!(emitted(&mut s, "Öffne Wikipedia und dann öffne den").is_some());
+        assert_eq!(emitted(&mut s, "Öffne Wikipedia und dann öffne den Rechner."),
+            Some("Öffne Wikipedia und dann öffne den Rechner.".into()));
+        assert_eq!(emitted(&mut s, "Öffne Wikipedia und dann öffne den Rechner und schreib."), None);
     }
 }
