@@ -2426,7 +2426,7 @@ mod tests {
 
     #[test]
     fn sidebar_shows_v5_brand_and_feedback_button_below_model_selection() {
-        assert_eq!(APP_SHORT_VERSION, "v0.3");
+        assert_eq!(APP_SHORT_VERSION, "v0.4");
         assert_eq!(FEEDBACK_FORM_URL, "https://github.com/jayden-ff/OpenDive/issues/new");
         let mut rt = preview_runtime(CompanionState::preview_demo(), (1140., 720.), 1.);
         rt.frame(0.);

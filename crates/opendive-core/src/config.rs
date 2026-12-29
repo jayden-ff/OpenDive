@@ -2,6 +2,11 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+/// Stands for the choice among `CLAUDE_MODELS`, made anew for each task.
+pub const AUTO_MODEL: &str = "auto";
+/// From the fastest to the most capable.
+pub const CLAUDE_MODELS: [&str; 3] = ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"];
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ProviderKind {
@@ -695,6 +700,9 @@ pub struct AppConfig {
     /// Execute validated streamed actions incrementally as tokens arrive (can be toggled off per-user)
     #[serde(default = "default_true")]
     pub streaming_execution: bool,
+    /// Let Claude plan while the user is still speaking. Faster, but uses more of the plan's limits.
+    #[serde(default = "default_true")]
+    pub think_ahead: bool,
     /// Strict pointer-independent mode: never move the physical OS cursor; explain when foreground pointer is required
     #[serde(default = "default_pointer_protection")]
     pub pointer_independent_mode: bool,
@@ -759,7 +767,7 @@ impl Default for AppConfig {
             accounts: Vec::new(),
             default_models: Default::default(),
             provider: ProviderKind::Claude,
-            model: "claude-haiku-5-5".to_string(),
+            model: AUTO_MODEL.to_string(),
             reasoning_effort: ReasoningEffort::Low,
             codex_fast: false,
             cli_isolation: false,
@@ -776,6 +784,7 @@ impl Default for AppConfig {
             dom_debounce_ms: 85,
             human_override_enabled: false,
             streaming_execution: true,
+            think_ahead: true,
             pointer_independent_mode: default_pointer_protection(),
             controller_observation_mode: false,
             readiness_ttl_secs: default_readiness_ttl_secs(),
@@ -843,6 +852,18 @@ impl AppConfig {
     /// still being spoken.
     pub fn saves_model_requests(&self) -> bool {
         self.provider == ProviderKind::GeminiByok && self.api().gemini_free_key
+    }
+
+    /// Whether OpenDive picks the Claude model for each task.
+    pub fn picks_model(&self) -> bool {
+        self.provider == ProviderKind::Claude && self.model == AUTO_MODEL
+    }
+
+    /// Sets the Claude model for a task, and the next stronger one for when it gets stuck.
+    pub fn pick_model(&mut self, demand: usize) {
+        let last = CLAUDE_MODELS.len() - 1;
+        self.model = CLAUDE_MODELS[demand.min(last)].into();
+        self.stuck_escalation_model = CLAUDE_MODELS[(demand + 1).min(last)].into();
     }
 
     /// The model that takes over single turns of complex or stuck tasks. Empty when there is none.
@@ -1063,6 +1084,7 @@ impl AppConfig {
             "claude-opus-5-6" => "Claude Opus 5.6".to_string(),
             "claude-sonnet-5-6" => "Claude Sonnet 5.6".to_string(),
             "claude-fable-5-2" => "Claude Fable 5.2".to_string(),
+            AUTO_MODEL if self.provider == ProviderKind::Claude => "Automatic".to_string(),
             "claude-haiku-5-5" => "Claude Haiku 5.5".to_string(),
             "claude-opus-5-5" => "Claude Opus 5.5".to_string(),
             "claude-sonnet-5-5" => "Claude Sonnet 5.5".to_string(),
@@ -1218,7 +1240,8 @@ mod tests {
     fn default_config_uses_claude_haiku_and_safe_hotkey() {
         let mut cfg = AppConfig::default();
         assert_eq!(cfg.provider, ProviderKind::Claude);
-        assert_eq!(cfg.model, "claude-haiku-5-5");
+        assert_eq!(cfg.model, AUTO_MODEL);
+        assert!(cfg.picks_model() && cfg.model_display_name() == "Automatic");
         assert_eq!(cfg.reasoning_effort, ReasoningEffort::Low);
         assert_eq!(cfg.hotkeys.toggle_notch, "Alt+Shift+Space");
         assert_eq!(cfg.hotkeys.dive_lens, "Alt+Shift+L");

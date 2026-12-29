@@ -658,6 +658,11 @@ impl AgentHarness {
         let mut committed_prefix = String::new();
 
         let mut cfg = cfg;
+        // Which of the Claude models works on this task. It only ever gets a stronger one.
+        let mut picked = cfg.picks_model().then_some(0);
+        if picked.is_some() {
+            cfg.pick_model(0);
+        }
         if cfg.realtime_mode {
             cfg.cursor_glide_ms = 0;
         }
@@ -772,6 +777,8 @@ impl AgentHarness {
         let mut chain_done: Vec<crate::chain::Step> = Vec::new();
         let mut chain_log: Vec<String> = Vec::new();
         let actions_before = total_actions_count;
+        // A plan that was made while the user was still speaking.
+        let mut foreseen: Option<ReadyPlan> = None;
         let mut offline_attempts = 0u8;
         let linux_independent = cfg!(target_os = "linux") && cfg.pointer_independent_mode;
         let readiness_ttl = Duration::from_secs(cfg.readiness_ttl_secs.max(15));
@@ -797,6 +804,8 @@ impl AgentHarness {
         let mut drawing_turns = 0;
         let mut strong_plan = String::new();
         let app_notes = opendive_core::AppNotesStore::load();
+        // Only while more of the sentence is expected.
+        let mut stream_early = cfg.streaming_execution;
         'planning: loop {
             if cfg.model.trim().is_empty() {
                 final_summary = "No model selected. Choose a model in Settings.".into();
@@ -1067,6 +1076,13 @@ impl AgentHarness {
                     },
                 };
                 if self.hub.is_cancelled() { continue; }
+            }
+            let demand = crate::model_profile::demand(&input.text);
+            if picked.is_some_and(|now| demand > now) {
+                picked = Some(demand);
+                cfg.pick_model(demand);
+                self.traces.push_event(&run_id, TraceEvent::new(offset + steps_taken, TraceEventKind::StatusUpdate,
+                    format!("Demanding task → {}", cfg.model_display_name()), "Chosen automatically"));
             }
             round += 1;
             let continuous_mode = is_continuous_until_stop_goal(&input.text);
@@ -2352,6 +2368,62 @@ impl AgentHarness {
                 continue 'planning;
             }
 
+            // Claude plans while the user goes on speaking.
+            if by_voice && !input.is_final && foreseen.is_none() && cfg.think_ahead && stream_early
+                && ProviderEngine::can_think_ahead(&cfg.provider) && pinned_hwnd.is_none() && pending.is_empty()
+                && pending_images.is_empty() && !continuous_mode && !needs_visual_verify && handoff_packet.is_none()
+                && !drawing_request(&input.text)
+                // Plans made ahead go by the names of the controls. Pictures of a canvas come later.
+                && !last_snap.as_ref().is_some_and(|s| is_canvas_app_snap(s) || is_chess_snap(s) || keyboard_window(s))
+            {
+                self.live_status.write().activity = Activity::Thinking;
+                let mut context = self.executor.memory.compact_prompt_context(1400);
+                context.push_str(&format_session_memory_block(compacted_memory.as_ref(), &prior_history, total_history_turns,
+                    &recent_actions, total_actions_count, true));
+                if let Some(prev) = continuation.filter(|prev| prev.success && input.extends(&prev.latest_input)) {
+                    context.push_str(&format!("Already executed during this sentence: {}. Do not repeat it.\n", prev.summary));
+                }
+                let ahead = self.think_ahead(&run_id, step, &cfg, &providers, cancel_epoch, &mut exec_gate, &mut input,
+                    &mut committed_prefix, &mut steer_notes, steer_rx, &context, &last_action_report, &mut last_snap, picked.is_some()).await;
+                task_record.ingest_utterance(&input);
+                let count = ahead.log.len();
+                if count > 0 {
+                    streamed_actions_count += count;
+                    total_actions_count += count;
+                    task_actions_taken += count;
+                    model_executed_actions += count;
+                    exec_total_ms += ahead.action_ms;
+                    started_before_speech_end = true;
+                    model_ready = true;
+                    recent_actions.extend(ahead.log.iter().cloned());
+                    last_action_report = [std::mem::take(&mut last_action_report), done_while_speaking(&ahead.log)].concat();
+                    if let Some(first) = ahead.first_dispatch {
+                        first_dispatch_recorded = true;
+                        let ms = first.saturating_duration_since(started).as_millis() as u64;
+                        self.traces.update_metrics(&run_id, |m| {
+                            m.first_dispatch_ms.get_or_insert(ms);
+                            m.started_before_speech_end = true;
+                        });
+                    }
+                }
+                model_calls_count += ahead.plans;
+                foreseen = ahead.draft;
+                if ahead.adopted {
+                    needs_session = false;
+                    used_provider = true;
+                    provider_turns_in_session = 1;
+                }
+                match ahead.end {
+                    ChainEnd::Change(change) => transition = Some(change),
+                    ChainEnd::Planner | ChainEnd::Finished => {
+                        if count == 0 { round = round.saturating_sub(1); }
+                        if !input.is_final && matches!(ahead.end, ChainEnd::Planner) { stream_early = false; }
+                    }
+                    ChainEnd::Cancelled => {}
+                }
+                continue 'planning;
+            }
+
             if !continuous_mode && progress.stalled(&input.text) {
                 final_summary = "Stopped after three turns without progress. Check the active window or give a more specific instruction.".into();
                 self.traces.push_event(&run_id, TraceEvent::new(step, TraceEventKind::Error,
@@ -2435,7 +2507,10 @@ impl AgentHarness {
                 });
             #[cfg(not(target_os = "linux"))]
             let visual_board: Option<opendive_uia::Rect> = None;
-            if pending_images.is_empty() {
+            // A plan that is ready does without a picture, unless the task is about what is on it.
+            let plan_ready = foreseen.as_ref().is_some_and(|plan| plan.words == crate::foresight::words(&input.text))
+                && !last_snap.as_ref().is_some_and(is_canvas_app_snap);
+            if pending_images.is_empty() && !plan_ready {
                 if let Some(ref snap) = last_snap {
                     let is_self = opendive_uia::is_self_process(&snap.window.process_name);
                     if !is_self && needs_canvas_vision(snap, &input.text, round) {
@@ -3195,6 +3270,15 @@ impl AgentHarness {
                 new_session: needs_session || is_escalated_turn,
             };
 
+            // Use the plan made for exactly these words. Anything else on it is out of date.
+            let foreseen = foreseen.take().filter(|plan| plan.words == crate::foresight::words(&input.text)
+                && req.images.is_empty() && !native_form && !paint_plan && !reviewing_paint && !is_escalated_turn
+                && req.model == cfg.model && req.effort == cfg.reasoning_effort);
+            if foreseen.is_some() {
+                provider_turns_in_session = 0;
+                self.traces.push_event(&run_id, TraceEvent::new(step, TraceEventKind::StatusUpdate,
+                    "Plan was ready", "Made while you were speaking"));
+            }
             needs_session = is_escalated_turn;
             used_provider = true;
             provider_turns_in_session += 1;
@@ -3391,8 +3475,17 @@ impl AgentHarness {
             let first_press_prefetch = last_snap
                 .as_ref()
                 .and_then(|s| crate::plan_guard::guess_first_press(&input.text, s));
-            let turn_future = providers
-                .send_turn(&cfg.provider, cfg.api(), &req, Some(delta_tx));
+            let turn_future = async {
+                match foreseen {
+                    Some(plan) => {
+                        let _ = delta_tx.send(TurnDelta::Text(plan.rest.clone()));
+                        let mut response = providers.adopt(plan.turn).await?;
+                        response.raw_text = plan.rest;
+                        Ok(response)
+                    }
+                    None => providers.send_turn(&cfg.provider, cfg.api(), &req, Some(delta_tx)).await,
+                }
+            };
             tokio::pin!(turn_future);
 
             let mut interrupted_by_steer: Option<SteerEvent> = None;
@@ -6074,6 +6167,29 @@ enum ChainEnd {
     Change(Change),
 }
 
+/// What came of planning while the user was speaking.
+struct ThinkAhead {
+    log: Vec<String>,
+    action_ms: u64,
+    first_dispatch: Option<Instant>,
+    plans: usize,
+    draft: Option<ReadyPlan>,
+    /// The conversation goes on from the plan, all of which is done.
+    adopted: bool,
+    end: ChainEnd,
+}
+
+/// The plan for the finished sentence, without the steps that were done meanwhile.
+struct ReadyPlan {
+    words: String,
+    turn: opendive_providers::AheadTurn,
+    rest: String,
+}
+
+fn done_while_speaking(log: &[String]) -> String {
+    format!("Already carried out while the user was speaking:\n- {}\nDo not repeat it. Continue with the rest of the request, or finish with done if nothing is left.\n", log.join("\n- "))
+}
+
 struct ChainRun {
     log: Vec<String>,
     action_ms: u64,
@@ -6157,6 +6273,219 @@ impl AgentHarness {
             }
         };
         run
+    }
+
+    /// Lets the model plan the sentence while it is being spoken. Harmless steps that are certain run at once,
+    /// and the plan for the finished sentence comes back.
+    #[allow(clippy::too_many_arguments)]
+    async fn think_ahead(
+        &self, run_id: &str, step: usize, cfg: &AppConfig, providers: &ProviderEngine, cancel_epoch: u64, exec_gate: &mut ExecutionGate,
+        input: &mut SteerEvent, committed_prefix: &mut String, notes: &mut Vec<String>,
+        steer_rx: &mut tokio::sync::broadcast::Receiver<SteerEvent>, context: &str, done_before: &str, snap: &mut Option<UiSnapshot>,
+        picks: bool,
+    ) -> ThinkAhead {
+        use crate::foresight::{Draft, Foresight, Move, same_step};
+        let mut run = ThinkAhead { log: Vec::new(), action_ms: 0, first_dispatch: None, plans: 0, draft: None, adopted: false, end: ChainEnd::Planner };
+        let mut plans = Foresight::default();
+        let mut done: Vec<opendive_providers::PlannedStep> = Vec::new();
+        // Steps that must not run ahead, because they could change or send something.
+        let mut held: Vec<opendive_providers::PlannedStep> = Vec::new();
+        let give_up = Duration::from_secs(4);
+        run.end = 'speech: loop {
+            let next = if input.is_final { Move::Wait } else { plans.next_move(&input.text) };
+            if next != Move::Wait {
+                if next == Move::Replace {
+                    plans.stop_oldest();
+                }
+                let report = if run.log.is_empty() { done_before.to_string() } else { [done_before, &done_while_speaking(&run.log)].concat() };
+                let request = self.draft_request(cfg, input, context, &report, plans.latest_step(), snap.as_ref());
+                let (tx, deltas) = mpsc::unbounded_channel();
+                match providers.think_ahead(&cfg.provider, request, tx).await {
+                    Ok(turn) => plans.add(Draft::new(&input.text, done.len(), turn, deltas)),
+                    Err(_) => break ChainEnd::Planner,
+                }
+            }
+            let ripe = if input.is_final { plans.next_step(&done) } else { plans.agreed(&done) };
+            if let Some(ripe) = ripe.filter(|s| !held.iter().any(|h| same_step(h, s))) {
+                let began = Instant::now();
+                let result = tokio::select! {
+                    biased;
+                    _ = self.hub.cancelled() => {
+                        let _ = emergency_release_all_inputs();
+                        exec_gate.on_cancel();
+                        break ChainEnd::Cancelled;
+                    }
+                    result = self.foreseen_step(run_id, step, cfg, cancel_epoch, exec_gate, &ripe, &input.text, snap) => result,
+                };
+                match result {
+                    Ok(Some(summary)) => {
+                        let took = began.elapsed().as_millis() as u64;
+                        run.first_dispatch.get_or_insert(began);
+                        run.action_ms += took;
+                        let when = if input.is_final { "" } else { ", while speaking" };
+                        self.traces.push_event(run_id, TraceEvent::new(step, TraceEventKind::ToolResult,
+                            format!("{summary}{when}"), &input.text).with_duration(took));
+                        run.log.push(format!("{} {}: {summary}", ripe.tool, ripe.args));
+                        done.push(ripe);
+                    }
+                    Ok(None) => held.push(ripe),
+                    Err(e) => {
+                        self.traces.push_event(run_id, TraceEvent::new(step, TraceEventKind::Error, "Early step failed", e.to_string()));
+                        run.log.push(format!("{} {} failed: {e}", ripe.tool, ripe.args));
+                        break ChainEnd::Planner;
+                    }
+                }
+                continue;
+            }
+            if input.is_final && plans.finished() {
+                break ChainEnd::Planner;
+            }
+            let mut heard = Vec::new();
+            while let Ok(ev) = steer_rx.try_recv() {
+                heard.push(ev);
+            }
+            if heard.is_empty() {
+                let quiet = plans.changed.elapsed();
+                if quiet >= give_up {
+                    break ChainEnd::Planner;
+                }
+                tokio::select! {
+                    biased;
+                    _ = self.hub.cancelled() => break ChainEnd::Cancelled,
+                    ev = next_user_intent(steer_rx, input) => match ev {
+                        Some(ev) => heard.push(ev),
+                        None => break ChainEnd::Planner,
+                    },
+                    _ = plans.read() => {}
+                    // The rules for a pause depend on the time alone.
+                    _ = tokio::time::sleep(Duration::from_millis(50)) => {}
+                }
+            }
+            for ev in heard.into_iter().filter(SteerEvent::is_user_intent) {
+                if agenda::is_stale_revision(input, &ev) {
+                    continue;
+                }
+                if !ev.extends(input) {
+                    if let Some(change) = agenda::route(input, &ev) {
+                        self.hub.bump_intent_generation();
+                        break 'speech ChainEnd::Change(change);
+                    }
+                }
+                let before = crate::foresight::words(&input.text);
+                self.apply_steer_event(run_id, step, &ev, input, committed_prefix, notes);
+                if crate::foresight::words(&input.text) != before {
+                    plans.changed = Instant::now();
+                    // The words may turn out to need a stronger model, or none at all.
+                    if picks && crate::model_profile::demand(&input.text) > crate::model_profile::demand(&before) {
+                        break 'speech ChainEnd::Finished;
+                    }
+                    if run.log.is_empty() && done_before.is_empty()
+                        && (crate::chain::begins(&input.text, input.is_final, Some(&self.executor.apps))
+                            || crate::local::early_launch(input, Some(&self.executor.apps)).is_some())
+                    {
+                        break 'speech ChainEnd::Finished;
+                    }
+                }
+                if input.is_final && !plans.settle_on(&input.text) {
+                    break 'speech ChainEnd::Planner;
+                }
+            }
+        };
+        run.plans = plans.count;
+        if matches!(run.end, ChainEnd::Planner) && input.is_final && plans.finished() {
+            if let Some(plan) = plans.take() {
+                match plan.rest(&done) {
+                    Some(rest) => run.draft = Some(ReadyPlan { words: plan.words.clone(), rest, turn: plan.into_turn() }),
+                    // Everything in it is done. The model only has to look at the result.
+                    None => { let _ = providers.adopt(plan.into_turn()).await; run.adopted = true; }
+                }
+            }
+        }
+        run
+    }
+
+    /// Asks for a plan as if the user had finished speaking.
+    fn draft_request(
+        &self, cfg: &AppConfig, input: &SteerEvent, context: &str, done: &str, earlier: Option<&opendive_providers::PlannedStep>,
+        snap: Option<&UiSnapshot>,
+    ) -> TurnRequest {
+        let mut prompt = String::with_capacity(2048);
+        #[cfg(target_os = "linux")]
+        if !opendive_voice::audience::addressed(&input.text) {
+            prompt.push_str("This is live microphone speech. Only for clear background conversation or speech to someone else, return exactly {\"ignore\":true}.\n");
+        }
+        prompt.push_str(&format!("USER GOAL: {}\n", input.text));
+        prompt.push_str("[DRAFT]: The user may still be speaking. Plan the words above as a complete request, all steps in order. If they are not a request yet, reply {\"steps\":[]}. Begin a plan with \"sure\": how many of its first steps stay exactly right no matter how the sentence goes on, 0 if more words could still change the first one. Example: {\"sure\":1,\"steps\":[...]}.\n");
+        if let Some(step) = earlier {
+            prompt.push_str(&format!("The previous draft began with {{\"tool\":\"{}\",\"args\":{}}}. If that is still right, use exactly the same step again.\n", step.tool, step.args));
+        }
+        if !done.is_empty() {
+            prompt.push_str(&format!("LAST RESULT:\n{done}\n"));
+        }
+        prompt.push_str(context);
+        if cfg!(windows) && cfg.pointer_independent_mode {
+            prompt.push_str("Keep the user's mouse free. Prefer named UIA controls, set_value, select, toggle and accessible scroll. Use drags, drawing and clicks by coordinates only when no control does the job.\n");
+        }
+        if let Some(snap) = snap {
+            if let Some(notes) = opendive_core::AppNotesStore::load().context_for_app(&snap.window.process_name, &snap.window.title) {
+                prompt.push_str(&notes);
+                prompt.push('\n');
+            }
+            prompt.push_str("\nCURRENT SCREEN UIA DOM:\n");
+            prompt.push_str(&snap.to_compact_prompt(90));
+        }
+        prompt.push_str("\nReply with ONE JSON object for the next action (or {\"done\":\"<verified summary>\"} only after the action actually succeeded):");
+        let (process, title) = snap.map_or(("", ""), |s| (s.window.process_name.as_str(), s.window.title.as_str()));
+        let addendum = crate::prompt::lazy_app_addendum(process, title, &input.text);
+        if !addendum.is_empty() {
+            prompt.push_str(&format!("\n{addendum}\n"));
+        }
+        TurnRequest {
+            system_prompt: standby_system_prompt(cfg), prompt, images: Vec::new(), model: cfg.model.clone(),
+            effort: cfg.reasoning_effort, codex_fast: false, new_session: true,
+        }
+    }
+
+    /// Carries out a step two plans agree on, or nothing if it could change or send something.
+    #[allow(clippy::too_many_arguments)]
+    async fn foreseen_step(
+        &self, run_id: &str, step: usize, cfg: &AppConfig, cancel_epoch: u64, exec_gate: &mut ExecutionGate,
+        next: &opendive_providers::PlannedStep, goal: &str, snap: &mut Option<UiSnapshot>,
+    ) -> anyhow::Result<Option<String>> {
+        if !crate::plan_guard::is_safe_early_stream_action(next, snap.as_ref())
+            || crate::plan_guard::blocks_click_for_highlight_goal(goal, next, snap.as_ref()).is_some()
+            || self.executor.approval_label(&next.tool, &next.args, snap.as_ref()).is_some()
+        {
+            return Ok(None);
+        }
+        if next.tool == "click" {
+            // The control was chosen on this window.
+            let now = self.executor.uia.foreground_window_info().await?;
+            if snap.as_ref().is_none_or(|s| s.window.hwnd != now.hwnd || s.window.title != now.title) {
+                return Ok(None);
+            }
+        }
+        let key = ActionKey { run_id: run_id.to_string(), plan_revision: exec_gate.next_plan_revision(), seq: 1 };
+        let verdict = exec_gate.check_and_commit(&DispatchCheck {
+            key,
+            action_cancel_generation: cancel_epoch, current_cancel_generation: self.hub.cancel_epoch(),
+            action_dom_generation: exec_gate.dom_generation(), provider_ready: true, tool: &next.tool, args: &next.args,
+            bound_window: None, current_window: None, consequential_authorized: false,
+        });
+        if verdict != GateVerdict::Allow {
+            return Ok(None);
+        }
+        self.live_status.write().begin_tool(&next.tool, &next.args);
+        self.traces.push_event(run_id, TraceEvent::new(step, TraceEventKind::ToolCall,
+            format!("Ahead · {}", next.tool), "").with_tool(&next.tool, next.args.clone()));
+        let action = self.executor.execute_observed(&next.tool, &next.args, snap.as_ref(), cfg, false, Some(self.hub.clone())).await?;
+        anyhow::ensure!(!action.aborted_by_user, "stopped by the user");
+        *snap = match action.new_snapshot {
+            Some(new) => Some(new),
+            None => self.executor.uia.snapshot_foreground(90).await.ok(),
+        };
+        exec_gate.note_dom_refreshed();
+        Ok(Some(if action.output.is_empty() { action.summary } else { action.output }))
     }
 
     /// Starts the model's session in the background, so it is ready when the first part is done.
@@ -7485,6 +7814,16 @@ fn build_turn_system_prompt(cfg: &AppConfig, model: &str, effort: opendive_core:
     } else {
         base
     }
+}
+
+#[cfg(target_os = "linux")]
+fn keyboard_window(snap: &UiSnapshot) -> bool {
+    keyboard_game(snap) || crate::executor::cookie_window(snap)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn keyboard_window(_: &UiSnapshot) -> bool {
+    false
 }
 
 #[cfg(target_os = "linux")]

@@ -167,6 +167,11 @@ impl Stage {
         self.crew.due.first().is_some_and(|t| now >= *t)
     }
 
+    /// While a program opens, no window is in front for a moment. That is worth a short wait.
+    pub fn can_wait(&self, now: Instant) -> bool {
+        self.crew.due.first().is_some_and(|t| now < *t + Duration::from_millis(500))
+    }
+
     /// An action without a click, such as a key or a program: the arrow flies to the window it
     /// belongs to. Without one it only jumps up in its place.
     pub fn show_action(&mut self, now: Instant, window: Option<Point>) {
@@ -181,6 +186,12 @@ impl Stage {
         } else if let Some(i) = self.crew.next() {
             self.crew.members[i].task = Task::Done;
             self.crew.members[i].push = 620.;
+        } else if let Some((x, y)) = self.hover.pos {
+            // A short leap, so the action can still be seen.
+            let to = (x - 90. * self.scale, y - 70. * self.scale);
+            self.leave(now, to, false);
+            self.lead.scale = Some(self.scale);
+            self.lead.target(now, to.0 as i32, to.1 as i32, 200, false);
         }
     }
 
@@ -440,6 +451,11 @@ mod tests {
         assert_eq!(s.lead.sample(at(1500)).unwrap().pos, (300., 200.));
         run(&mut s, start, 1100, 2600);
         assert!(!s.is_apart());
+        s.mood = Mood::Working { planned: 1, actions: 2 };
+        run(&mut s, start, 2600, 2800);
+        assert!(s.can_wait(at(2800)) && !s.can_wait(at(3300)));
+        s.show_action(at(3300), None);
+        assert!(s.is_apart(), "without a window it leaps");
     }
 
     #[test]
