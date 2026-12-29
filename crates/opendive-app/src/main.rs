@@ -230,6 +230,11 @@ enum Commands {
     },
 }
 
+/// What the arrows around the ring show.
+fn working(live: &opendive_agent::harness::LiveStatus) -> Mood {
+    Mood::Working { planned: opendive_agent::chain::parts(&live.goal), actions: live.actions }
+}
+
 fn main() -> Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -555,7 +560,7 @@ fn run_gui(rt: tokio::runtime::Runtime, start_in_background: bool) -> Result<()>
             if !cfg.read().animate_cursor {
                 Mood::Away
             } else if status.read().running {
-                Mood::Working
+                working(&status.read())
             } else if voice.is_listening() {
                 Mood::Listening((voice.ui_state().rms_level * 12.).min(1.))
             } else {
@@ -968,7 +973,7 @@ async fn speak(text: String, wav: Option<String>, words_per_minute: u64, provide
     let harness = AgentHarness::new(providers.clone(), executor, traces.clone(), hub.clone());
     if let Some(logo) = logo {
         let status = Arc::clone(&harness.live_status);
-        logo.watch(move || if status.read().running { Mood::Working } else { Mood::Listening(0.5) });
+        logo.watch(move || if status.read().running { working(&status.read()) } else { Mood::Listening(0.5) });
     }
     let mut events = hub.subscribe();
     let started;
@@ -1037,6 +1042,8 @@ async fn speak(text: String, wav: Option<String>, words_per_minute: u64, provide
         }
     }
     println!("Finished after {} ms: {}", started.elapsed().as_millis(), outcome.summary);
+    // The arrows fly home before a recording ends.
+    if std::env::var_os("OPENDIVE_CAPTURE_OVERLAYS").is_some() { tokio::time::sleep(Duration::from_millis(2500)).await; }
     providers.shutdown_all().await;
     anyhow::ensure!(outcome.success, "{}", outcome.summary);
     Ok(())

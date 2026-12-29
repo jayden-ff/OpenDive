@@ -45,6 +45,9 @@ const WAKE: u32 = WM_APP + 18;
 const FRAME: u32 = WM_APP + 21;
 /// Whether the notch wants pictures, and whether one is waiting to be drawn.
 static ANIMATING: AtomicBool = AtomicBool::new(false);
+thread_local! {
+    static METER: std::cell::RefCell<opendive_cursor::pace::Meter> = std::cell::RefCell::new(opendive_cursor::pace::Meter::new("notch"));
+}
 static FRAME_DUE: AtomicBool = AtomicBool::new(false);
 /// While only the ring and the text move, 60 pictures a second are enough.
 static CALM: AtomicBool = AtomicBool::new(false);
@@ -203,7 +206,9 @@ pub(super) fn run_notch_window(shared: Arc<NotchShared>) -> Result<()> {
             return Err(anyhow!("CreateWindowExW for Dynamic Notch returned null"));
         }
         // Exclude the Dynamic Notch from desktop screenshots sent to AI models.
-        let _ = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
+        if std::env::var_os("OPENDIVE_CAPTURE_OVERLAYS").is_none() {
+            let _ = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
+        }
 
         let (hotkey_str, lens_hotkey_str) = {
             let c = shared.config.read();
@@ -524,6 +529,7 @@ unsafe extern "system" fn notch_wnd_proc(
             // A picture that was already on its way when the animation ended.
             if state_slot().lock().as_ref().is_some_and(|st| st.timer_running) {
                 tick_notch_animation(hwnd);
+                METER.with_borrow_mut(|m| if ANIMATING.load(Ordering::Relaxed) { m.count() } else { m.rest() });
             }
             LRESULT(0)
         }

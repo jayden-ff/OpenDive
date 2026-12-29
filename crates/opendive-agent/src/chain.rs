@@ -84,6 +84,11 @@ fn searches(clause: &str) -> bool {
         .is_some_and(|w| matches!(w.as_str(), "such" | "suche" | "search" | "google" | "googel" | "googele"))
 }
 
+/// How many instructions the sentence holds so far.
+pub fn parts(text: &str) -> usize {
+    split(text, true).len()
+}
+
 fn split(text: &str, is_final: bool) -> Vec<Clause<'_>> {
     let words = words(text);
     let mut out: Vec<Clause> = Vec::new();

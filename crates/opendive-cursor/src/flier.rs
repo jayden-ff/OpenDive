@@ -27,7 +27,14 @@ pub enum Mood {
     Away,
     /// How loud the voice is, from 0 to 1.
     Listening(f32),
-    Working,
+    /// How many tasks are known so far, and how many actions were started for them.
+    Working { planned: usize, actions: usize },
+}
+
+impl Mood {
+    pub fn is_working(self) -> bool {
+        matches!(self, Self::Working { .. })
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -42,11 +49,47 @@ pub(crate) struct Look {
     /// Progress of the wave after a click, from 0 to 1.
     pub pulse: f32,
     pub velocity: Point,
+    pub ring: bool,
+    pub arrow: bool,
+    /// The arrow alone can turn around its middle and be smaller than in the logo.
+    pub turn: f32,
+    pub size: f32,
+    /// A turning arrow pulls its trail from the middle, not from the tip.
+    pub tumbling: bool,
+}
+
+/// A small arrow that points away from the ring. Lengths are at a scale of 1.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Arrow {
+    pub angle: f32,
+    /// From the centre of the ring to the tip.
+    pub away: f32,
+    pub size: f32,
+    pub alpha: f32,
+}
+
+/// The arrow as it sits in the logo.
+pub(crate) const DOCK: Arrow = Arrow { angle: 0.75 * PI, away: 10.6066, size: 1., alpha: 1. };
+/// From the tip of the arrow to its middle.
+const MIDDLE: Point = (12.4, -12.4);
+
+impl Arrow {
+    /// Where to put the tip and how far to turn an arrow that turns around its middle, seen from the
+    /// tip of the logo.
+    pub fn place(&self, scale: f32) -> (Point, f32) {
+        let turn = self.angle - DOCK.angle;
+        let tip = (RING.0 + self.away * self.angle.cos(), RING.1 + self.away * self.angle.sin());
+        // The middle stays while the arrow turns, so the tip of an unturned one lies elsewhere.
+        let (s, c) = turn.sin_cos();
+        let (mx, my) = (MIDDLE.0 * self.size, MIDDLE.1 * self.size);
+        let at = (tip.0 + mx * c - my * s - mx, tip.1 + mx * s + my * c - my);
+        ((at.0 * scale, at.1 * scale), turn)
+    }
 }
 
 impl Look {
     pub fn diving(pulse: f32, velocity: Point, scale: f32) -> Self {
-        Self { scale, disc: 0., spin: 0., swell: 0., pulse, velocity }
+        Self { scale, disc: 0., spin: 0., swell: 0., pulse, velocity, ring: true, arrow: true, turn: 0., size: 1., tumbling: false }
     }
 }
 
@@ -79,11 +122,52 @@ fn lean((vx, vy): Point) -> f32 {
     turn.clamp(-0.7, 0.7) * (speed / 2.5).min(1.) * ease
 }
 
-/// Draws the logo and returns it with the position of the arrow's tip inside the picture.
-pub(crate) fn draw(look: Look, trail: &[(Point, f32)]) -> Option<(Pixmap, Point)> {
+/// The picture for a window with the tip at `pos`. The part of the position below one pixel goes into
+/// the drawing, so slow movements glide instead of stepping from pixel to pixel.
+pub(crate) fn picture(look: Look, pos: Point, trail: &[(Point, f32)], around: &[Arrow], alpha: f32) -> Option<(i32, i32, Pixmap, f32)> {
+    let whole = (pos.0.floor(), pos.1.floor());
+    let (frame, tip) = draw(look, trail, around, (pos.0 - whole.0, pos.1 - whole.1))?;
+    Some((whole.0 as i32 - tip.0 as i32, whole.1 as i32 - tip.1 as i32, frame, alpha))
+}
+
+/// The arrow with a dark edge, which keeps it readable on white windows.
+fn arrow(frame: &mut Pixmap, pose: Transform, size: f32, alpha: f32) -> Option<()> {
+    // A small arrow has a stronger shaft, or it would look like a hair.
+    let strong = size.clamp(0.3, 1.).powf(-0.45);
+    let mut paint = Paint { anti_alias: true, ..Default::default() };
+    let line = |width: f32| Stroke { width, line_cap: LineCap::Round, ..Default::default() };
+    let mut shaft = PathBuilder::new();
+    shaft.move_to(24.8, -24.8);
+    shaft.line_to(6.6, -6.6);
+    let shaft = shaft.finish()?;
+    let mut head = PathBuilder::new();
+    head.move_to(0., 0.);
+    head.line_to(1.6, -12.);
+    head.line_to(12., -1.6);
+    head.close();
+    let head = head.finish()?;
+    paint.set_color(colour(NIGHT, 0.75 * alpha));
+    frame.stroke_path(&shaft, &paint, &line(4.6 * strong + 1.8), pose, None);
+    frame.stroke_path(&head, &paint, &line(1.8), pose, None);
+    let shine = Color::from_rgba8(255, 158, 102, (255. * alpha.clamp(0., 1.)) as u8);
+    paint.shader = LinearGradient::new(
+        SkPoint::from_xy(24.8, -24.8),
+        SkPoint::from_xy(0., 0.),
+        vec![GradientStop::new(0., shine), GradientStop::new(1., colour(ORANGE, alpha))],
+        SpreadMode::Pad,
+        Transform::identity(),
+    )?;
+    frame.stroke_path(&shaft, &paint, &line(4.6 * strong), pose, None);
+    frame.fill_path(&head, &paint, FillRule::Winding, pose, None);
+    Some(())
+}
+
+/// Draws the logo and returns it with the position of the arrow's tip inside the picture. `around` are
+/// the small arrows of several tasks, `shift` is added to the position.
+pub(crate) fn draw(look: Look, trail: &[(Point, f32)], around: &[Arrow], shift: Point) -> Option<(Pixmap, Point)> {
     let k = look.scale;
-    let reach = REACH * k;
-    let pad = 3. * k;
+    let reach = around.iter().map(|a| a.away + 14.).fold(REACH, f32::max) * k;
+    let pad = if look.tumbling { 16. * k } else { 3. * k };
     let (mut left, mut top, mut right, mut bottom) = (reach, reach, reach, reach);
     for ((x, y), _) in trail {
         left = left.max(pad - x);
@@ -92,11 +176,12 @@ pub(crate) fn draw(look: Look, trail: &[(Point, f32)]) -> Option<(Pixmap, Point)
         bottom = bottom.max(y + pad);
     }
     let (left, top) = (left.ceil(), top.ceil());
-    let mut frame = Pixmap::new((left + right.ceil()) as u32, (top + bottom.ceil()) as u32)?;
+    let mut frame = Pixmap::new((left + right.ceil()) as u32 + 1, (top + bottom.ceil()) as u32 + 1)?;
     let mut paint = Paint { anti_alias: true, ..Default::default() };
     let line = |width: f32| Stroke { width, line_cap: LineCap::Round, ..Default::default() };
 
-    let at = Transform::from_translate(left, top);
+    let at = Transform::from_translate(left + shift.0, top + shift.1);
+    let drag = if look.tumbling { at.pre_translate(MIDDLE.0 * look.size * k, MIDDLE.1 * look.size * k) } else { at };
     for pair in trail.windows(2) {
         let ((a, _), (b, age)) = (pair[0], pair[1]);
         let mut path = PathBuilder::new();
@@ -105,7 +190,7 @@ pub(crate) fn draw(look: Look, trail: &[(Point, f32)]) -> Option<(Pixmap, Point)
         let young = 1. - age;
         paint.set_color(colour(ORANGE, 0.75 * young));
         if let Some(path) = path.finish() {
-            frame.stroke_path(&path, &paint, &line((0.6 + 4. * young) * k), at, None);
+            frame.stroke_path(&path, &paint, &line((0.6 + 4. * young) * k), drag, None);
         }
     }
 
@@ -135,37 +220,25 @@ pub(crate) fn draw(look: Look, trail: &[(Point, f32)]) -> Option<(Pixmap, Point)
         frame.stroke_path(&disc, &paint, &line(1.2), pose, None);
     }
 
-    // The ring opens towards the upper right, where the arrow comes in.
-    let ring = arc(cx, cy, radius, look.spin - 0.3, TAU - 0.98)?;
-    let mut shaft = PathBuilder::new();
-    shaft.move_to(24.8, -24.8);
-    shaft.line_to(6.6, -6.6);
-    let shaft = shaft.finish()?;
-    let mut head = PathBuilder::new();
-    head.move_to(0., 0.);
-    head.line_to(1.6, -12.);
-    head.line_to(12., -1.6);
-    head.close();
-    let head = head.finish()?;
-    // A dark edge keeps the logo readable on white windows.
-    paint.set_color(colour(NIGHT, 0.75));
-    frame.stroke_path(&ring, &paint, &line(5.6), pose, None);
-    frame.stroke_path(&shaft, &paint, &line(6.4), pose, None);
-    frame.stroke_path(&head, &paint, &line(1.8), pose, None);
-    paint.set_color(colour(CREAM, 1.));
-    frame.stroke_path(&ring, &paint, &line(3.8), pose, None);
-    paint.shader = LinearGradient::new(
-        SkPoint::from_xy(24.8, -24.8),
-        SkPoint::from_xy(0., 0.),
-        vec![
-            GradientStop::new(0., Color::from_rgba8(255, 158, 102, 255)),
-            GradientStop::new(1., colour(ORANGE, 1.)),
-        ],
-        SpreadMode::Pad,
-        Transform::identity(),
-    )?;
-    frame.stroke_path(&shaft, &paint, &line(4.6), pose, None);
-    frame.fill_path(&head, &paint, FillRule::Winding, pose, None);
+    if look.ring {
+        // The ring opens towards the upper right, where the arrow comes in.
+        let ring = arc(cx, cy, radius, look.spin - 0.3, TAU - 0.98)?;
+        for (width, rgb, alpha) in [(5.6, NIGHT, 0.75), (3.8, CREAM, 1.)] {
+            paint.set_color(colour(rgb, alpha));
+            frame.stroke_path(&ring, &paint, &line(width), pose, None);
+        }
+    }
+    for one in around {
+        let ((x, y), turn) = one.place(1.);
+        let pose = pose.pre_translate(x, y).pre_scale(one.size, one.size)
+            .pre_concat(Transform::from_rotate_at(turn.to_degrees(), MIDDLE.0, MIDDLE.1));
+        arrow(&mut frame, pose, one.size, one.alpha)?;
+    }
+    if look.arrow {
+        let pose = pose.pre_scale(look.size, look.size)
+            .pre_concat(Transform::from_rotate_at(look.turn.to_degrees(), MIDDLE.0, MIDDLE.1));
+        arrow(&mut frame, pose, look.size, 1.)?;
+    }
     Some((frame, (left, top)))
 }
 
@@ -219,26 +292,21 @@ pub(crate) struct Hover {
     spin: f32,
     clock: f32,
     quiet: f32,
+    /// The ring gives a little when an arrow arrives.
+    caught: f32,
+    pub trail: Trail,
     last: Option<Instant>,
 }
 
 impl Hover {
-    /// Takes over where a dive ended.
-    pub fn take_over(&mut self, pos: Point, velocity: Point, alpha: f32, now: Instant) {
-        self.pos = Some(pos);
-        self.velocity = (velocity.0 * 1000., velocity.1 * 1000.);
-        self.alpha = alpha;
-        self.disc = 0.;
-        self.last = Some(now);
+    /// An arrow has come back with this speed.
+    pub fn catch(&mut self, (vx, vy): Point) {
+        self.caught = 1.;
+        self.velocity = (self.velocity.0 + vx, self.velocity.1 + vy);
     }
 
     pub fn is_visible(&self) -> bool {
         self.pos.is_some()
-    }
-
-    /// Whether it moves enough to need every frame.
-    pub fn is_flying(&self) -> bool {
-        self.velocity.0.hypot(self.velocity.1) > 40.
     }
 
     /// Moves on to `now`. `anchor` is the place to float at, `entry` where a new logo comes from.
@@ -262,8 +330,9 @@ impl Hover {
         };
         self.alpha += (alpha - self.alpha) * ease(if alpha > self.alpha { 14. } else { 9. });
         self.swell += (voice - self.swell) * ease(18.);
+        self.caught -= self.caught * ease(9.);
         self.disc += (1. - self.disc) * ease(10.);
-        if mood == Mood::Working {
+        if mood.is_working() {
             self.spin = (self.spin + 5.6 * dt) % TAU;
         } else if self.spin != 0. {
             // Finish the turn, so the opening meets the arrow again.
@@ -295,12 +364,10 @@ impl Hover {
         }
         self.pos = Some(pos);
         let look = Look {
-            scale,
             disc: self.disc,
             spin: self.spin,
-            swell: self.swell,
-            pulse: 0.,
-            velocity: (self.velocity.0 / 1000., self.velocity.1 / 1000.),
+            swell: self.swell + 1.3 * self.caught,
+            ..Look::diving(0., (self.velocity.0 / 1000., self.velocity.1 / 1000.), scale)
         };
         Some((pos, look, self.alpha))
     }
@@ -335,7 +402,6 @@ mod tests {
             last = pos;
         }
         assert!((last.0 - 600.).abs() < 6. && (last.1 - 400.).abs() < 9., "{last:?}");
-        assert!(!hover.is_flying());
         let gone = (1500..3000).step_by(16).find(|ms| hover.step(at(start, *ms), Mood::Away, (600., 400.), (0., 0.), 1.).is_none());
         assert!(gone.is_some_and(|ms| ms < 2200), "{gone:?}");
         assert!(!hover.is_visible());
@@ -358,7 +424,7 @@ mod tests {
 
     #[test]
     fn it_never_hides_the_target_or_leaves_the_monitor() {
-        let (frame, tip) = draw(Look::diving(0., (0., 0.), 1.), &[]).unwrap();
+        let (frame, tip) = draw(Look::diving(0., (0., 0.), 1.), &[], &[], (0., 0.)).unwrap();
         // Inside the ring, next to the tip, the target shows through.
         let alpha = |dx: f32, dy: f32| frame.pixel((tip.0 + dx) as u32, (tip.1 + dy) as u32).unwrap().alpha();
         assert_eq!(alpha(4., 3.), 0);
@@ -381,7 +447,7 @@ mod tests {
         }
         let tail = trail.tail();
         assert!(tail.iter().all(|((x, _), age)| *x >= -TRAIL_LENGTH - 0.1 && *age <= 1.));
-        let (frame, tip) = draw(Look::diving(0., (3., 0.), 1.), &tail).unwrap();
+        let (frame, tip) = draw(Look::diving(0., (3., 0.), 1.), &tail, &[], (0., 0.)).unwrap();
         assert!(frame.width() < 220 && tip.0 >= TRAIL_LENGTH);
         trail.push((2000., 0.), at(start, 900));
         assert!(trail.tail().is_empty(), "a rest clears it");
