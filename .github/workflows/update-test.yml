@@ -1,0 +1,26 @@
+name: Update from an older release
+
+on:
+  push:
+    branches: [update-test]
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Release to start from
+        default: v0.3.0
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    # An experiment, see desktop-test.yml. The result is in the log.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: ./scripts/update-test.ps1 -From "${{ inputs.from || 'v0.3.0' }}"
