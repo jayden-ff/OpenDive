@@ -1205,8 +1205,7 @@ impl ToolExecutor {
                 let press_enter = args.get("press_enter").and_then(|v| v.as_bool()).unwrap_or(false);
 
                 summary = format!("Typing \"{}\"", short_label(text, 18));
-                let matched_node = last_snap.and_then(|s| s.find_node(id, name));
-
+                let matched_node = last_snap.and_then(|s| s.find_field(id, name));
 
                 if let Some(node) = matched_node.filter(|n| n.role == "edit" && n.name.to_lowercase().contains("comment")) {
                     if !matches!(self.uia.verify_target(&node.id,&node.role,&node.name,node.rect).await,

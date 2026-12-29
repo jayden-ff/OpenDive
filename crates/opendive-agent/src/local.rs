@@ -751,7 +751,7 @@ fn action_in_target_launch(goal: &str) -> Option<LocalLaunch> {
     None
 }
 
-fn encode_query_param(s: &str) -> String {
+pub(crate) fn encode_query_param(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 16);
     let mut prev_space = false;
     for b in s.bytes() {

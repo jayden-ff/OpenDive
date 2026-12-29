@@ -495,6 +495,18 @@ impl UiSnapshot {
         }
     }
 
+    /// The control to type into. A label or a table heading often has the same name as its field.
+    pub fn find_field(&self, id: Option<&str>, name: Option<&str>) -> Option<&UiNode> {
+        if let (None, Some(name)) = (id, name.map(str::trim).filter(|n| !n.is_empty())) {
+            let mut fields = self.nodes.iter()
+                .filter(|n| matches!(n.role.as_str(), "edit" | "combo") && n.is_enabled && n.name.eq_ignore_ascii_case(name));
+            if let Some(field) = fields.next() {
+                return Some(field);
+            }
+        }
+        self.find_node(id, name)
+    }
+
     pub fn find_node(&self, id: Option<&str>, name: Option<&str>) -> Option<&UiNode> {
         if let Some(id) = id {
             let id_trim = id.trim();
@@ -835,6 +847,17 @@ mod tests {
         let blocked = excluded.to_compact_prompt(20);
         assert!(blocked.contains("EXCLUDED PRIVACY APP"));
         assert!(!blocked.contains("Confirm Save"));
+    }
+
+    #[test]
+    fn typing_prefers_the_field_over_a_heading_with_the_same_name() {
+        let node = |id: &str, role: &str| UiNode {
+            id: id.into(), role: role.into(), name: "Item".into(), is_enabled: true, actions: vec![UiAction::Invoke], ..Default::default()
+        };
+        let snap = UiSnapshot { nodes: vec![node("e1", "item"), node("e2", "edit")], ..Default::default() };
+        assert_eq!(snap.find_node(None, Some("Item")).unwrap().id, "e1");
+        assert_eq!(snap.find_field(None, Some("item")).unwrap().id, "e2");
+        assert_eq!(snap.find_field(Some("e1"), None).unwrap().id, "e1");
     }
 
     #[test]

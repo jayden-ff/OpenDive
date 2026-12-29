@@ -88,6 +88,17 @@ enum Commands {
         #[arg(long)]
         trace_out: Option<String>,
     },
+    /// Hear a sentence word by word, as if it was spoken, and show when each action started
+    Speak {
+        text: String,
+        /// How fast to speak. Normal speech is 130 to 170 words per minute
+        #[arg(long, default_value_t = 150)]
+        words_per_minute: u64,
+        #[arg(long)]
+        provider: Option<String>,
+        #[arg(long)]
+        model: Option<String>,
+    },
     /// Inspect foreground window accessibility DOM + estimated token count
     UiaDump {
         #[arg(long, default_value_t = 60)]
@@ -283,6 +294,8 @@ fn main() -> Result<()> {
             steer_delay_ms,
             trace_out,
         )),
+        Commands::Speak { text, words_per_minute, provider, model } =>
+            run_desktop_task(&rt, speak(text, words_per_minute, provider, model)),
         Commands::UiaDump { max_nodes } => rt.block_on(run_uia_dump(max_nodes)),
         Commands::Providers { discover } => rt.block_on(run_providers_probe(discover)),
         Commands::TestStt { wav, model } => run_test_stt(wav, model),
@@ -475,6 +488,8 @@ fn run_gui(rt: tokio::runtime::Runtime, start_in_background: bool) -> Result<()>
         executor = executor.with_uia_signal(w.change_signal());
     }
     let voice_hub = hub.clone();
+    #[cfg(not(target_os = "linux"))]
+    let voice_hub = voice_hub.with_short_pause(opendive_agent::chain::is_complete);
     #[cfg(target_os = "linux")]
     let voice_hub = voice_hub
         .with_short_pause(opendive_agent::controller::short_navigation_request)
@@ -903,6 +918,81 @@ async fn run_cli_task(
     providers.shutdown_all().await;
     anyhow::ensure!(outcome.success, "{}", outcome.summary);
     Ok(())
+}
+
+/// The recognizer needs about this long until a spoken word arrives as text.
+const RECOGNITION_MS: u64 = 300;
+
+async fn speak(text: String, words_per_minute: u64, provider: Option<String>, model: Option<String>) -> Result<()> {
+    let mut cfg = AppConfig::load();
+    if let Some(p) = provider.and_then(|s| ProviderKind::from_id(&s)) {
+        cfg.provider = p;
+    }
+    if let Some(m) = model {
+        cfg.model = m;
+    }
+    if cfg.model.trim().is_empty() {
+        cfg.model = "local".into();
+    }
+    let hub = SteeringHub::new();
+    let traces = TraceStore::new();
+    let uia = UiaEngine::start()?;
+    let providers = ProviderEngine::new();
+    let executor = ToolExecutor::new(uia, None, AppCatalog::new_indexed());
+    let harness = AgentHarness::new(providers.clone(), executor, traces.clone(), hub.clone());
+    let mut events = hub.subscribe();
+    let words: Vec<String> = text.split_whitespace().map(String::from).collect();
+    anyhow::ensure!(!words.is_empty(), "say something");
+    let gap = Duration::from_millis(60_000 / words_per_minute.clamp(30, 600));
+    let speech_end = gap * words.len() as u32;
+    let started = std::time::Instant::now();
+    let says = tokio::spawn({
+        let hub = hub.clone();
+        async move {
+            let mut steerer = opendive_voice::steerer::IncrementalWordSteerer::new(3);
+            for n in 1..=words.len() {
+                tokio::time::sleep_until((started + gap * n as u32 + Duration::from_millis(RECOGNITION_MS)).into()).await;
+                let heard = words[..n].join(" ");
+                while let (opendive_voice::steerer::SteerDecision::EmitPartial { full, delta, word_count, .. }, signal) =
+                    steerer.on_partial_adaptive(&heard, false)
+                {
+                    hub.send(SteerEvent::voice_partial(full, delta, word_count).in_session(1).in_utterance(1)
+                        .with_revision(steerer.revision()).with_signal(signal));
+                }
+            }
+            let full = words.join(" ");
+            let pause = if opendive_agent::chain::is_complete(&full) { 416 } else { 780 };
+            tokio::time::sleep_until((started + speech_end + Duration::from_millis(pause)).into()).await;
+            if let Some(end) = steerer.finalize_utterance(&full) {
+                let mut ev = if end.text_changed { SteerEvent::voice_final(end.full, end.word_count) }
+                    else { SteerEvent::utterance_end(end.full, end.word_count, end.revision) };
+                ev = ev.in_session(1).in_utterance(1).with_revision(end.revision);
+                hub.send(ev);
+            }
+        }
+    });
+    let first = loop {
+        let ev = events.recv().await?;
+        if ev.is_user_intent() && has_words(&ev) { break ev; }
+    };
+    let outcome = harness.run_with_events(first, cfg, None, None, &mut events).await?;
+    let _ = says.await;
+    println!("Speech ended after {} ms", speech_end.as_millis());
+    if let Some(run) = traces.get_run(&outcome.run_id) {
+        let origin = chrono::Utc::now() - chrono::Duration::from_std(started.elapsed()).unwrap_or_default();
+        for event in run.events.iter().filter(|e| matches!(e.kind, opendive_core::TraceEventKind::ToolCall | opendive_core::TraceEventKind::ToolResult | opendive_core::TraceEventKind::Error)) {
+            println!("{:>6} ms  {}  {}", (event.timestamp - origin).num_milliseconds(), event.title,
+                event.tool_args.as_ref().map(|a| a.to_string()).unwrap_or_default());
+        }
+    }
+    println!("Finished after {} ms: {}", started.elapsed().as_millis(), outcome.summary);
+    providers.shutdown_all().await;
+    anyhow::ensure!(outcome.success, "{}", outcome.summary);
+    Ok(())
+}
+
+fn has_words(ev: &SteerEvent) -> bool {
+    !ev.text.trim().is_empty()
 }
 
 async fn run_uia_dump(max_nodes: usize) -> Result<()> {

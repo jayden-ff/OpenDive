@@ -717,6 +717,9 @@ fn run_continuous_listening(
     let mut partials = PartialCapture { hub, event: None, prepared: false };
     let mut stream_active = false;
     let mut last_partial = String::new();
+    // The decode that produced `last_partial`, and whether its text was confirmed once.
+    let mut partial_decode = 0;
+    let mut partial_confirmed = false;
     let mut speech_frames = 0usize;
     let mut quiet_frames = 0usize;
     let mut exit_reason = ListenExit::Muted;
@@ -857,7 +860,12 @@ fn run_continuous_listening(
                 // D4.1 §2: Preserve trailing decoder boundary information BEFORE trimming!
                 let had_trailing_ws = text.ends_with(char::is_whitespace);
                 let trimmed = text.trim();
-                if !trimmed.is_empty() && trimmed != last_partial {
+                // "Öffne den Rechner" heard twice in a row is complete, even without a pause after it.
+                let confirmed = !cfg!(target_os = "linux") && !partial_confirmed && !trimmed.is_empty() && trimmed == last_partial
+                    && stt.decodes().map_or(quiet_frames == 8, |n| n > partial_decode);
+                if !trimmed.is_empty() && (trimmed != last_partial || confirmed) {
+                    partial_confirmed = confirmed;
+                    partial_decode = stt.decodes().unwrap_or(0);
                     #[cfg(target_os = "linux")]
                     let previous = std::mem::take(&mut last_partial);
                     last_partial = trimmed.to_string();
@@ -1023,8 +1031,10 @@ fn run_continuous_listening(
                 && !steerer.has_started() && stt.decoded_through_pause()
                 && !crate::audience::side_conversation(&last_partial)
                 && hub.accepts_short_pause(&last_partial);
+            // A request that needs no model is complete after a short pause. More words simply follow it.
             #[cfg(not(target_os = "linux"))]
-            let navigation_done = false;
+            let navigation_done = quiet_frames == 13 && silence_limit == 780 / 32
+                && !confirm_intercept.load(Ordering::Relaxed) && hub.accepts_short_pause(&last_partial);
             let vad_done = ended || quiet_frames >= silence_limit || navigation_done;
             let max_len = speech_frames >= 900;
             if vad_done || max_len {

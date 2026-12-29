@@ -150,7 +150,7 @@ impl IncrementalWordSteerer {
                 let words: Vec<String> = trimmed.split_whitespace().map(|s| s.to_string()).collect();
                 let agreed_twice = !words.is_empty()
                     && normalized_tokens_eq(&words, &self.prev_hypothesis_words);
-                if (has_boundary || agreed_twice) && words.len() >= 2 && words.len() < self.stride {
+                if (has_boundary || agreed_twice) && words.len() >= 2 {
                     self.prev_hypothesis_words = words.clone();
                     self.stable_prefix_words = words.clone();
                     self.last_steered_words = words.clone();
@@ -264,7 +264,8 @@ impl IncrementalWordSteerer {
         // If two successive hypotheses agreed verbatim on the full token list, treat the final
         // token as closed too (D4.1 §2).
         let has_boundary = raw_text.ends_with(char::is_whitespace)
-            || raw_text.ends_with(['.', '!', '?', ',']);
+            || raw_text.ends_with(['.', '!', '?', ','])
+            || (!require_word_boundary && ends_instruction(&all_words));
         let hold_trailing = !has_boundary && (require_word_boundary || !prev_hyp_eq);
         let complete_words: &[String] = if hold_trailing {
             if all_words.len() <= 1 {
@@ -301,8 +302,18 @@ impl IncrementalWordSteerer {
             }
         }
 
+        // "Öffne YouTube und": the first instruction is complete, so don't wait for more words.
+        let closes = complete_words.len() > prev_len && ends_instruction(complete_words)
+            && (self.has_started || has_actionable_starter(&complete_words[..complete_words.len() - 1]));
         if complete_words.len() < prev_len + self.stride {
-            return SteerDecision::None;
+            if !closes {
+                return SteerDecision::None;
+            }
+            let (full, delta) = (complete_words.join(" "), complete_words[prev_len..].join(" "));
+            let is_initial = !self.has_started;
+            self.last_steered_words = complete_words.to_vec();
+            self.has_started = true;
+            return SteerDecision::EmitPartial { full, delta, word_count: self.last_steered_words.len(), is_initial };
         }
 
         // Nemotron often releases 2–5 words at once. Keep the stride anchored
@@ -388,6 +399,11 @@ impl IncrementalWordSteerer {
             is_initial: fin.is_initial,
         }
     }
+}
+
+/// Whether the last word links to another instruction.
+fn ends_instruction(words: &[String]) -> bool {
+    words.len() > 1 && words.last().is_some_and(|w| matches!(norm_token(w).as_str(), "und" | "dann" | "danach" | "and" | "then"))
 }
 
 fn norm_token(w: &str) -> String {
@@ -792,6 +808,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn german_instructions_are_passed_on_as_soon_as_they_end() {
+        let mut steerer = IncrementalWordSteerer::new(3);
+        let mut heard = |text: &str| match steerer.on_partial_adaptive(text, false).0 {
+            SteerDecision::EmitPartial { full, .. } => Some(full),
+            _ => None,
+        };
+        assert_eq!(heard("Öffne"), None);
+        assert_eq!(heard("Öffne YouTube"), None);
+        assert_eq!(heard("Öffne YouTube und").as_deref(), Some("Öffne YouTube und"));
+        assert_eq!(heard("Öffne YouTube und such"), None);
+        let mut steerer = IncrementalWordSteerer::new(3);
+        assert!(matches!(steerer.on_partial_adaptive("Öffne den Rechner", false).0, SteerDecision::None));
+        // The same words once more: nothing was added, so it can start before the pause.
+        assert!(matches!(steerer.on_partial_adaptive("Öffne den Rechner", false).0, SteerDecision::EmitPartial { full, .. } if full == "Öffne den Rechner"));
+    }
+
+    #[test]
     fn app_commands_do_not_start_a_task_while_they_are_spoken() {
         let mut steerer = IncrementalWordSteerer::new(3);
         for text in ["Could you ask the app to", "Could you ask the app to stop listening and hide the notch."] {
@@ -833,7 +866,7 @@ mod tests {
             d,
             SteerDecision::EmitPartial {
                 is_initial: true,
-                word_count: 5,
+                word_count: 6,
                 ..
             }
         ));
@@ -871,10 +904,9 @@ mod tests {
         let mut s = IncrementalWordSteerer::new(3);
         assert_eq!(s.on_partial("open", false), SteerDecision::None);
         assert_eq!(s.on_partial("open youtube", false), SteerDecision::None);
-        // Without trailing word/punctuation, "and" may still be a subword stem -> waits for next token
-        assert_eq!(s.on_partial("open youtube and", false), SteerDecision::None);
-
-        let d1 = s.on_partial("open youtube and go", false);
+        // "and" ends the first instruction, so it starts without waiting for the next word. Should the
+        // recognizer correct the word later, the next partial says so.
+        let d1 = s.on_partial("open youtube and", false);
         assert_eq!(
             d1,
             SteerDecision::EmitPartial {
@@ -885,6 +917,7 @@ mod tests {
             }
         );
 
+        assert_eq!(s.on_partial("open youtube and go", false), SteerDecision::None);
         assert_eq!(s.on_partial("open youtube and go to", false), SteerDecision::None);
         assert_eq!(s.on_partial("open youtube and go to mrbeast", false), SteerDecision::None);
 

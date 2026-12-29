@@ -229,6 +229,8 @@ impl SttModelFamily {
         }
     }
 
+    const FASTEST_CADENCE: usize = 3_840; // 240ms @ 16kHz
+
     fn uses_cohere_tail(self) -> bool {
         cfg!(target_os = "linux") && self == Self::CohereTranscribe2
     }
@@ -243,10 +245,13 @@ impl SttModelFamily {
         } else {
             16_000 // 1000ms @ 16kHz
         };
+        let cost = (last_decode.as_secs_f64() * 1.5 * 16_000.0) as usize;
+        // A fast computer can listen more often, so an instruction is heard while the next one is spoken.
+        let cadence = if cost == 0 { base } else { cost.max(Self::FASTEST_CADENCE).min(base) };
         if matches!(self, Self::ParakeetUltra | Self::Qwen3Asr | Self::WhisperUrdu) || self.uses_cohere_tail() {
-            base.max((last_decode.as_secs_f64() * 1.5 * 16_000.0) as usize)
+            cadence.max(cost)
         } else {
-            base
+            cadence
         }
     }
 }
@@ -322,6 +327,8 @@ struct MoonshineWindowedStream {
     last_voiced_end: usize,
     last_decoded_len: usize,
     last_decode: Duration,
+    /// Goes up with every partial decode, also when the text stayed the same.
+    decodes: u64,
 }
 
 impl MoonshineWindowedStream {
@@ -816,6 +823,7 @@ impl TranscribeEngine {
                 let started = Instant::now();
                 let decoded = self.run_oneshot(&pcm)?;
                 self.moonshine_window.last_decode = started.elapsed();
+                self.moonshine_window.decodes += 1;
                 self.moonshine_window.active_text = decoded;
                 self.moonshine_window.last_decoded_len = cur_len;
             }
@@ -848,6 +856,11 @@ impl TranscribeEngine {
         self.model_family == SttModelFamily::CohereTranscribe2
             && (w.has_decoded_tail(self.model_family)
                 || (w.window_pcm.is_empty() && !w.committed.is_empty()))
+    }
+
+    /// Number of partial decodes so far, or `None` for models that stream by themselves.
+    pub(crate) fn decodes(&self) -> Option<u64> {
+        self.uses_windowed_run().then_some(self.moonshine_window.decodes)
     }
 
     pub fn finalize(&mut self) -> Result<String> {
@@ -1058,7 +1071,8 @@ mod tests {
         let (fast, slow) = (Duration::from_millis(100), Duration::from_secs(1));
         for family in [SttModelFamily::Qwen3Asr, SttModelFamily::CohereTranscribe2, SttModelFamily::MoonshineStreaming] {
             for (window, expected) in [(48_000, 6_720), (80_000, 11_200), (80_001, 16_000)] {
-                assert_eq!(family.decode_cadence(window, fast), expected, "{family:?}");
+                assert_eq!(family.decode_cadence(window, Duration::ZERO), expected, "{family:?}");
+                assert_eq!(family.decode_cadence(window, fast), 3_840, "{family:?}");
             }
         }
         assert_eq!(SttModelFamily::Qwen3Asr.decode_cadence(48_000, slow), 24_000);

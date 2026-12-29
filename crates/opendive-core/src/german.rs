@@ -285,6 +285,38 @@ pub fn command(raw: &str) -> Option<String> {
     (words(&address).join(" ") == rest).then(|| format!("open {address}"))
 }
 
+/// "Öffne Obsidian", "Mach Obsidian auf" or "Kannst du Obsidian öffnen" -> "open Obsidian". The name
+/// is unknown here, so the caller must check that such an app or site exists.
+pub fn open_request(raw: &str) -> Option<String> {
+    let clean = raw.trim().trim_end_matches(['.', '!', '?', ',', '…']);
+    let mut rest: Vec<&str> = clean.split_whitespace().collect();
+    let is = |w: Option<&&str>, any: &[&str]| w.is_some_and(|w| any.contains(&fold(w.trim_matches(',')).as_str()));
+    while is(rest.first(), &["bitte", "kannst", "konntest", "du", "mal", "mir", "ok", "okay", "hey"]) {
+        rest.remove(0);
+    }
+    while is(rest.last(), &["bitte", "mal", "danke"]) {
+        rest.pop();
+    }
+    if is(rest.first(), &["offne", "starte"]) {
+        rest.remove(0);
+    } else if is(rest.last(), &["offnen", "starten", "aufmachen"]) {
+        rest.pop();
+    } else if is(rest.first(), &["mach", "mache", "ruf", "rufe"]) && is(rest.last(), &["auf"]) {
+        rest.remove(0);
+        rest.pop();
+    } else {
+        return None;
+    }
+    while is(rest.first(), &["den", "die", "das", "der", "meinen", "meine", "mein", "mal", "bitte", "mir", "app", "programm"]) {
+        rest.remove(0);
+    }
+    if rest.is_empty() {
+        return None;
+    }
+    let name = rest.join(" ");
+    Some(format!("open {}", target(&words(&fold(&name)).join(" ")).unwrap_or(&name)))
+}
+
 /// Whether the whole text stops, pauses or drops the task. "Ja" and "Passt" can be a dictated reply.
 pub fn is_control(raw: &str) -> bool {
     command(raw).is_some_and(|c| {

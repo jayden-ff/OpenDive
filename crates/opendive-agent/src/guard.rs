@@ -112,7 +112,7 @@ impl DocumentGuard {
         }
         let document = |n: &&UiNode| matches!(n.role.as_str(), "edit" | "doc") && n.rect.height() >= DOCUMENT_HEIGHT;
         let target = if has_target(args) {
-            now.find_node(args["id"].as_str(), args["name"].as_str())
+            now.find_field(args["id"].as_str(), args["name"].as_str())
         } else {
             now.nodes.iter().rfind(|n| n.has_focus && matches!(n.role.as_str(), "edit" | "doc" | "combo"))
                 .or_else(|| now.nodes.iter().find(document))

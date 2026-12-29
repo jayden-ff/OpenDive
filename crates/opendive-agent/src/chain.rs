@@ -1,0 +1,511 @@
+//! Runs the parts of a sentence that need no model, one after the other, while it is still being
+//! spoken: "Öffne YouTube | und such nach Katzenvideos | und dann öffne den Rechner".
+//!
+//! A part runs as soon as the next one has begun. What cannot be taken back or read in two ways
+//! (keys that edit, close or save) waits for the end of the sentence. Anything this file does not
+//! understand completely goes to the model, together with what has been done so far.
+
+use opendive_core::german::fold;
+use opendive_cursor::AppCatalog;
+use serde_json::{Value, json};
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Step {
+    /// The words this step came from, folded. Compared when the recognizer changes its mind.
+    pub clause: String,
+    pub tool: &'static str,
+    pub args: Value,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Next {
+    Run(Step),
+    /// The current part is not finished yet.
+    Wait,
+    /// The rest needs the model.
+    Planner,
+    Finished,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct Clause<'a> {
+    text: &'a str,
+    /// Another part follows, so no more words will be added to this one.
+    closed: bool,
+}
+
+const LINKS: &[&str] = &[
+    "und", "dann", "danach", "anschliesend", "anschliessend", "and", "then", "afterwards",
+];
+
+/// Words that start a new instruction after a link.
+const VERBS: &[&str] = &[
+    "offne", "starte", "such", "suche", "google", "googel", "googele", "schreib", "schreibe", "tippe", "tipp", "scroll",
+    "scrolle", "geh", "gehe", "mach", "mache", "klick", "klicke", "druck", "drucke", "schlies", "schliese", "schliess",
+    "schliesse", "ruf", "rufe", "spiel", "spiele", "rechne", "berechne", "lies", "zeig", "zeige", "schick", "schicke", "sende",
+    "speicher", "speichere", "losch", "losche", "kopier", "kopiere", "fug", "fuge", "stell", "stelle", "wechsel", "wechsle",
+    "minimiere", "maximiere", "lade", "erstell", "erstelle", "zeichne", "mal", "male", "fass", "fasse", "sag", "sage",
+    "markier", "markiere", "nimm", "wahl", "wahle", "gib", "trag", "trage", "antworte",
+    "open", "start", "launch", "search", "type", "write", "click", "press", "close", "go", "play", "calculate", "read",
+    "show", "send", "save", "delete", "copy", "paste", "switch", "minimize", "maximize", "make", "create", "draw", "tell",
+    "select", "pick", "reply", "find", "download", "put",
+];
+
+const NEGATIONS: &[&str] = &["nicht", "kein", "keine", "keinen", "nie", "not", "don't", "dont", "never", "no", "nein"];
+
+fn word(raw: &str) -> String {
+    fold(raw.trim_matches(|c: char| !c.is_alphanumeric()))
+}
+
+/// Byte ranges of the words in `text`.
+fn words(text: &str) -> Vec<(usize, usize)> {
+    text.split_whitespace()
+        .map(|w| {
+            let start = w.as_ptr() as usize - text.as_ptr() as usize;
+            (start, start + w.len())
+        })
+        .collect()
+}
+
+fn dictates(clause: &str) -> bool {
+    clause.split_whitespace().map(word).find(|w| w != "bitte")
+        .is_some_and(|w| matches!(w.as_str(), "schreib" | "schreibe" | "tippe" | "tipp" | "type" | "write"))
+}
+
+fn searches(clause: &str) -> bool {
+    clause.split_whitespace().map(word).find(|w| w != "bitte")
+        .is_some_and(|w| matches!(w.as_str(), "such" | "suche" | "search" | "google" | "googel" | "googele"))
+}
+
+fn split(text: &str, is_final: bool) -> Vec<Clause<'_>> {
+    let words = words(text);
+    let mut out: Vec<Clause> = Vec::new();
+    let mut start = 0;
+    let mut i = 0;
+    // "öffne YouTube, Spotify und den Rechner": the verb counts for the whole list.
+    let mut list = false;
+    while i < words.len() {
+        let first_link = i;
+        while i < words.len() && LINKS.contains(&word(&text[words[i].0..words[i].1]).as_str()) {
+            i += 1;
+        }
+        let linked = i > first_link;
+        let after_mark = first_link > 0 && text[..words[first_link - 1].1].ends_with([',', ';', '.', '!', '?', ':']);
+        if !linked && !after_mark {
+            i += 1;
+            continue;
+        }
+        let head = text[start..if first_link == 0 { 0 } else { words[first_link - 1].1 }]
+            .trim_end_matches([',', ';', '.', '!', '?', ' ']);
+        if head.is_empty() {
+            start = words.get(i).map_or(text.len(), |w| w.0);
+            i += usize::from(!linked);
+            continue;
+        }
+        let payload = dictates(head) || searches(head);
+        let listing = !payload && (opens(head) || list);
+        match words.get(i) {
+            Some(&(next, end)) => {
+                let first = word(&text[next..end]);
+                let begins = VERBS.contains(&first.as_str())
+                    || (listing && !matches!(first.as_str(), "bitte" | "danke" | "please" | "mal"))
+                    || (linked && ends_with_opening(&text[next..]));
+                if begins {
+                    out.push(Clause { text: head, closed: true });
+                    start = next;
+                    list = listing;
+                }
+                i += usize::from(!linked || begins);
+            }
+            // "Öffne YouTube und …": nothing can be added to YouTube any more. A search may go on after
+            // "und", but not after "und dann". Dictation can always go on.
+            None if !is_final && (!payload || (searches(head) && words[first_link..i].iter()
+                .any(|w| !matches!(word(&text[w.0..w.1]).as_str(), "und" | "and")))) => {
+                out.push(Clause { text: head, closed: true });
+                start = text.len();
+            }
+            None => {}
+        }
+    }
+    let tail = text[start..].trim();
+    let rest = tail.trim_end_matches([',', ';', ' ']);
+    if !rest.is_empty() {
+        // "Öffne YouTube," goes on with something else.
+        let closed = is_final || (rest.len() < tail.len() && (list || opens(rest)));
+        out.push(Clause { text: rest, closed });
+    }
+    out
+}
+
+fn opens(clause: &str) -> bool {
+    clause.split_whitespace().map(word).find(|w| w != "bitte" && w != "please")
+        .is_some_and(|w| matches!(w.as_str(), "offne" | "starte" | "open" | "launch" | "start"))
+}
+
+fn strip_words<'a>(text: &'a str, prefixes: &[&str]) -> Option<&'a str> {
+    prefixes.iter().find_map(|p| {
+        let count = p.split_whitespace().count();
+        let found = words(text);
+        let matches = found.len() > count
+            && p.split_whitespace().zip(&found).all(|(want, &(a, b))| word(&text[a..b]) == want);
+        matches.then(|| &text[found[count].0..])
+    })
+}
+
+fn strip_end<'a>(text: &'a str, suffixes: &[&str]) -> Option<&'a str> {
+    suffixes.iter().find_map(|s| {
+        let want: Vec<&str> = s.split_whitespace().collect();
+        let found = words(text);
+        let at = found.len().checked_sub(want.len()).filter(|&n| n > 0)?;
+        want.iter().zip(&found[at..]).all(|(w, &(a, b))| word(&text[a..b]) == *w)
+            .then(|| text[..found[at - 1].1].trim_end_matches(','))
+    })
+}
+
+const SITES: &[(&str, &str, &str)] = &[
+    ("youtube", "youtube.com", "https://www.youtube.com/results?search_query="),
+    ("google", "google.com", "https://www.google.com/search?q="),
+    ("wikipedia", "wikipedia.org", "https://de.wikipedia.org/w/index.php?search="),
+    ("amazon", "amazon.", "https://www.amazon.de/s?k="),
+    ("github", "github.com", "https://github.com/search?q="),
+    ("google maps", "maps.google.com", "https://www.google.com/maps/search/"),
+];
+
+fn search_address(site: &str, query: &str, german: bool) -> Option<String> {
+    let base = SITES.iter().find(|s| s.0 == site)?.2;
+    let base = if german { base.to_string() } else { base.replace("//de.", "//en.").replace("amazon.de", "amazon.com") };
+    Some(format!("{base}{}", crate::local::encode_query_param(query)))
+}
+
+fn search(clause: &str, previous: Option<&Step>) -> Option<Value> {
+    let (rest, german) = strip_words(clause, &["such mal", "such bitte", "suche bitte", "such", "suche"]).map(|r| (r, true))
+        .or_else(|| strip_words(clause, &["google nach", "googel nach", "googele nach", "googel", "googele"]).map(|r| (r, true)))
+        .or_else(|| strip_words(clause, &["search"]).map(|r| (r, false)))
+        .or_else(|| strip_words(clause, &["google"]).map(|r| (r, false)))?;
+    let googles = word(clause.split_whitespace().next()?).starts_with("goog");
+    let mut site = googles.then_some("google");
+    let mut query = rest;
+    for &(name, ..) in SITES {
+        let (front, back) = (
+            [format!("auf {name} nach"), format!("bei {name} nach"), format!("in {name} nach"), format!("{name} for"), format!("on {name} for")],
+            [format!("auf {name}"), format!("bei {name}"), format!("on {name}")],
+        );
+        if let Some(q) = strip_words(rest, &front.each_ref().map(String::as_str))
+            .or_else(|| strip_end(rest, &back.each_ref().map(String::as_str)))
+        {
+            site = Some(name);
+            query = q;
+            // "google maps" also ends like "google".
+            if name != "google" { break; }
+        }
+    }
+    if site.is_none() {
+        if let Some(q) = strip_words(rest, &["im internet nach", "im netz nach", "im web nach", "online nach", "the web for", "online for"])
+            .or_else(|| strip_end(rest, &["im internet", "im netz", "im web", "online"]))
+        {
+            site = Some("google");
+            query = q;
+        }
+    }
+    let query = strip_words(query, &["nach", "for"]).unwrap_or(query);
+    if matches!(word(query).as_str(), "nach" | "for" | "mal" | "bitte") {
+        return None;
+    }
+    let site = match site {
+        Some(s) => s,
+        // A bare "such nach …" belongs to what was just opened.
+        None => {
+            let previous = previous?;
+            let place = previous.args["url"].as_str().or(previous.args["fallback_url"].as_str()).unwrap_or("");
+            SITES.iter().rev().find(|s| place.contains(s.1)).map(|s| s.0)?
+        }
+    };
+    let query = query.trim().trim_matches(['"', '„', '“', '”', '\'', '.', '!', '?']).trim();
+    (query.chars().count() >= 2).then(|| ())?;
+    Some(json!({"url": search_address(site, query, german)?}))
+}
+
+/// Words that ask for something to be written instead of dictating it.
+const COMPOSES: &[&str] = &[
+    "ein", "eine", "einen", "einem", "einer", "den", "die", "das", "dem", "der", "mir", "uns", "ihm", "ihr", "was", "etwas", "uber",
+    "an", "auf", "in", "zu", "kurz", "deine", "deinen", "dein", "meine", "meinen", "mein", "alles", "alle", "jeweils",
+    "a", "an", "the", "me", "about", "something", "to", "some", "my", "your", "zwei", "drei", "vier", "funf", "zehn", "two", "three",
+    "five", "ten",
+];
+
+fn dictation(clause: &str) -> Option<String> {
+    let rest = strip_words(clause, &["schreib bitte", "schreibe bitte", "schreib", "schreibe", "tippe bitte", "tippe", "tipp", "type", "write"])?;
+    let quoted = rest.trim_end_matches(['.', '!']).trim();
+    if let Some(inner) = [('"', '"'), ('„', '“'), ('„', '”'), ('“', '”')].iter()
+        .find_map(|&(a, b)| quoted.strip_prefix(a)?.strip_suffix(b))
+    {
+        return (!inner.trim().is_empty()).then(|| inner.to_string());
+    }
+    let rest = strip_end(rest, &["da rein", "dort rein", "rein", "hinein"]).unwrap_or(rest);
+    let first = word(rest.split_whitespace().next()?);
+    if COMPOSES.contains(&first.as_str()) || first.is_empty() || first.starts_with(|c: char| c.is_ascii_digit()) {
+        return None;
+    }
+    // The recognizer ends every sentence with a full stop. Keep it only between sentences.
+    let body = rest.trim();
+    let body = body.strip_suffix('.').filter(|b| !b.contains(['.', '!', '?'])).unwrap_or(body);
+    (!body.is_empty()).then(|| body.to_string())
+}
+
+/// "128 mal 46" as keys for the calculator.
+fn sum(clause: &str) -> Option<String> {
+    let rest = strip_words(clause, &["rechne bitte", "rechne mal", "rechne", "berechne", "calculate", "gib ein", "tippe", "type"])?;
+    let rest = strip_end(rest, &["aus", "ein"]).unwrap_or(rest);
+    let mut keys = String::new();
+    let mut wants_number = true;
+    let mut parts = rest.split_whitespace().peekable();
+    while let Some(part) = parts.next() {
+        let clean = part.trim_end_matches(['.', '?', '!', '=']);
+        if clean.is_empty() { continue; }
+        let mut token = String::new();
+        for c in clean.chars() {
+            token.push(match c { '×' | '·' => '*', '÷' | ':' => '/', '−' | '–' => '-', c => c });
+        }
+        if wants_number {
+            // "12*3" may arrive as one word.
+            let valid = token.starts_with(|c: char| c.is_ascii_digit()) && token.ends_with(|c: char| c.is_ascii_digit())
+                && token.chars().all(|c| c.is_ascii_digit() || matches!(c, ',' | '.' | '*' | '/' | '-' | '+' | 'x'));
+            if !valid { return None; }
+            keys.push_str(&token.replace('x', "*"));
+            wants_number = false;
+        } else {
+            keys.push(match word(&token).as_str() {
+                "mal" | "x" | "times" => '*',
+                "plus" | "und" => '+',
+                "minus" => '-',
+                "durch" => '/',
+                "geteilt" | "divided" => {
+                    parts.next().filter(|w| matches!(word(w).as_str(), "durch" | "by"))?;
+                    '/'
+                }
+                _ => match token.as_str() { "*" => '*', "+" => '+', "-" => '-', "/" => '/', _ => return None },
+            });
+            wants_number = true;
+        }
+    }
+    (!wants_number && keys.contains(['*', '+', '-', '/'])).then_some(keys)
+}
+
+fn is_app(step: Option<&Step>, names: &[&str]) -> bool {
+    step.is_some_and(|s| s.tool == "open_app"
+        && s.args["app"].as_str().is_some_and(|a| names.contains(&a.to_lowercase().as_str())))
+}
+
+/// `ended` when no more words can be added to the clause.
+fn compile(clause: &str, ended: bool, is_final: bool, previous: Option<&Step>, apps: Option<&AppCatalog>) -> Option<Step> {
+    if clause.split_whitespace().any(|w| NEGATIONS.contains(&word(w).as_str())) {
+        return None;
+    }
+    let make = |tool, args| Some(Step { clause: fold(clause), tool, args });
+    if ended {
+        if is_app(previous, &["calculator", "calc"]) {
+            if let Some(keys) = sum(clause) {
+                return make("type_text", json!({"text": keys, "press_enter": true}));
+            }
+        }
+        if let Some(args) = search(clause, previous) {
+            return make("open_url", args);
+        }
+        if is_app(previous, &["notepad"]) {
+            if let Some(text) = dictation(clause) {
+                return make("type_text", json!({"text": text}));
+            }
+        }
+    }
+    if dictates(clause) || searches(clause) {
+        return None;
+    }
+    let loose = opendive_core::german::open_request(clause).filter(|_| ended);
+    let named = previous.filter(|p| ended && matches!(p.tool, "open_app" | "open_url" | "switch_tab"))
+        .map(|_| format!("öffne {clause}"));
+    let (tool, args) = crate::local::launch_with_catalog_state(clause, ended, apps)
+        .or_else(|| crate::local::launch_with_catalog_state(&loose?, true, apps))
+        .or_else(|| {
+            let named = named?;
+            crate::local::launch_with_catalog_state(&named, true, apps)
+                .or_else(|| crate::local::launch_with_catalog_state(&opendive_core::german::open_request(&named)?, true, apps))
+        })?;
+    // Keys that change something need the whole sentence: "… und schließ den Tab … nicht".
+    if !is_final && !moves_only(tool, &args) {
+        return None;
+    }
+    make(tool, args)
+}
+
+fn moves_only(tool: &str, args: &Value) -> bool {
+    match tool {
+        "open_app" | "open_url" | "open_path" | "switch_tab" | "scroll" => true,
+        "window_control" => matches!(args["action"].as_str(), Some("focus" | "minimize" | "maximize")),
+        "hotkey" => matches!(args["keys"].as_str(), Some("alt+left" | "alt+right" | "cmd+[" | "cmd+]" | "ctrl+tab" | "ctrl+shift+tab"
+            | "ctrl+t" | "cmd+t" | "home" | "end" | "pagedown" | "pageup" | "ctrl++" | "ctrl+-" | "ctrl+0" | "ctrl+f"
+            | "volume_up" | "volume_down" | "media_next" | "media_prev")),
+        _ => false,
+    }
+}
+
+/// "dann den Rechner öffnen": the verb comes last.
+fn ends_with_opening(rest: &str) -> bool {
+    let first = rest.split_whitespace().next().map(word).unwrap_or_default();
+    matches!(first.as_str(), "den" | "die" | "das" | "der")
+        && rest.split_whitespace().take(5).any(|w| matches!(word(w).as_str(), "offnen" | "starten" | "aufmachen"))
+}
+
+/// The next thing to do, given the steps already done for this sentence.
+pub fn next(text: &str, is_final: bool, done: &[Step], apps: Option<&AppCatalog>) -> Next {
+    let clauses = split(text, is_final);
+    // A changed beginning means the recognizer corrected a part that has already run.
+    if done.len() > clauses.len() || done.iter().zip(&clauses).any(|(d, c)| d.clause != fold(c.text)) {
+        return if is_final { Next::Planner } else { Next::Wait };
+    }
+    let Some(clause) = clauses.get(done.len()) else {
+        return if is_final { Next::Finished } else { Next::Wait };
+    };
+    let previous = done.last();
+    if let Some(step) = compile(clause.text, clause.closed, is_final, previous, apps) {
+        if step.tool == "type_text" && !is_final {
+            // Dictated text may contain "und dann". Type it once the next part is clearly an instruction.
+            let follows = clauses.get(done.len() + 1).is_some_and(|c| compile(c.text, c.closed, is_final, Some(&step), apps).is_some());
+            if !follows { return Next::Wait; }
+        }
+        return Next::Run(step);
+    }
+    if is_final {
+        return Next::Planner;
+    }
+    let could_be_ours = compile(clause.text, true, true, previous, apps).is_some()
+        || clause.text.split_whitespace().count() < 2
+        || dictates(clause.text) || searches(clause.text) || opens(clause.text) || sum_begins(clause.text);
+    if could_be_ours && (!clause.closed || compile(clause.text, true, true, previous, apps).is_some()) { Next::Wait } else { Next::Planner }
+}
+
+fn sum_begins(clause: &str) -> bool {
+    clause.split_whitespace().next().map(word).is_some_and(|w| matches!(w.as_str(), "rechne" | "berechne" | "calculate"))
+}
+
+/// Whether the sentence has several parts and the first can start without a model.
+pub fn begins(text: &str, is_final: bool, apps: Option<&AppCatalog>) -> bool {
+    split(text, is_final).first().is_some_and(|c| c.closed) && matches!(next(text, is_final, &[], apps), Next::Run(_))
+}
+
+/// Whether every part can run without a model, so a short pause is enough to end the sentence.
+pub fn is_complete(text: &str) -> bool {
+    let mut done = Vec::new();
+    loop {
+        match next(text, true, &done, None) {
+            Next::Run(step) => done.push(step),
+            Next::Finished => return !done.is_empty() && !opendive_core::german::may_continue(text),
+            _ => return false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Speaks `text` word by word and returns each action with the number of words heard by then.
+    fn speak(text: &str) -> (Vec<(usize, String)>, Next) {
+        let all: Vec<&str> = text.split_whitespace().collect();
+        let mut done: Vec<Step> = Vec::new();
+        let mut log = Vec::new();
+        for n in 1..=all.len() + 1 {
+            let heard = all[..n.min(all.len())].join(" ");
+            let is_final = n > all.len();
+            loop {
+                match next(&heard, is_final, &done, None) {
+                    Next::Run(step) => {
+                        let what = ["url", "fallback_url", "app", "text", "keys", "direction", "path", "title"].iter()
+                            .find_map(|k| step.args[*k].as_str()).unwrap_or("").to_string();
+                        log.push((n, what));
+                        done.push(step);
+                    }
+                    other if is_final => return (log, other),
+                    _ => break,
+                }
+            }
+        }
+        unreachable!()
+    }
+
+    fn actions(text: &str) -> Vec<String> {
+        let (log, end) = speak(text);
+        assert_eq!(end, Next::Finished, "{text}: {log:?}");
+        log.into_iter().map(|(_, a)| a).collect()
+    }
+
+    #[test]
+    fn german_parts_run_while_the_sentence_goes_on() {
+        let text = "Öffne YouTube und such nach süßen Katzen und dann öffne den Rechner und rechne 128 mal 46";
+        let (log, end) = speak(text);
+        assert_eq!(end, Next::Finished);
+        assert_eq!(log, [
+            (2, "https://www.youtube.com/".into()),
+            (9, "https://www.youtube.com/results?search_query=s%C3%BC%C3%9Fen+Katzen".into()),
+            (12, "calculator".into()),
+            (18, "128*46".to_string()),
+        ]);
+    }
+
+    #[test]
+    fn english_and_other_word_orders_work_too() {
+        assert_eq!(actions("open calculator and calculate 12 times 3"), ["calculator", "12*3"]);
+        assert_eq!(actions("Mach YouTube auf und scroll runter"), ["https://www.youtube.com/", "down"]);
+        assert_eq!(actions("Kannst du bitte YouTube öffnen und dann den Rechner öffnen"), ["https://www.youtube.com/", "calculator"]);
+        assert_eq!(actions("Öffne YouTube, Spotify und den Rechner").len(), 3);
+        assert_eq!(actions("such auf Wikipedia nach Berlin und öffne YouTube")[0], "https://de.wikipedia.org/w/index.php?search=Berlin");
+        assert_eq!(actions("such nach Hund und Katze auf Google Maps und öffne YouTube")[0], "https://www.google.com/maps/search/Hund+und+Katze");
+    }
+
+    #[test]
+    fn dictation_keeps_its_words_and_waits_for_a_clear_end() {
+        let (log, end) = speak("Öffne den Editor und schreib Hallo Welt und viele Grüße.");
+        assert_eq!(end, Next::Finished);
+        assert_eq!(log, [(3, "notepad".into()), (11, "Hallo Welt und viele Grüße".to_string())]);
+        let (log, _) = speak("Öffne den Editor und schreib Hallo Welt und dann öffne YouTube");
+        assert_eq!(log[1], (11, "Hallo Welt".into()));
+    }
+
+    #[test]
+    fn real_work_goes_to_the_model_after_the_known_start() {
+        for text in [
+            "Öffne den Editor und schreib einen Aufsatz über Berlin",
+            "Öffne den Editor und schreib mir drei Ideen",
+            "Öffne Gmail und schick Anna eine Nachricht",
+            "Öffne YouTube und klick auf das erste Video",
+            "Öffne YouTube und öffne nicht den Rechner",
+        ] {
+            let (log, end) = speak(text);
+            assert_eq!(end, Next::Planner, "{text}");
+            assert_eq!(log.len(), 1, "{text}");
+        }
+        assert!(!begins("Öffne nicht YouTube und warte", true, None));
+        assert!(!begins("schreib Anna und öffne YouTube", true, None), "typing needs a window this sentence opened");
+    }
+
+    #[test]
+    fn keys_that_change_something_wait_for_the_end() {
+        let (log, end) = speak("Öffne YouTube und schließ den Tab und scroll runter");
+        assert_eq!(end, Next::Finished);
+        assert_eq!(log.iter().map(|l| l.0).collect::<Vec<_>>(), [2, 10, 10]);
+    }
+
+    #[test]
+    fn a_corrected_beginning_is_not_run_again() {
+        let done = match next("Öffne YouTube und", false, &[], None) { Next::Run(s) => vec![s], other => panic!("{other:?}") };
+        assert_eq!(next("Öffne YouTube Music und", false, &done, None), Next::Wait);
+        assert_eq!(next("Öffne YouTube Music und spiel Jazz", true, &done, None), Next::Planner);
+    }
+
+    #[test]
+    fn short_pauses_need_a_complete_request() {
+        for yes in ["Öffne den Rechner", "Öffne YouTube und such nach Katzen", "scroll runter"] { assert!(is_complete(yes), "{yes}"); }
+        for no in ["Öffne den", "Öffne YouTube und such nach", "Öffne Einstellungen", "schreib eine Mail", "Öffne YouTube und klick"] {
+            assert!(!is_complete(no), "{no}");
+        }
+    }
+}

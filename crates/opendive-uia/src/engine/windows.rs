@@ -512,7 +512,9 @@ fn extract_node(elem: &IUIAutomationElement, idx: usize, win_rect: &Rect) -> Opt
         let value = if is_protected {
             None
         } else {
-            get_cached_string(elem, UIA_ValueValuePropertyId).filter(|s| !s.is_empty())
+            // An empty text field is worth knowing: it is safe to type into.
+            let field = matches!(role, "edit" | "doc") && actions.contains(&UiAction::Value);
+            get_cached_string(elem, UIA_ValueValuePropertyId).filter(|s| field || !s.is_empty())
         };
 
         let mut states = Vec::new();

@@ -475,7 +475,7 @@ pub fn verify_field_value(
     name: Option<&str>,
     expected: &str,
 ) -> VerificationCheck {
-    let Some(node) = snap.find_node(id, name) else {
+    let Some(node) = snap.find_field(id, name) else {
         return VerificationCheck::uncertain("Target input control is no longer visible in UIA.");
     };
     let want = expected.trim();

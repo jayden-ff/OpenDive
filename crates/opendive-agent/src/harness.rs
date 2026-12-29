@@ -17,7 +17,7 @@ use opendive_providers::{
     extract_decision, AgentDecision, ChatImage, PlannedStep, ProviderEngine, StreamParseEvent,
     StreamingActionParser, TurnDelta, TurnRequest,
 };
-use opendive_uia::UiSnapshot;
+use opendive_uia::{UiSnapshot, WindowInfo};
 use parking_lot::RwLock;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -477,7 +477,8 @@ impl AgentHarness {
         // Capture initial foreground (or pinned sandbox) UIA DOM (reusing fresh SessionPreparer cache!)
         // Race against `hub.cancelled()` so pressing Stop during a heavy browser UIA scan aborts in <1ms!
         let mut last_snap: Option<UiSnapshot> = match pinned_hwnd {
-            None if crate::local::early_launch(&input, Some(&self.executor.apps)).is_some() => {
+            None if crate::local::early_launch(&input, Some(&self.executor.apps)).is_some()
+                || crate::chain::begins(&input.text, input.is_final, Some(&self.executor.apps)) => {
                 self.preparer.fresh_snapshot(Duration::from_millis(350))
             }
             Some(hwnd) => {
@@ -1206,6 +1207,62 @@ impl AgentHarness {
                     self.apply_steer_event(&run_id, step, &ev, &mut input, &mut committed_prefix, &mut steer_notes);
                 }
             }
+            if round == 1 && pinned_hwnd.is_none() && last_action_report.is_empty() && pending.is_empty()
+                && !cfg.controller_observation_mode
+                && crate::chain::begins(&input.text, input.is_final, Some(&self.executor.apps))
+            {
+                let before_end = !input.is_final;
+                if !model_ready && !crate::chain::is_complete(&input.text) {
+                    self.warm_planner(&cfg);
+                }
+                let ran = self.run_chain(&run_id, step, &cfg, cancel_epoch, &mut exec_gate, &mut input,
+                    &mut committed_prefix, &mut steer_notes, steer_rx).await;
+                task_record.ingest_utterance(&input);
+                let count = ran.log.len();
+                local_actions_count += count;
+                total_actions_count += count;
+                task_actions_taken += count;
+                exec_total_ms += ran.action_ms;
+                if let Some(first) = ran.first_dispatch {
+                    first_dispatch_recorded = true;
+                    started_before_speech_end |= before_end;
+                    let ms = first.saturating_duration_since(started).as_millis() as u64;
+                    self.traces.update_metrics(&run_id, |m| {
+                        m.first_dispatch_ms.get_or_insert(ms);
+                        m.started_before_speech_end |= started_before_speech_end;
+                    });
+                }
+                recent_actions.extend(ran.log.iter().cloned());
+                match ran.end {
+                    ChainEnd::Cancelled => continue 'planning,
+                    ChainEnd::Change(change) => {
+                        transition = Some(change);
+                        continue 'planning;
+                    }
+                    ChainEnd::Finished => {
+                        final_success = true;
+                        verification_state = VerificationState::Executed;
+                        final_quiet = true;
+                        final_summary = ran.log.join("\n");
+                        self.traces.push_event(&run_id, TraceEvent::new(step, TraceEventKind::RunCompleted,
+                            "Done", &final_summary).with_duration(started.elapsed().as_millis() as u64));
+                        break 'planning;
+                    }
+                    ChainEnd::Planner => {
+                        if count > 0 {
+                            last_action_report = format!(
+                                "These parts of the request were already carried out while the user was speaking:\n{}\nDo not repeat them. Continue with the rest of the request.",
+                                ran.log.join("\n"));
+                            tokio::select! {
+                                biased;
+                                _ = self.hub.cancelled() => continue 'planning,
+                                snap = self.executor.uia.snapshot_foreground(90) => last_snap = snap.ok(),
+                            }
+                            exec_gate.note_dom_refreshed();
+                        }
+                    }
+                }
+            }
             // Wait locally for a missing object instead of sending an incomplete drawing
             // prompt and burning model turns inspecting an unchanged window.
             while matches!(input.source, SteerSource::VoiceFinal | SteerSource::VoicePartial)
@@ -1519,8 +1576,12 @@ impl AgentHarness {
                 } else { (direct, false) };
                 #[cfg(not(target_os = "linux"))]
                 let jev_route = false;
+                // An action found without a model does not wait for one. The model gets ready meanwhile.
+                if !model_ready && direct.as_ref().is_some_and(|d| d.has_trailing_clause) {
+                    self.warm_planner(&cfg);
+                }
                 if !model_ready
-                    && (direct.is_some() || live_board
+                    && (live_board || jev_route
                         || crate::bot::requested(&input.text)
                         || crate::tictactoe::requested(&input.text))
                 {
@@ -1759,7 +1820,7 @@ impl AgentHarness {
                         action_cancel_generation: cancel_epoch,
                         current_cancel_generation: self.hub.cancel_epoch(),
                         action_dom_generation: exec_gate.dom_generation(),
-                        provider_ready: model_ready,
+                        provider_ready: model_ready || !jev_route,
                         tool,
                         args: &args,
                         bound_window: bound.as_ref(),
@@ -5964,6 +6025,209 @@ impl AgentHarness {
             SteerSource::SystemRecovery => {
                 notes.push(format!("[SYSTEM]: {}", ev.text));
             }
+        }
+    }
+}
+
+enum ChainEnd {
+    Finished,
+    Planner,
+    Cancelled,
+    Change(Change),
+}
+
+struct ChainRun {
+    log: Vec<String>,
+    action_ms: u64,
+    first_dispatch: Option<Instant>,
+    end: ChainEnd,
+}
+
+impl AgentHarness {
+    /// Carries out the parts of the sentence that need no model, while the rest is still being spoken.
+    #[allow(clippy::too_many_arguments)]
+    async fn run_chain(
+        &self, run_id: &str, step: usize, cfg: &AppConfig, cancel_epoch: u64, exec_gate: &mut ExecutionGate,
+        input: &mut SteerEvent, committed_prefix: &mut String, notes: &mut Vec<String>,
+        steer_rx: &mut tokio::sync::broadcast::Receiver<SteerEvent>,
+    ) -> ChainRun {
+        use crate::chain::{self, Next};
+        let mut done: Vec<chain::Step> = Vec::new();
+        let mut run = ChainRun { log: Vec::new(), action_ms: 0, first_dispatch: None, end: ChainEnd::Planner };
+        let mut before_open: Option<WindowInfo> = None;
+        run.end = 'chain: loop {
+            let mut heard = Vec::new();
+            while let Ok(ev) = steer_rx.try_recv() {
+                heard.push(ev);
+            }
+            if heard.is_empty() {
+                match chain::next(&input.text, input.is_final, &done, Some(&self.executor.apps)) {
+                    Next::Finished => break ChainEnd::Finished,
+                    Next::Planner => break ChainEnd::Planner,
+                    Next::Wait => match await_pending_speech_or_cancel(steer_rx, input, &self.hub, Duration::from_secs(4)).await {
+                        PendingSpeechWake::Cancelled => break ChainEnd::Cancelled,
+                        PendingSpeechWake::LostStream => break ChainEnd::Planner,
+                        PendingSpeechWake::Event(ev) => heard.push(ev),
+                    },
+                    Next::Run(next) => {
+                        let began = Instant::now();
+                        run.first_dispatch.get_or_insert(began);
+                        let result = tokio::select! {
+                            biased;
+                            _ = self.hub.cancelled() => {
+                                let _ = emergency_release_all_inputs();
+                                exec_gate.on_cancel();
+                                break ChainEnd::Cancelled;
+                            }
+                            result = self.chain_step(run_id, step, cfg, cancel_epoch, exec_gate, &next, done.last(), &mut before_open) => result,
+                        };
+                        let took = began.elapsed().as_millis() as u64;
+                        run.action_ms += took;
+                        match result {
+                            Ok(summary) => {
+                                let when = if input.is_final { "" } else { ", while speaking" };
+                                self.traces.push_event(run_id, TraceEvent::new(step, TraceEventKind::ToolResult,
+                                    format!("{summary}{when}"), &next.clause).with_duration(took));
+                                run.log.push(format!("{summary} ({took} ms{when})"));
+                                done.push(next);
+                            }
+                            Err(e) => {
+                                self.traces.push_event(run_id, TraceEvent::new(step, TraceEventKind::Error,
+                                    "Local action failed", e.to_string()).with_duration(took));
+                                run.log.push(format!("Not done: \"{}\" ({e})", next.clause));
+                                break ChainEnd::Planner;
+                            }
+                        }
+                    }
+                }
+            }
+            for ev in heard.into_iter().filter(SteerEvent::is_user_intent) {
+                if agenda::is_stale_revision(input, &ev) {
+                    continue;
+                }
+                if !ev.extends(input) {
+                    if let Some(change) = agenda::route(input, &ev) {
+                        self.hub.bump_intent_generation();
+                        break 'chain ChainEnd::Change(change);
+                    }
+                }
+                self.apply_steer_event(run_id, step, &ev, input, committed_prefix, notes);
+            }
+        };
+        run
+    }
+
+    /// Starts the model's session in the background, so it is ready when the first part is done.
+    fn warm_planner(&self, cfg: &AppConfig) {
+        let (providers, cfg) = (self.providers.clone(), cfg.clone());
+        tokio::spawn(async move {
+            let prompt = build_turn_system_prompt(&cfg, &cfg.model, cfg.reasoning_effort);
+            let _ = providers.warm_up_session(cfg.provider.clone(), &cfg.model, cfg.reasoning_effort, &prompt).await;
+        });
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn chain_step(
+        &self, run_id: &str, step: usize, cfg: &AppConfig, cancel_epoch: u64, exec_gate: &mut ExecutionGate,
+        next: &crate::chain::Step, previous: Option<&crate::chain::Step>, before_open: &mut Option<WindowInfo>,
+    ) -> anyhow::Result<String> {
+        let opens = matches!(next.tool, "open_app" | "open_url" | "open_path" | "switch_tab");
+        let mut snap = None;
+        if opens {
+            *before_open = self.executor.uia.foreground_window_info().await.ok();
+        } else if next.tool == "type_text" {
+            let app = previous.and_then(|p| p.args["app"].as_str()).unwrap_or("").to_lowercase();
+            snap = Some(self.ready_to_type(&app, cfg).await?);
+        } else if let Some(before) = before_open.take() {
+            // The program opened a moment ago must be in front before it is scrolled.
+            let since = Instant::now();
+            while since.elapsed() < Duration::from_millis(1500) {
+                if let Ok(now) = self.executor.uia.foreground_window_info().await {
+                    if now.hwnd != before.hwnd || now.title != before.title { break; }
+                }
+                tokio::time::sleep(Duration::from_millis(30)).await;
+            }
+        }
+        if next.tool == "scroll" && snap.is_none() {
+            snap = self.executor.uia.snapshot_foreground(90).await.ok();
+        }
+        if cfg.confirm_dialog_enabled && self.executor.approval_label(next.tool, &next.args, snap.as_ref()).is_some() {
+            anyhow::bail!("this needs a confirmation first");
+        }
+        let key = ActionKey { run_id: run_id.to_string(), plan_revision: exec_gate.next_plan_revision(), seq: 1 };
+        let verdict = exec_gate.check_and_commit(&DispatchCheck {
+            key, action_cancel_generation: cancel_epoch, current_cancel_generation: self.hub.cancel_epoch(),
+            action_dom_generation: exec_gate.dom_generation(),
+            // Nothing here comes from a model, so there is no reason to wait for one.
+            provider_ready: true,
+            tool: next.tool, args: &next.args, bound_window: None, current_window: None, consequential_authorized: false,
+        });
+        anyhow::ensure!(verdict == GateVerdict::Allow, "the action was not allowed");
+        {
+            let mut st = self.live_status.write();
+            st.begin_tool(next.tool, &next.args);
+            st.tool_history.push(format!("local · {}", next.tool));
+            if st.tool_history.len() > 10 { st.tool_history.remove(0); }
+        }
+        self.traces.push_event(run_id, TraceEvent::new(step, TraceEventKind::ToolCall,
+            format!("Local · {}", next.tool), "").with_tool(next.tool, next.args.clone()));
+        let action = self.executor.execute_observed(next.tool, &next.args, snap.as_ref(), cfg, false, Some(self.hub.clone())).await?;
+        anyhow::ensure!(!action.aborted_by_user, "stopped by the user");
+        exec_gate.note_dom_refreshed();
+        self.live_status.write().tool_text = format!("{} ({}ms)", action.summary, action.duration_ms);
+        Ok(action.summary)
+    }
+
+    /// Waits for the program this sentence opened, and finds an empty place in it. Never types anywhere else.
+    async fn ready_to_type(&self, app: &str, cfg: &AppConfig) -> anyhow::Result<UiSnapshot> {
+        let calculator = app.starts_with("calc");
+        let belongs = |w: &WindowInfo| {
+            let (process, title) = (w.process_name.to_lowercase(), w.title.to_lowercase());
+            if calculator {
+                process.contains("calc") || (process.contains("applicationframehost") && (title.contains("calc") || title.contains("rechner")))
+            } else {
+                process.contains("notepad")
+            }
+        };
+        let since = Instant::now();
+        let mut guard = crate::guard::DocumentGuard::default();
+        let type_args = serde_json::json!({"text": "a"});
+        let mut asked = false;
+        loop {
+            if let Ok(snap) = self.executor.uia.snapshot_foreground(90).await {
+                if belongs(&snap.window) {
+                    let key = |keys: &str| serde_json::json!({"keys": keys});
+                    if calculator {
+                        if snap.nodes.iter().filter(|n| n.role == "btn").count() >= 10 {
+                            // Clears a number that is still being entered.
+                            self.executor.execute_observed("hotkey", &key("escape"), Some(&snap), cfg, false, Some(self.hub.clone())).await?;
+                            return Ok(snap);
+                        }
+                    } else if snap.nodes.iter().any(|n| matches!(n.role.as_str(), "edit" | "doc") && n.has_focus) {
+                        match guard.check(None, &snap, "type_text", &type_args) {
+                            Ok(()) => return Ok(snap),
+                            Err(reason) if asked => anyhow::bail!("{reason}"),
+                            // An old document came up. Ask for a new one instead of changing it.
+                            Err(_) => {
+                                asked = true;
+                                let new = key("ctrl+n");
+                                let _ = guard.check(None, &snap, "hotkey", &new);
+                                self.executor.execute_observed("hotkey", &new, Some(&snap), cfg, false, Some(self.hub.clone())).await?;
+                                let old = snap.window;
+                                let wait = Instant::now();
+                                while wait.elapsed() < Duration::from_millis(1500) {
+                                    if let Ok(now) = self.executor.uia.foreground_window_info().await {
+                                        if now.hwnd != old.hwnd || now.title != old.title { break; }
+                                    }
+                                    tokio::time::sleep(Duration::from_millis(20)).await;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            anyhow::ensure!(since.elapsed() < Duration::from_secs(6), "the program did not get ready for typing");
+            tokio::time::sleep(Duration::from_millis(25)).await;
         }
     }
 }

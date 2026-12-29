@@ -206,13 +206,52 @@ def paint(c):
     c.look("paint-drawn")
 
 
+def speak(sentence, *extra):
+    done = subprocess.run([sys.argv[1], "speak", sentence, *extra], capture_output=True, text=True, encoding="utf-8", timeout=90)
+    say(f"--- speak: {sentence}\n{done.stdout}\n{done.stderr[-600:]}")
+    assert done.returncode == 0, done.stdout[-500:] + done.stderr[-300:]
+    return done.stdout
+
+
+def spoken_sum(c):
+    """Two programs' worth of work from one spoken sentence, with no model."""
+    out = speak("Öffne den Rechner und rechne 128 mal 46")
+    assert "while speaking" in out, out
+    time.sleep(0.5)
+    text = c.look("spoken-sum")
+    assert re.search(r"5[.,\s]?888", text), text[:900]
+
+
+def spoken_note(c):
+    """Dictate into Notepad. The document that is already open must stay as it is."""
+    path = os.path.join(WORK, "private.txt")
+    with open(path, "w") as f:
+        f.write("do not touch")
+    subprocess.Popen(["notepad", path])
+    time.sleep(2)
+    out = speak("Öffne den Editor und schreib Schöne Grüße aus Berlin")
+    assert "while speaking" in out, out
+    text = c.look("spoken-note")
+    assert "Schöne Grüße aus Berlin" in text and "do not touch" not in text, text[:900]
+    assert read(path) == "do not touch"
+
+
+def spoken_web(c):
+    """Open a site, search it and scroll, while the sentence goes on."""
+    out = speak("Öffne Wikipedia und such nach Berlin und dann scroll runter")
+    assert out.count("while speaking") >= 2, out
+    time.sleep(1)
+    text = c.look("spoken-web")
+    assert "Berlin" in text, text[:900]
+
+
 def main():
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 8123), Pages)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     c = Client(sys.argv[1])
     c.look("start")
     results = []
-    for test in (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint):
+    for test in (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web):
         start = time.time()
         try:
             test(c)

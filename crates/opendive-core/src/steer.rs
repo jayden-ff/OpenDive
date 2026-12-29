@@ -427,7 +427,6 @@ pub struct SteeringHub {
     paused_flag: Arc<AtomicBool>,
     #[cfg(target_os = "linux")]
     task_active: Arc<AtomicBool>,
-    #[cfg(target_os = "linux")]
     short_pause: Option<fn(&str) -> bool>,
     #[cfg(target_os = "linux")]
     early_navigation: Option<fn(&str) -> bool>,
@@ -453,7 +452,6 @@ impl SteeringHub {
             paused_flag: Arc::new(AtomicBool::new(false)),
             #[cfg(target_os = "linux")]
             task_active: Arc::new(AtomicBool::new(false)),
-            #[cfg(target_os = "linux")]
             short_pause: None,
             #[cfg(target_os = "linux")]
             early_navigation: None,
@@ -494,7 +492,6 @@ impl SteeringHub {
         self.task_active.load(Ordering::Acquire) && !self.is_cancelled()
     }
 
-    #[cfg(target_os = "linux")]
     /// Let the voice worker consult the same parser as the desktop controller,
     /// without depending on the agent crate or executing an action.
     pub fn with_short_pause(mut self, eligible: fn(&str) -> bool) -> Self {
@@ -502,7 +499,6 @@ impl SteeringHub {
         self
     }
 
-    #[cfg(target_os = "linux")]
     pub fn accepts_short_pause(&self, text: &str) -> bool {
         self.short_pause.is_some_and(|eligible| eligible(text))
     }

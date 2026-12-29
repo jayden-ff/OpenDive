@@ -1,3 +1,4 @@
+pub mod chain;
 mod shapes;
 mod bot;
 #[cfg(target_os = "linux")]
