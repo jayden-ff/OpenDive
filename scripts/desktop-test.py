@@ -136,7 +136,10 @@ def old_document(c):
           ("hotkey", {"keys": "ctrl+home"}), ("hotkey", {"keys": "shift+end"}), ("hotkey", {"keys": "delete"}), title="new-document")
     # Another program takes the focus between two calls.
     subprocess.Popen(["mspaint"])
-    time.sleep(3)
+    for _ in range(40):
+        time.sleep(0.5)
+        if "mspaint" in c.look("paint-in-front").split("OPEN:")[0]:
+            break
     _, text, error = c.call("desktop_run", dict(steps=[dict(tool="type_text", args=dict(text="Berlin"))]), "other-window")
     assert error and "in front now" in text, text[:600]
     assert read(path) == "do not touch"
