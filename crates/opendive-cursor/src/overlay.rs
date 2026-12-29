@@ -458,7 +458,8 @@ fn run_overlay_loop(
             stage.lead.retarget(now, target, 0, false, true);
         }
         if stage.is_due(now) {
-            stage.show_action(now, used_window());
+            let window = used_window();
+            if window.is_some() || !stage.can_wait(now) { stage.show_action(now, window); }
         }
         next_frame = now + Duration::from_micros(PICTURE);
         panels.show(stage.pictures(now))?;
