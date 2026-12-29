@@ -1207,7 +1207,10 @@ impl AgentHarness {
                     self.apply_steer_event(&run_id, step, &ev, &mut input, &mut committed_prefix, &mut steer_notes);
                 }
             }
-            if round == 1 && pinned_hwnd.is_none() && last_action_report.is_empty() && pending.is_empty()
+            // Also after the model was asked about words that were misheard at first and corrected since.
+            let untouched = round == 1 || (matches!(input.source, SteerSource::VoiceFinal | SteerSource::VoicePartial)
+                && local_actions_count + streamed_actions_count + total_actions_count == 0);
+            if untouched && pinned_hwnd.is_none() && last_action_report.is_empty() && pending.is_empty()
                 && !cfg.controller_observation_mode
                 && crate::chain::begins(&input.text, input.is_final, Some(&self.executor.apps))
             {
@@ -3858,6 +3861,27 @@ impl AgentHarness {
                         if pinned_hwnd.is_none() { last_snap = None; }
                         round -= 1;
                         continue 'planning;
+                    }
+                    // The rest of the sentence may need no model at all, so hear it out before giving up.
+                    if !input.is_final && input.source == SteerSource::VoicePartial
+                        && local_actions_count + streamed_actions_count + total_actions_count == 0
+                    {
+                        match await_pending_speech_or_cancel(steer_rx, &input, &self.hub, Duration::from_secs(4)).await {
+                            PendingSpeechWake::Cancelled => continue 'planning,
+                            PendingSpeechWake::Event(ev) => {
+                                if !agenda::is_stale_revision(&input, &ev) {
+                                    if let Some(change) = agenda::route(&input, &ev) {
+                                        self.hub.bump_intent_generation();
+                                        transition = Some(change);
+                                        continue 'planning;
+                                    }
+                                    self.apply_steer_event(&run_id, step, &ev, &mut input, &mut committed_prefix, &mut steer_notes);
+                                }
+                                round -= 1;
+                                continue 'planning;
+                            }
+                            PendingSpeechWake::LostStream => {}
+                        }
                     }
                     provider_blocked = matches!(diag, FailureDiagnosis::QuotaExceeded);
                     {

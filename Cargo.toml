@@ -83,6 +83,5 @@ opendive-agent = { path = "crates/opendive-agent" }
 [profile.release]
 opt-level = 3
 lto = "thin"
-# One unit made the installer take 16 minutes to build, most of it on a single core.
-codegen-units = 16
+codegen-units = 1
 strip = "symbols"

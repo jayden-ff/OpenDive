@@ -6,7 +6,7 @@
 
 use opendive_agent::{AgentHarness, ToolExecutor};
 use opendive_core::{
-    AppConfig, ProviderKind, ReasoningEffort, SteeringHub, TraceEventKind, TraceStore,
+    AppConfig, ProviderKind, ReasoningEffort, SteerEvent, SteeringHub, TraceEventKind, TraceStore,
     VerificationState,
 };
 use opendive_cursor::AppCatalog;
@@ -863,4 +863,47 @@ async fn streamed_actions_pair_results_and_split_drawing_merges_without_ghost_ta
             .is_some(),
         "streamed ToolResult must record duration_ms"
     );
+}
+
+/// The first words are often misheard. The model may be asked about them, but its failure must not
+/// end a sentence that turns out to need no model.
+#[cfg_attr(target_os = "linux", ignore = "Needs isolated display and session bus")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_misheard_beginning_does_not_end_the_sentence() {
+    let _guard = desktop_guard().await;
+    let hub = SteeringHub::new();
+    let traces = TraceStore::new();
+    let harness = AgentHarness::new(
+        ProviderEngine::new(),
+        ToolExecutor::new(shared_uia(), None, AppCatalog::new_indexed()),
+        traces.clone(),
+        hub.clone(),
+    );
+    let mut cfg = AppConfig::default();
+    cfg.provider = ProviderKind::OpenAiByok;
+    cfg.model = "offline-test".into();
+    cfg.byok.openai_base_url = "http://127.0.0.1:1/v1".into();
+    cfg.byok.openai_api_key = "test-key".into();
+    cfg.animate_cursor = false;
+    cfg.network_health_monitoring = false;
+
+    let part = |text: &str, revision| {
+        SteerEvent::voice_partial(text, text, text.split_whitespace().count())
+            .in_session(1).in_utterance(1).with_revision(revision)
+    };
+    let mut events = hub.subscribe();
+    let speech = hub.clone();
+    let (second, third) = (part("Scroll down and", 2), SteerEvent::voice_final("Scroll down and scroll up", 5)
+        .in_session(1).in_utterance(1).with_revision(3));
+    tokio::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+        speech.send(second);
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        speech.send(third);
+    });
+    let out = harness.run_with_events(part("Scrawl the town.", 1), cfg, None, None, &mut events).await.unwrap();
+    assert!(out.success, "the corrected sentence needs no model: {}", out.summary);
+    let run = traces.get_run(&out.run_id).unwrap();
+    let done = run.events.iter().filter(|e| matches!(e.kind, TraceEventKind::ToolCall)).count();
+    assert_eq!(done, 2, "both parts must run once: {}", out.summary);
 }

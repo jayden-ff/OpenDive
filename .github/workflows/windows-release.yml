@@ -23,6 +23,8 @@ jobs:
             ~/.cargo/git
             target
           key: test-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          # A new version number changes the lock file but hardly any dependency.
+          restore-keys: test-
       - name: Test workspace
         run: cargo test --locked --workspace
 
@@ -41,6 +43,7 @@ jobs:
             ~/.cargo/git
             target
           key: release-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
+          restore-keys: release-
       - name: Build and smoke-test the Windows setup executable
         shell: pwsh
         run: |
