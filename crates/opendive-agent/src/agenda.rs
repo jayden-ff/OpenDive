@@ -114,7 +114,7 @@ pub(crate) fn is_ephemeral_paused_goal(goal: &str) -> bool {
 pub(crate) fn goes_back_after(detour: &str) -> bool {
     let words: Vec<String> = detour.split_whitespace().map(crate::chain::word).filter(|w| !w.is_empty()).collect();
     let text = format!(" {} ", words.join(" "));
-    if ["go on", "keep going", "carry on", "continue", "resume", "go back to what you", "zwischendurch", "nebenbei", "in the meantime", "meanwhile",
+    if text.ends_with(" go on ") || ["keep going", "carry on", "continue", "resume", "go back to what you", "zwischendurch", "nebenbei", "in the meantime", "meanwhile",
         "mach weiter", "danach weiter", "dann weiter", "mach dann weiter", "weitermachen"].iter().any(|p| text.contains(&format!(" {p} ")))
         || matches!(words.first().map(String::as_str), Some("also" | "auserdem" | "ausserdem"))
     {
@@ -1132,7 +1132,7 @@ mod tests {
         for text in ["Mach mal lauter", "pause the music", "Wie spät ist es?", "Check the second item, then go on", "Zeig mir kurz das Wetter und mach dann weiter"] {
             assert!(goes_back_after(text), "{text}");
         }
-        for text in ["Write down a complex equation", "Okay egal, mach irgendeine komplexe Funktion", "Remove that equation", "Öffne den Rechner",
+        for text in ["Write down a complex equation", "Okay egal, mach irgendeine komplexe Funktion", "Remove that equation", "Öffne den Rechner", "Go on GeoGebra",
             "Close the calculator and the arithmetic game.", "Now do an analysis on that equation in Excalidraw"] {
             assert!(!goes_back_after(text), "{text}");
         }

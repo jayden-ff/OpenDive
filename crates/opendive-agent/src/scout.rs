@@ -200,7 +200,7 @@ fn opening(words: &[Word], at: usize, is_final: bool, apps: Option<&AppCatalog>)
     if !goes && !turns_on && !has(OPENS, &words[at]) { return None; }
     let mut name = skip(words, at + 1, &[FILLERS]);
     if goes {
-        if !matches!(words.get(name)?.fold.as_str(), "auf" | "zu" | "zum" | "zur" | "in" | "ins" | "to") { return None; }
+        if !matches!(words.get(name)?.fold.as_str(), "auf" | "zu" | "zum" | "zur" | "in" | "ins" | "to" | "on" | "onto") { return None; }
         name += 1;
     }
     name = skip(words, name, &[FILLERS, ARTICLES]);
@@ -390,6 +390,7 @@ mod tests {
             ("such auf Wikipedia nach Berlin und dann öffne YouTube", vec!["https://de.wikipedia.org/w/index.php?search=Berlin", "https://www.youtube.com/"]),
             ("finde heraus wie hoch der Eiffelturm ist und öffne Paint", vec!["https://www.google.com/search?q=wie+hoch+der+Eiffelturm+ist", "paint"]),
             ("ich brauch ne Einkaufsliste und dann öffne YouTube", vec!["https://www.youtube.com/"]),
+            ("go on GeoGebra and draw me a heart", vec!["https://www.geogebra.org/calculator"]),
             ("open YouTube and then go to Wikipedia and draw a cat", vec!["https://www.youtube.com/", "https://www.wikipedia.org/"]),
         ] {
             assert_eq!(finds(text), wants, "{text}");

@@ -341,7 +341,13 @@ pub fn launch_with_catalog_state(
         }
     }
 
-    let cmd = command(goal);
+    let mut cmd = command(goal);
+    // "Go on GeoGebra"
+    if let Some(name) = cmd.strip_prefix("go on ").or_else(|| cmd.strip_prefix("go onto "))
+        .filter(|name| known_site_url(name).is_some() || known_desktop_app(name).is_some())
+    {
+        cmd = format!("go to {name}");
+    }
     #[cfg(target_os = "linux")]
     if let Some(args) = desktop_command(&cmd) {
         return is_final.then_some(("window_control", args));
