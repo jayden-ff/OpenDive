@@ -190,7 +190,6 @@ impl<'a> Speech<'a> {
         }
     }
 
-    #[cfg(target_os = "linux")]
     pub fn is_empty(&self) -> bool {
         self.rx.is_empty()
     }

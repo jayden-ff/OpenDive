@@ -81,6 +81,8 @@ jobs:
     needs: desktop
     if: always() && github.ref == 'refs/heads/desktop-test'
     runs-on: ubuntu-latest
+    # There are no pictures when the app did not build. The jobs above tell why.
+    continue-on-error: true
     permissions:
       contents: write
     steps:

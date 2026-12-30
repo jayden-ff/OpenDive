@@ -578,6 +578,30 @@ pub fn is_complete(text: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// cargo test free_wording -- --ignored --nocapture, with the sentences in OPENDIVE_PHRASES and OPENDIVE_WHOLE.
+    #[test]
+    #[ignore]
+    fn free_wording() {
+        let read = |name| std::fs::read_to_string(std::env::var(name).unwrap()).unwrap();
+        let first_cut = |text: &str| {
+            let words: Vec<&str> = text.split_whitespace().collect();
+            (2..=words.len()).find_map(|n| finished_part(&words[..n].join(" "), None).map(|(done, _)| (n, done.to_string())))
+        };
+        let (mut right, mut wrong, mut all) = (0, 0, 0);
+        for line in read("OPENDIVE_PHRASES").lines() {
+            let (text, want) = line.split_once('\t').unwrap();
+            all += 1;
+            match first_cut(text) {
+                Some((_, done)) if done == want => right += 1,
+                other => { wrong += usize::from(other.is_some()); println!("{text}\n   -> {other:?}"); }
+            }
+        }
+        println!("{right} of {all} right, {wrong} cut elsewhere");
+        for text in read("OPENDIVE_WHOLE").lines() {
+            if let Some(cut) = first_cut(text) { println!("CUT {text}\n   -> {cut:?}"); }
+        }
+    }
+
     #[test]
     fn afterwards_may_come_after_the_verb() {
         let step = |text: &str| match next(text, true, &[], None) { Next::Run(step) => step.args["url"].as_str().unwrap_or("").to_string(), other => format!("{other:?}") };
