@@ -52,7 +52,7 @@ The installed program is `%LOCALAPPDATA%\Programs\OpenDive\opendive.exe`. Then a
 
 Anthropic [does not allow](https://code.claude.com/docs/en/legal-and-compliance) other apps to offer a Claude login or to route requests through plan credentials for their users. The first way keeps Claude in charge and is the safer choice. If you build a product on top of OpenDive, use an API key.
 
-**Which Claude model?** **Automatic** is the default: Haiku for quick tasks, Sonnet when you ask it to compare, summarize or research something, Opus for larger work such as a presentation. If a task gets stuck, the next stronger model helps. You can also choose one model under **Settings → Model**.
+**Which Claude model?** **Automatic** is the default: Haiku for quick tasks, Sonnet when you ask it to compare, research, draw or make a whiteboard, Opus for larger work such as a presentation. If a task gets stuck, the next stronger model helps. You can also choose one model under **Settings → Model**.
 
 ## What it understands
 
@@ -72,7 +72,9 @@ These run directly on your computer, in German and English, also loosely worded 
 
 Volume, brightness, dark mode and locking work on Windows only. Everything else goes to the model you chose, together with what is already done: filling in forms, writing texts, drawing in Paint, working with web pages.
 
-**Longer conversations:** “Try again” means the last request. When you ask for something new, OpenDive leaves the old task behind. If you only turn the sound down in between, it goes on. **New session** starts with an empty memory of earlier requests.
+**Whiteboards and pictures** appear in one step: “Make a whiteboard in Excalidraw about the history of Rome” · “Open Paint and draw a lighthouse”.
+
+**Longer conversations:** “Make it look nicer”, “no, the other one” or “try again” go on with the last request. When you ask for something new, OpenDive leaves the old task behind. If you only turn the sound down in between, it goes on. **New session** starts with an empty memory of earlier requests.
 
 <div align="center">
 <img src="assets/flying-logo.gif" width="480" alt="The OpenDive logo flies to a button, clicks it and flies on to the next one">

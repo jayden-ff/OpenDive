@@ -42,7 +42,8 @@ Alles andere plant Claude, und zwar schon, während du sprichst. Das verbraucht 
 
 ## Gut zu wissen
 
-- „Versuch es nochmal“ meint die letzte Aufgabe. Sagst du etwas Neues, lässt OpenDive die alte liegen. **New session** vergisst alles Bisherige.
+- Whiteboards in Excalidraw und Bilder in Paint erscheinen in einem Schritt.
+- „Mach es schöner“, „nein, das andere“ oder „versuch es nochmal“ machen mit der letzten Aufgabe weiter. Sagst du etwas Neues, lässt OpenDive die alte liegen. **New session** vergisst alles Bisherige.
 - Vor dem Senden, Kaufen, Veröffentlichen und Löschen fragt OpenDive nach. **Act at once, without asking** schaltet das ab.
 - Sprache wird auf deinem Computer erkannt. Dein Auftrag, sichtbare Bedienelemente und Screenshots gehen an das gewählte Modell.
 - Andere APIs, lokale Modelle, Shortcuts und mehr zur Sicherheit stehen in der [englischen Beschreibung](README.md), die Messwerte zum Tempo in [docs/speed.md](docs/speed.md).

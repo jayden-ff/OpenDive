@@ -53,6 +53,12 @@ Every question to Claude takes a second or more, so the best one is the one that
 
 What remains is the time Claude itself takes. OpenDive and Claude Code together add about 0.02–0.04 s to a request, measured on Linux with Claude Code and a stand-in for Anthropic's servers. The reply itself took 0.6 to 1.8 s to start on one Windows laptop. That is why the plans are asked for while you speak.
 
+## Whole results in one step
+
+Drawing a whiteboard or a picture by hand takes a model dozens of clicks and strokes, and one slip spoils it. OpenDive has two tools for this. Claude writes only the content of a whiteboard (title, cards, arrows), OpenDive lays it out and pastes it into Excalidraw at once. A picture for Paint is written as SVG and pasted the same way. A new attempt replaces the last one.
+
+“Automatic” uses a stronger and somewhat slower Claude for such tasks and for your remarks about them, because one good reply is faster than five quick ones.
+
 ## Ready before you speak
 
 The first reply of a new Claude process takes about a second longer than the later ones. So OpenDive gives two of them the instructions before you say anything, and a plan that is ready hands its process to the next one. In a test with a stand-in for Claude and a sentence of 6 s, this opened the first page after 4.4 s instead of 5.9 s and finished after 8.7 s instead of 10.0 s.
