@@ -123,6 +123,15 @@ fn steps_begin(text: &str) -> Option<usize> {
     matches!(before, "{" | "{\"sure\":,").then_some(at)
 }
 
+/// The words the model calls finished, because the user has gone on to something else.
+fn finished_words(text: &str) -> Option<String> {
+    let (before, rest) = text.split_once("\"finished\"")?;
+    if before.trim_start_matches("```json").trim_start_matches("```").trim() != "{" { return None; }
+    // The first complete value, also while more is still coming.
+    let words: String = serde_json::Deserializer::from_str(rest.trim_start().strip_prefix(':')?).into_iter().next()?.ok()?;
+    (!words.trim().is_empty()).then_some(words)
+}
+
 pub struct Draft {
     pub words: String,
     turn: AheadTurn,
@@ -187,11 +196,11 @@ impl Draft {
 
     /// Whether this plan can answer for the finished sentence.
     fn usable(&self) -> bool {
-        !self.finished || match extract_decision(&self.text) {
+        finished_words(&self.text).is_none() && (!self.finished || match extract_decision(&self.text) {
             Ok(AgentDecision::Done { summary, .. }) => !summary.trim().is_empty(),
             Ok(_) => !self.steps.is_empty(),
             Err(_) => false,
-        }
+        })
     }
 
     /// The plan without what was done already. `None` when nothing is left of it.
@@ -281,6 +290,11 @@ impl Foresight {
     /// What the newest plan starts with, to keep the wording of the next one.
     pub fn latest_step(&self) -> Option<&PlannedStep> {
         self.drafts.iter().rev().find_map(|d| d.steps.first())
+    }
+
+    /// The part of the sentence the newest answer calls finished.
+    pub fn finished_part(&self) -> Option<String> {
+        self.drafts.iter().rev().find_map(|d| finished_words(&d.text))
     }
 
     /// The words of the newest plan that has steps.
@@ -396,6 +410,15 @@ mod tests {
         assert_eq!(next_move(false, 0, MAX_DRAFTS, true, new), Move::Wait);
         assert_eq!(next_move(false, 0, MAX_DRAFTS, true, old), Move::Start);
         assert_eq!(next_move(false, 0, MAX_DRAFTS + RESERVED, true, old), Move::Wait);
+    }
+
+    #[test]
+    fn hears_which_part_is_finished() {
+        assert_eq!(finished_words(r#"{"finished": "Male einen Hund""#).as_deref(), Some("Male einen Hund"));
+        assert_eq!(finished_words(r#"{"finished":"\u00d6ffne es"}"#).as_deref(), Some("Öffne es"));
+        assert_eq!(finished_words(r#"{"finished":"Male ein"#), None);
+        assert_eq!(finished_words(r#"{"finished":""}"#), None);
+        assert_eq!(finished_words(r#"{"sure":1,"steps":[{"tool":"type_text","args":{"text":"\"finished\": \"x\""}}]}"#), None);
     }
 
     #[test]

@@ -37,6 +37,10 @@ def plan(text):
         steps.append(GREETING)
     if "hotels" in goal and HOTELS not in done:
         steps.append(open_url(HOTELS))
+    # Another instruction has begun, in words no list knows.
+    free = re.search(r"^(.*male ihn) ach und so", goal)
+    if free and "First check" in text:
+        return json.dumps(dict(finished=free[1]))
     # The first part of a long sentence is drawn while the rest is still being spoken.
     if "male ihn" in goal and "visual verif" in text.lower():
         return json.dumps(dict(done="Der Eiffelturm ist gemalt."))

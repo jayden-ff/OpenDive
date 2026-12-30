@@ -96,10 +96,23 @@ impl<'a> Speech<'a> {
 
     /// Cuts `input` down to the parts that are complete, if the model is needed for them.
     pub fn take_finished_part(&mut self, input: &mut SteerEvent, apps: Option<&opendive_cursor::AppCatalog>) -> bool {
+        self.take(input, |text| chain::finished_part(text, apps))
+    }
+
+    /// The same for the words the model calls finished. It understands any wording.
+    pub fn take_named_part(&mut self, input: &mut SteerEvent, finished: &str, apps: Option<&opendive_cursor::AppCatalog>) -> bool {
+        self.take(input, |text| {
+            let (part, rest) = chain::named_part(text, finished, apps)?;
+            // "Male einen Hund, nein warte" takes it back.
+            (!rest.split_whitespace().any(|w| REVOKES.contains(&word(w).as_str()))).then_some((part, rest))
+        })
+    }
+
+    fn take(&mut self, input: &mut SteerEvent, cut: impl for<'t> Fn(&'t str) -> Option<(&'t str, &'t str)>) -> bool {
         if input.is_final || self.kept.is_some() || !matches!(input.source, SteerSource::VoicePartial | SteerSource::VoiceFinal) || !self.is_current(input) {
             return false;
         }
-        let Some((part, rest)) = chain::finished_part(&input.text, apps) else { return false };
+        let Some((part, rest)) = cut(&input.text) else { return false };
         let (part, rest) = (part.to_string(), rest.to_string());
         let total = input.text.split_whitespace().count();
         // Words of earlier utterances may come first. They must all be part of what is done now.
@@ -235,6 +248,21 @@ mod tests {
         let mut later = Speech::new(&mut rx, progress);
         assert_eq!(later.trim(last(1, "Male den Eiffelturm und mach einen Steckbrief von ihm und speicher ihn ab")).unwrap().text, "speicher ihn ab");
         assert_eq!(later.trim(last(2, "Öffne YouTube")).unwrap().text, "Öffne YouTube");
+    }
+
+    #[test]
+    fn the_model_may_name_the_finished_part() {
+        let (tx, mut rx) = broadcast::channel(16);
+        let mut speech = Speech::new(&mut rx, Progress::default());
+        let mut input = speech.trim(partial(1, "Mal den Turm ach und so nen Steckbrief")).unwrap();
+        assert!(!speech.take_finished_part(&mut input, None));
+        assert!(speech.take_named_part(&mut input, "Mal den Turm", None));
+        assert_eq!((input.text.as_str(), input.is_final), ("Mal den Turm", true));
+        tx.send(last(1, "Mal den Turm ach und so nen Steckbrief dazu wäre cool")).unwrap();
+        assert!(speech.try_recv().is_err());
+        assert_eq!(speech.next_part().unwrap().text, "ach und so nen Steckbrief dazu wäre cool");
+        let mut input = speech.trim(partial(2, "Mal den Turm und nein warte")).unwrap();
+        assert!(!speech.take_named_part(&mut input, "Mal den Turm", None));
     }
 
     #[test]

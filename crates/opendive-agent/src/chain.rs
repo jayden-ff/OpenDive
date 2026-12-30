@@ -54,6 +54,7 @@ pub(crate) const VERBS: &[&str] = &[
     "finde", "recherchier", "recherchiere", "vergleich", "vergleiche", "erklar", "erklare", "beschreib", "beschreibe", "analysier", "analysiere",
     "programmier", "programmiere", "bestell", "bestelle", "beantworte", "bearbeite", "korrigier", "korrigiere", "sortier", "sortiere", "formatier",
     "formatiere", "skizzier", "skizziere", "entwirf", "gestalte", "verfass", "verfasse", "ersetz", "ersetze", "entfern", "entferne",
+    "bau", "baue", "full", "fulle", "bastel", "bastle", "fill", "build",
     "explain", "describe", "compare", "summarize", "analyze", "paint", "sketch", "add", "remove", "replace",
 ];
 
@@ -115,6 +116,22 @@ fn leading_verb(first: &str, next: Option<&str>) -> Option<String> {
     VERBS.contains(&stem).then(|| stem.to_string())
 }
 
+/// Goes on to something else, whatever comes next: "außerdem", "ach und", "und jetzt".
+const MOVES_ON: &[&str] = &["dann", "danach", "anschliesend", "anschliessend", "auserdem", "ausserdem", "zudem", "jetzt", "then", "afterwards", "also", "plus", "now"];
+const FILLS: &[&str] = &["ach", "okay", "ok", "ja", "oh", "jetzt", "noch", "auserdem", "ausserdem", "zudem", "also", "now", "plus", "after", "that", "this"];
+
+/// A request that begins with asking instead of a verb: "könntest du", "and then I need".
+fn asks(first: &str, next: &str, moves_on: bool) -> bool {
+    match next {
+        "du" => matches!(first, "kannst" | "konntest" | "wurdest" | "sollst" | "magst" | "musst"),
+        "you" => matches!(first, "can" | "could" | "would" | "will"),
+        // "Und ich möchte, dass es groß ist" may still be about the same thing.
+        "ich" => moves_on && matches!(first, "hatte" | "mochte" | "brauche" | "brauch" | "brauchte" | "will" | "wunsche" | "hab" | "habe"),
+        "want" | "need" => moves_on && first == "i",
+        _ => moves_on && matches!(first, "i'd" | "id" | "i’d") && next == "like",
+    }
+}
+
 /// The parts the user has finished, and the words of the one they are at. `None` unless a finished part
 /// needs the model for more than opening something.
 pub fn finished_part<'a>(text: &'a str, apps: Option<&AppCatalog>) -> Option<(&'a str, &'a str)> {
@@ -127,8 +144,15 @@ pub fn finished_part<'a>(text: &'a str, apps: Option<&AppCatalog>) -> Option<(&'
         let marked = text[..at[i - 1].1].ends_with([',', ';', '.', '!', '?', ':']);
         let mut next = i;
         let mut linked = false;
-        while folded.get(next).is_some_and(|w| LINKS.contains(&w.as_str()) || (linked || marked) && crate::loose::is_idle(w)) {
-            linked |= LINKS.contains(&folded[next].as_str());
+        let mut moves_on = false;
+        while folded.get(next).is_some_and(|w| {
+            let w = w.as_str();
+            LINKS.contains(&w) || MOVES_ON.contains(&w) || FILLS.contains(&w) || (linked || marked) && crate::loose::is_idle(w)
+        }) {
+            // "Okay" and "noch" alone join nothing.
+            let w = folded[next].as_str();
+            linked |= LINKS.contains(&w) || matches!(w, "auserdem" | "ausserdem" | "zudem" | "plus");
+            moves_on |= MOVES_ON.contains(&w);
             next += 1;
         }
         // One word alone is often a wrong first guess.
@@ -137,6 +161,9 @@ pub fn finished_part<'a>(text: &'a str, apps: Option<&AppCatalog>) -> Option<(&'
         let said = &text[at[part].0..at[i - 1].1];
         let begins = match verb {
             Some(verb) => !(RETELLS.contains(&verb.as_str()) && writes(said)),
+            // What is written may go on like this: "Schreib Oma, dass ich komme und dann will ich schlafen".
+            None if asks(&folded[next], &folded[next + 1], moves_on || folded[next + 1] == "also")
+                || folded[next + 1] == "also" && folded.get(next + 2).is_some_and(|w| asks(&folded[next], w, true)) => !folded[part..i].iter().any(|w| matches!(w.as_str(), "dass" | "ob" | "that" | "if")),
             None => linked && i - part >= 2 && MAKES_LAST.contains(&folded[i - 1].as_str()),
         };
         if begins {
@@ -147,20 +174,52 @@ pub fn finished_part<'a>(text: &'a str, apps: Option<&AppCatalog>) -> Option<(&'
     }
     let (end, begin) = cut?;
     let done = text[..end].trim();
+    needs_model(done, apps, false).then(|| (done, text[begin..].trim()))
+}
+
+/// Whether the words ask for work that only the model can do. Without a known verb, `unknown` decides.
+fn needs_model(done: &str, apps: Option<&AppCatalog>, unknown: bool) -> bool {
     let mut previous: Option<Step> = None;
     let mut asks_model = false;
     for c in split(done, true) {
         match compile(c.text, true, true, previous.as_ref(), apps) {
             Some(step) => previous = Some(step),
+            None if crate::scout::scout(c.text, true, apps).complete => {}
             None => {
                 let said: Vec<String> = c.text.split_whitespace().map(word).collect();
-                asks_model |= !crate::scout::scout(c.text, true, apps).complete && said.iter().enumerate().any(|(n, w)| {
-                    MAKES_LAST.contains(&w.as_str()) || leading_verb(w, said.get(n + 1).map(String::as_str)).is_some_and(|v| !LOOKS.contains(&v.as_str()))
-                });
+                let mut verbs = said.iter().enumerate().filter_map(|(n, w)| {
+                    if MAKES_LAST.contains(&w.as_str()) { return Some(w.clone()); }
+                    leading_verb(w, said.get(n + 1).map(String::as_str))
+                }).peekable();
+                asks_model |= if verbs.peek().is_none() { unknown } else { verbs.any(|v| !LOOKS.contains(&v.as_str())) };
             }
         }
     }
-    asks_model.then(|| (done, text[begin..].trim()))
+    asks_model
+}
+
+/// Whether something may follow the first instruction, in any wording. Only then is it worth asking the model.
+pub fn may_hold_parts(text: &str) -> bool {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    (2..words.len().saturating_sub(1)).any(|i| {
+        let w = word(words[i]);
+        LINKS.contains(&w.as_str()) || MOVES_ON.contains(&w.as_str()) || matches!(w.as_str(), "ach" | "okay" | "ok" | "auch" | "noch")
+            || words[i - 1].ends_with(['.', '!', '?', ',', ';'])
+    })
+}
+
+/// The same split as `finished_part`, at the place the model has named by repeating the finished words.
+pub fn named_part<'a>(text: &'a str, finished: &str, apps: Option<&AppCatalog>) -> Option<(&'a str, &'a str)> {
+    let at = words(text);
+    let folded: Vec<String> = at.iter().map(|&(a, b)| word(&text[a..b])).collect();
+    let mut named: Vec<String> = finished.split_whitespace().map(word).filter(|w| !w.is_empty()).collect();
+    while named.last().is_some_and(|w| LINKS.contains(&w.as_str())) { named.pop(); }
+    if named.len() < 2 || !folded.starts_with(&named) { return None; }
+    let mut next = named.len();
+    while folded.get(next).is_some_and(|w| LINKS.contains(&w.as_str())) { next += 1; }
+    let done = text[..at[named.len() - 1].1].trim();
+    // One more word than the link shows that it goes on.
+    (at.len() > next + 1 && needs_model(done, apps, true)).then(|| (done, text[at[next].0..].trim()))
 }
 
 fn writes(clause: &str) -> bool {
@@ -600,6 +659,21 @@ mod tests {
         for text in read("OPENDIVE_WHOLE").lines() {
             if let Some(cut) = first_cut(text) { println!("CUT {text}\n   -> {cut:?}"); }
         }
+    }
+
+    #[test]
+    fn the_model_names_the_part_in_any_wording() {
+        let text = "Mal den Eiffelturm ach und so nen Steckbrief dazu";
+        assert!(finished_part(text, None).is_none() && may_hold_parts(text));
+        assert_eq!(named_part(text, "mal den Eiffelturm", None), Some(("Mal den Eiffelturm", "ach und so nen Steckbrief dazu")));
+        assert_eq!(named_part("Zeichne ein Herz und dann bitte daneben", "Zeichne ein Herz und dann", None), Some(("Zeichne ein Herz", "bitte daneben")));
+        // Words nobody said, all of them, or a look-up that needs no split.
+        assert_eq!(named_part(text, "Mal den Turm", None), None);
+        assert_eq!(named_part(text, text, None), None);
+        assert_eq!(named_part("Finde heraus wie hoch er ist und dann hätte ich gern Hotels", "Finde heraus wie hoch er ist", None), None);
+        assert!(!may_hold_parts("Male einen großen roten Hund"));
+        assert!(finished_part("Male einen Hund und kannst du", None).is_some());
+        assert!(finished_part("Schreib Oma dass ich komme und dann will ich schlafen", None).is_none());
     }
 
     #[test]

@@ -6494,8 +6494,21 @@ impl AgentHarness {
                     providers.also_warm_up(&cfg.provider, &cfg.model, cfg.reasoning_effort, &prompt).await;
                 });
             }
-            let for_later = warmed != picked || drawing_request(&input.text);
-            let next = if input.is_final || !drafts { Move::Wait } else { plans.next_move(&input.text) };
+            // The model has heard that the user is at something else by now, however they said it.
+            let finished = plans.finished_part().filter(|_| !input.is_final);
+            if finished.is_some_and(|words| steer_rx.take_named_part(input, &words, Some(&self.executor.apps))) {
+                notes.retain(|note| !note.starts_with("[LIVE USER STEER]"));
+                self.note_part(run_id, step, input);
+                plans.changed = Instant::now();
+                if !drafts || drawing_request(&input.text) || picked.is_some_and(|p| crate::model_profile::demand(&input.text) > p) {
+                    plans.stop_all();
+                } else {
+                    plans.settle_on(&input.text);
+                }
+                continue;
+            }
+            let for_later = !drafts || warmed != picked || drawing_request(&input.text);
+            let next = if input.is_final || !drafts && !crate::chain::may_hold_parts(&input.text) { Move::Wait } else { plans.next_move(&input.text) };
             if next != Move::Wait {
                 if next == Move::Replace {
                     plans.stop_oldest();
@@ -6503,7 +6516,11 @@ impl AgentHarness {
                 plans.lend();
                 let report = if run.log.is_empty() { done_before.to_string() } else { [done_before, &done_while_speaking(&run.log)].concat() };
                 let part = if input.is_final { &input.text } else { crate::foresight::complete_part(&input.text) };
-                let request = self.draft_request(cfg, part, context, &report, plans.latest_step(), snap.as_ref());
+                let request = if drafts {
+                    self.draft_request(cfg, part, context, &report, plans.latest_step(), snap.as_ref())
+                } else {
+                    parts_request(cfg, part)
+                };
                 let (tx, deltas) = mpsc::unbounded_channel();
                 match providers.think_ahead(&cfg.provider, request, tx).await {
                     Ok(turn) => plans.add(Draft::new(part, done.len(), turn, deltas)),
@@ -6629,6 +6646,9 @@ impl AgentHarness {
         }
         prompt.push_str(&format!("USER GOAL: {}\n", text));
         prompt.push_str("[DRAFT]: The user may still be speaking. Plan the words above as a complete request, all steps in order. If they are not a request yet, reply {\"steps\":[]}. Begin a plan with \"sure\": how many of its first steps stay exactly right no matter how the sentence goes on, 0 if more words could still change the first one. Example: {\"sure\":1,\"steps\":[...]}.\n");
+        if crate::chain::may_hold_parts(text) {
+            prompt.push_str(FINISHED_PART);
+        }
         if let Some(step) = earlier {
             prompt.push_str(&format!("The previous draft began with {{\"tool\":\"{}\",\"args\":{}}}. If that is still right, use exactly the same step again.\n", step.tool, step.args));
         }
@@ -8012,6 +8032,18 @@ fn is_placeholder_done(summary: &str) -> bool {
         s.to_ascii_lowercase().as_str(),
         "..." | "…" | "concise verified result" | "<verified summary>"
     )
+}
+
+/// Lets the model hear where one instruction ends and the next begins. No list of verbs covers how people speak.
+const FINISHED_PART: &str = "First check: do the words hold a complete instruction to make, write, draw, fill in or change something, and has the user already gone on to a separate request, in whatever wording (\"and then I'd also like\", \"ach und so nen\")? Then don't plan. Reply only {\"finished\":\"<the words up to the end of the last complete instruction, copied exactly from the first word>\"}. It is not separate if it adds a detail, a correction, another item of the same list or more of the text to be written or sent. Instructions that only open, search or look something up don't count.\n";
+
+/// Asks nothing but that, where a plan would first need a picture of the screen.
+fn parts_request(cfg: &AppConfig, text: &str) -> TurnRequest {
+    TurnRequest {
+        system_prompt: standby_system_prompt(cfg),
+        prompt: format!("USER GOAL: {text}\n[DRAFT]: The user is still speaking. {FINISHED_PART}In all other cases reply {{\"steps\":[]}}. Reply with ONE JSON object:"),
+        images: Vec::new(), model: cfg.model.clone(), effort: cfg.reasoning_effort, codex_fast: false, new_session: true,
+    }
 }
 
 fn drawing_request(goal: &str) -> bool {

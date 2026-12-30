@@ -351,6 +351,15 @@ def parts(c):
     assert at.get("draw_strokes", end) < end and at.get("type_text", end) < end and "wikipedia" in at, (end, at, out)
 
 
+def free_words(c):
+    """The next part begins in words no list knows, so the model says where."""
+    out = with_stand_in("Öffne Paint und male ihn ach und so nen Steckbrief im Editor fände ich auch ziemlich cool, vielleicht mit der Höhe und dem Ort")
+    c.look("free-words")
+    end = starts(out)[0]
+    at = {tool: int(ms) for ms, tool in re.findall(r"^ *(\d+) ms .*?(draw_strokes|type_text)", out, re.M)}
+    assert at.get("draw_strokes", end) < end and "type_text" in at, (end, at, out)
+
+
 def closing(c):
     """Windows are closed by loose words and without a model, the first one while the sentence goes on."""
     def there(name):
@@ -493,7 +502,7 @@ def heard_loose(c):
 # Three computers share these. Without a number, one does all of them.
 PARTS = (
     (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web, typed_in_app),
-    (ahead, loose, parts, pauses, closing, at_once, undone, everyday),
+    (ahead, loose, parts, free_words, pauses, closing, at_once, undone, everyday),
     (logo, *(heard_web, heard_sum, heard_loose) * 3),  # what is heard differs each time
 )
 
