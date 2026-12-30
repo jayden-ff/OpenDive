@@ -302,7 +302,7 @@ def loose(c):
 
 def pauses(c):
     """Pauses and remarks in between do not make it wait."""
-    out = with_stand_in("Such nach Infos zum Eiffelturm und mach einen Steckbrief | ja und öffne Paint | beide ja | und geh auf Wikipedia")
+    out = with_stand_in("Such nach Infos zum Eiffelturm und mach einen Steckbrief | ja und öffne Paint | beide ja | und geh auf Wikipedia und ergänze den Steckbrief")
     end, opened = starts(out)
     assert any("paint" in args and ms < end for ms, args in opened) and any("wikipedia" in args for ms, args in opened), out
     c.look("pauses")
