@@ -290,11 +290,13 @@ impl LiveClaudeProcess {
     }
 }
 
-type Returning = tokio::task::JoinHandle<Option<LiveClaudeProcess>>;
+type Coming = tokio::task::JoinHandle<Option<LiveClaudeProcess>>;
+/// A process on its way back, and its model.
+type Returning = (String, Coming);
 
 /// A process for the next draft.
 struct Spare {
-    process: Returning,
+    process: Coming,
     /// It has just been started and still reads the instructions.
     new: bool,
     /// It worked on an earlier task. One that has not is better.
@@ -325,7 +327,7 @@ impl Lease {
 impl Drop for Lease {
     fn drop(&mut self) {
         if let (Some(process), Ok(runtime)) = (self.process.take(), tokio::runtime::Handle::try_current()) {
-            self.back.lock().push(runtime.spawn(process.interrupt()));
+            self.back.lock().push((process.model.clone(), runtime.spawn(process.interrupt())));
         }
     }
 }
@@ -365,7 +367,7 @@ impl Drop for AheadTurn {
             let stopped = stopped.lock().pop();
             match (finished, stopped) {
                 (Some(process), _) => Some(process),
-                (None, Some(returning)) => returning.await.ok().flatten(),
+                (None, Some((_, returning))) => returning.await.ok().flatten(),
                 _ => None,
             }
         });
@@ -581,7 +583,7 @@ impl WarmClaudeClient {
         }
         *self.history.lock().await = vec![(std::mem::take(&mut turn.request), Some(response.raw_text.clone()))];
         let old = std::mem::replace(&mut *self.active.lock().await, process);
-        self.keep_for_later(old, &turn.model);
+        self.keep_for_later(old);
         Ok(response)
     }
 
@@ -602,21 +604,24 @@ impl WarmClaudeClient {
         self.refill();
         match ready {
             Some(proc) => Ok(proc),
-            None => LiveClaudeProcess::spawn(self, model, effort).await,
+            None => {
+                tracing::info!("No started Claude is free, this takes longer");
+                LiveClaudeProcess::spawn(self, model, effort).await
+            }
         }
     }
 
     /// The process of a task that is over stays as a spare. Starting a new one takes seconds.
-    fn keep_for_later(&self, old: Option<LiveClaudeProcess>, model: &str) {
-        let old = old.map(|process| tokio::spawn(async move { Some(process) }));
+    fn keep_for_later(&self, old: Option<LiveClaudeProcess>) {
+        let old = old.map(|process| (process.model.clone(), tokio::spawn(async move { Some(process) })));
         let mut spares = self.spares.lock();
-        for process in std::mem::take(&mut *self.returning.lock()).into_iter().chain(old) {
+        for (model, process) in std::mem::take(&mut *self.returning.lock()).into_iter().chain(old) {
             let process = tokio::spawn(async move {
                 let mut process = process.await.ok().flatten()?;
                 process.before = Some(NEW_TASK);
                 Some(process)
             });
-            spares.push(Spare { process, new: false, used: true, model: model.to_string() });
+            spares.push(Spare { process, new: false, used: true, model });
         }
         // Each one needs memory.
         while spares.len() > MAX_SPARES && let Some(at) = spares.iter().position(|s| s.used) {
@@ -663,10 +668,10 @@ impl WarmClaudeClient {
     ) -> Result<LiveClaudeProcess> {
         let mut existing = self.active.lock().await.take();
         if new_session {
-            self.keep_for_later(existing.take(), model);
+            self.keep_for_later(existing.take());
         }
         let returning = std::mem::take(&mut *self.returning.lock());
-        for process in returning {
+        for (_, process) in returning {
             if let Ok(Some(proc)) = process.await {
                 existing = Some(proc);
             }
@@ -685,7 +690,10 @@ impl WarmClaudeClient {
         self.refill();
         match spare {
             Some(proc) => Ok(proc),
-            None => LiveClaudeProcess::spawn(self, model, effort).await,
+            None => {
+                tracing::info!("No started Claude is free, this takes longer");
+                LiveClaudeProcess::spawn(self, model, effort).await
+            }
         }
     }
 
