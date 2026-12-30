@@ -1,6 +1,13 @@
 name: Publish OpenDive for Windows
 on:
+  # Builds the installer while the desktop test is still running. Nothing is published from there.
+  push:
+    branches: [release-candidate]
   workflow_dispatch:
+    inputs:
+      candidate:
+        description: Run that already tested and built exactly this commit (leave empty to do both now)
+        default: ''
 
 permissions:
   contents: read
@@ -8,7 +15,7 @@ permissions:
 # The tests and the installer are built at the same time. Nothing is published unless both succeed.
 jobs:
   test:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/release-candidate' || github.ref == 'refs/heads/main' && !inputs.candidate
     runs-on: windows-latest
     env:
       CARGO_PROFILE_DEV_DEBUG: 0
@@ -29,7 +36,7 @@ jobs:
         run: cargo test --locked --workspace
 
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/release-candidate' || github.ref == 'refs/heads/main' && !inputs.candidate
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -61,13 +68,27 @@ jobs:
 
   publish:
     needs: [test, build]
+    if: github.ref == 'refs/heads/main' && !failure() && !cancelled()
     runs-on: windows-latest
     permissions:
       contents: write
+      actions: read
     steps:
+      - name: Check the run that built it
+        if: inputs.candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.candidate }}
+        shell: pwsh
+        run: |
+          if ($env:RUN -notmatch '^\d+$') { throw 'Not a run' }
+          $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:RUN" | ConvertFrom-Json
+          if ($run.head_sha -ne $env:GITHUB_SHA -or $run.conclusion -ne 'success' -or $run.path -ne '.github/workflows/windows-release.yml' -or $run.head_repository.full_name -ne $env:GITHUB_REPOSITORY) { throw 'That run did not test and build this commit' }
       - uses: actions/download-artifact@v4
         with:
           name: windows-setup
+          run-id: ${{ inputs.candidate || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Publish the stable installer
         env:
           GH_TOKEN: ${{ github.token }}
