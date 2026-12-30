@@ -11,7 +11,7 @@ jobs:
     continue-on-error: true
     strategy:
       fail-fast: false
-      matrix: { machine: [1] }
+      matrix: { machine: [1, 2] }
     env: { PYTHONUTF8: 1 }
     steps:
       - uses: actions/checkout@v4
@@ -19,4 +19,4 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: echo ok
-      - run: python gpu.py D:\gpu-test
+      - run: python stall.py D:\gpu-test
