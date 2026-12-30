@@ -9,6 +9,7 @@
 **Faster**
 - Closing tabs, windows and programs, sound, window sizes and music work without a model and start while you are still speaking, in German and English and with filler words.
 - “Search YouTube for … and play the first video” works without a model.
+- A question that Claude has already looked up is not searched a second time in other words.
 
 **Long conversations**
 - An interrupted task no longer comes back after the next one. Only a remark in between, such as “turn it down”, leads back to it.

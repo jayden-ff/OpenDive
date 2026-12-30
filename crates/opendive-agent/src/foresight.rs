@@ -90,6 +90,20 @@ pub fn replaces(done: &PlannedStep, step: &PlannedStep) -> bool {
     }
 }
 
+/// Whether the plan for `planned` already looked up with `done` what `step` searches for. The model often
+/// chooses other words, "eiffelturm höhe" for "wie hoch der Eiffelturm ist", and a second search adds nothing.
+pub fn looked_up(planned: &str, done: &PlannedStep, step: &PlannedStep) -> bool {
+    let query = |s: &PlannedStep| {
+        let (page, query) = s.args["url"].as_str()?.split_once('?')?;
+        let query = query.split('&').find_map(|p| p.strip_prefix("q="))?;
+        page.ends_with("/search").then(|| words(&crate::loose::decode(query)))
+    };
+    let (Some(a), Some(b)) = (query(done), query(step)) else { return false };
+    let known = b.split(' ').filter(|w| planned.split(' ').any(|p| p == *w)).count();
+    // The plan knew most of these words, and both are about the same thing.
+    known * 5 >= b.split(' ').count() * 3 && b.split(' ').any(|w| w.chars().count() >= 5 && a.split(' ').any(|x| x == w))
+}
+
 /// Steps that lead somewhere without looking at the screen first.
 fn needs_no_screen(step: &PlannedStep) -> bool {
     matches!(step.tool.as_str(), "open_url" | "open_app" | "open_path" | "switch_tab")
@@ -269,6 +283,11 @@ impl Foresight {
         self.drafts.iter().rev().find_map(|d| d.steps.first())
     }
 
+    /// The words of the newest plan that has steps.
+    pub fn planned_words(&self) -> &str {
+        self.drafts.iter().rev().find(|d| !d.steps.is_empty()).map_or("", |d| &d.words)
+    }
+
     /// The step that is certain enough to be done before the sentence is over.
     pub fn agreed(&self, heard: &str, done: &[PlannedStep]) -> Option<PlannedStep> {
         let (at, newest) = self.drafts.iter().enumerate().rev().find(|(_, d)| !d.steps.is_empty())?;
@@ -324,6 +343,17 @@ mod tests {
 
     fn open(url: &str) -> PlannedStep {
         serde_json::from_value(json!({"tool": "open_url", "args": {"url": url}})).unwrap()
+    }
+
+    #[test]
+    fn a_plan_and_the_words_do_not_search_twice() {
+        let search = |q: &str| open(&format!("https://www.google.com/search?q={q}"));
+        let height = search("eiffelturm+h%C3%B6he");
+        assert!(looked_up("finde heraus wie hoch der eiffelturm", &height, &search("wie+hoch+der+Eiffelturm+ist")));
+        // Another question about the same thing, and the same thing in a part the plan did not know.
+        assert!(!looked_up("finde heraus wie hoch der eiffelturm", &height, &search("wer+hat+den+Eiffelturm+gebaut")));
+        assert!(!looked_up("such flüge nach lissabon", &search("fl%C3%BCge+lissabon"), &search("hotels+in+Lissabon")));
+        assert!(!looked_up("such flüge nach lissabon", &open("https://www.google.com/travel/flights?q=Lissabon"), &search("Lissabon")));
     }
 
     #[test]

@@ -6388,6 +6388,8 @@ impl AgentHarness {
         let mut run = ThinkAhead { log: Vec::new(), action_ms: 0, first_dispatch: None, plans: 0, draft: None, adopted: false, covered: false, end: ChainEnd::Planner };
         let mut plans = Foresight::default();
         let mut done: Vec<opendive_providers::PlannedStep> = Vec::new();
+        // Steps of a plan, with the words it was made for.
+        let mut searched: Vec<(String, opendive_providers::PlannedStep)> = Vec::new();
         // Steps that must not run ahead, because they could change or send something.
         let mut held: Vec<opendive_providers::PlannedStep> = Vec::new();
         let give_up = Duration::from_secs(4);
@@ -6400,7 +6402,8 @@ impl AgentHarness {
             if let Some(next) = clear.steps.iter().find(|s| !scouted.contains(s)) {
                 scouted.push(next.clone());
                 // A plan has already done it in its own words.
-                if done.iter().any(|d| crate::foresight::replaces(d, next)) { continue; }
+                if done.iter().any(|d| crate::foresight::replaces(d, next))
+                    || searched.iter().any(|(planned, d)| crate::foresight::looked_up(planned, d, next)) { continue; }
                 let began = Instant::now();
                 let result = tokio::select! {
                     biased;
@@ -6483,6 +6486,7 @@ impl AgentHarness {
                         self.traces.push_event(run_id, TraceEvent::new(step, TraceEventKind::ToolResult,
                             format!("{summary}{when}"), &input.text).with_duration(took));
                         run.log.push(format!("{} {}: {summary}", ripe.tool, ripe.args));
+                        searched.push((plans.planned_words().to_string(), ripe.clone()));
                         done.push(ripe);
                     }
                     Ok(None) => held.push(ripe),

@@ -226,7 +226,7 @@ pub(crate) fn first_video(clause: &str, searched: &str) -> Option<Action> {
     (first && !query.is_empty()).then(|| ("play_video", json!({"query": query})))
 }
 
-fn decode(query: &str) -> String {
+pub(crate) fn decode(query: &str) -> String {
     let (bytes, mut out, mut at) = (query.as_bytes(), Vec::new(), 0);
     while at < bytes.len() {
         match (bytes[at], query.get(at + 1..at + 3).and_then(|hex| u8::from_str_radix(hex, 16).ok())) {

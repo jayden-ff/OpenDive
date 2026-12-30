@@ -41,6 +41,8 @@ On a Windows desktop at GitHub, with the same voice and stand-in, the search for
 
 Claude Code cannot turn thinking off for the current models. OpenDive asks for the lowest effort, keeps its request short and wants the steps first, without a text around them.
 
+What remains is the time Claude itself takes. OpenDive and Claude Code together add about 0.02–0.04 s to a request, measured on Linux with Claude Code and a stand-in for Anthropic's servers. The reply itself took 0.6 to 1.8 s to start on one Windows laptop. That is why the plans are asked for while you speak.
+
 ## Ready before you speak
 
 The first reply of a new Claude process takes about a second longer than the later ones. So OpenDive gives two of them the instructions before you say anything, and a plan that is ready hands its process to the next one. In a test with a stand-in for Claude and a sentence of 6 s, this opened the first page after 4.4 s instead of 5.9 s and finished after 8.7 s instead of 10.0 s.
