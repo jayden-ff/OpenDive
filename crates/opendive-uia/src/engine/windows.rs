@@ -1,7 +1,7 @@
 //! Windows UI Automation backend. Lives on the engine's worker thread.
 use super::{
     is_browser_process, is_document_or_download_node, is_self_window, is_worth_showing,
-    is_empty_tab, is_zero_uia_gpu_process, rect_intersects_viewport, score_browser_tab_match, NodeFilter,
+    is_empty_tab, is_zero_uia_gpu_process, rect_intersects_viewport, score_browser_tab_match, tab_title, NodeFilter,
     UiaActionResult,
 };
 use crate::chromium::wake_chromium_accessibility;
@@ -1107,7 +1107,7 @@ fn collect_browser_tab_elements_from_root(
             let Ok(child) = (unsafe { children.GetElement(i) }) else { continue };
             let kind = unsafe { child.CachedControlType().map(|c| c.0).unwrap_or(0) };
             let name = unsafe { child.CachedName().map(|b| b.to_string()).unwrap_or_default() };
-            let name = name.trim();
+            let name = tab_title(&name);
             let is_tab = kind == UIA_TabItemControlTypeId.0 || (holds_tabs && kind == UIA_ListItemControlTypeId.0);
             if is_tab {
                 if name.is_empty() || is_empty_tab(name) { continue; }

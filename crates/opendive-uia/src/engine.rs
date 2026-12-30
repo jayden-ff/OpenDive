@@ -770,6 +770,16 @@ pub fn is_empty_tab(title: &str) -> bool {
         .any(|name| title == *name || title.strip_prefix(name).is_some_and(|rest| rest.starts_with(" - ")))
 }
 
+/// Chrome and Edge add how much memory a tab needs: "YouTube - Memory usage - 45.9 MB".
+pub fn tab_title(name: &str) -> &str {
+    let name = name.trim();
+    if !(name.ends_with("MB") || name.ends_with("GB")) { return name; }
+    let cut = |text: &str| [" - ", " – ", " — "].iter().filter_map(|mark| text.rfind(mark)).max();
+    let Some(size) = cut(name) else { return name };
+    if !name[size..].contains(|c: char| c.is_ascii_digit()) { return name; }
+    cut(&name[..size]).map_or(name, |at| name[..at].trim_end())
+}
+
 /// The small window of a video that stays on top. It has no tabs and cannot open a page.
 pub fn is_video_window(title: &str) -> bool {
     let title = title.trim().to_lowercase();

@@ -321,7 +321,7 @@ impl UiSnapshot {
             let tab_labels: Vec<String> = self
                 .browser_tabs
                 .iter()
-                .take(12)
+                .take(20)
                 .map(|t| {
                     if t.is_selected {
                         format!("\"*ACTIVE* {}\"", truncate_str(&t.title, 34))
@@ -757,6 +757,9 @@ mod tests {
         assert!(prompt.contains("TABS: [\"WhatsApp\", \"*ACTIVE* (39) lofi music\"]"));
         assert!(crate::score_browser_tab_match("WhatsApp", &["whatsapp".into()]) >= 90);
         assert!(crate::score_browser_tab_match("(39) lofi music", &["lofi music".into()]) >= 70);
+        assert_eq!(crate::tab_title("Katzen - YouTube - Memory usage - 45.9 MB"), "Katzen - YouTube");
+        assert_eq!(crate::tab_title("YouTube – Speichernutzung – 1,2 GB"), "YouTube");
+        assert_eq!(crate::tab_title("Was sind MB und GB"), "Was sind MB und GB");
         assert!(crate::is_empty_tab("Neuer Tab") && crate::is_empty_tab("New tab - Memory usage - 40 MB") && !crate::is_empty_tab("New tables"));
         assert!(crate::is_video_window("Bild im Bild") && !crate::is_video_window("Was ist Bild im Bild?"));
         if cfg!(windows) {

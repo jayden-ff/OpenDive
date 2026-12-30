@@ -8,7 +8,7 @@ pub mod types;
 pub mod watcher;
 
 pub use engine::{
-    is_browser_process, is_empty_tab, is_self_process, is_self_window, is_video_window, score_browser_tab_match, UiaActionResult,
+    is_browser_process, is_empty_tab, is_self_process, is_self_window, is_video_window, tab_title, score_browser_tab_match, UiaActionResult,
     UiaEngine,
 };
 pub use helper::{
