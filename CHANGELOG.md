@@ -22,6 +22,8 @@
 - Pictures appear in Paint in one step, in color and with text. A second attempt replaces the first one instead of covering it.
 
 ### More reliable
+- A picture or whiteboard counts as done only once it can be seen. Before, OpenDive could report a picture that never arrived in Paint.
+- Windows stay visible even if a script starts OpenDive hidden.
 - "Here" means the window in front. OpenDive no longer looks into your other tabs and windows for it, unless you name them.
 - Text is only typed on a web page if one of its fields is active. Before, a text for one tab could end up in another.
 - "Automatic" takes a stronger Claude for whiteboards, drawings and research, also for your remarks about them.

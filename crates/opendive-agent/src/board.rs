@@ -79,12 +79,12 @@ impl Board {
     }
 }
 
-struct Card<'a> { heading: &'a str, text: &'a str, color: usize }
+struct Card<'a> { heading: String, text: &'a str, color: usize }
 
 impl Card<'_> {
     fn height(&self) -> f64 {
         let part = |t: &str, size: f64| if t.trim().is_empty() { 0.0 } else { wrap(t, size, CARD - 2.0 * PAD).lines().count() as f64 * size * 1.25 };
-        let (heading, text) = (part(self.heading, 24.0), part(self.text, 18.0));
+        let (heading, text) = (part(&self.heading, 24.0), part(self.text, 18.0));
         2.0 * PAD + heading + text + if heading > 0.0 && text > 0.0 { 10.0 } else { 0.0 }
     }
 
@@ -93,7 +93,7 @@ impl Card<'_> {
         let group = uuid::Uuid::new_v4().to_string();
         let id = board.add(json!({"type": "rectangle", "x": x, "y": y, "width": CARD, "height": height, "backgroundColor": fill, "strokeColor": line,
             "roundness": {"type": 3}, "groupIds": [group]}));
-        let used = board.text(self.heading, (x + PAD, y + PAD), 24.0, CARD - 2.0 * PAD, "center", &group, line);
+        let used = board.text(&self.heading, (x + PAD, y + PAD), 24.0, CARD - 2.0 * PAD, "center", &group, line);
         board.text(self.text, (x + PAD, y + PAD + used + if used > 0.0 { 10.0 } else { 0.0 }), 18.0, CARD - 2.0 * PAD, "left", &group, INK);
         id
     }
@@ -102,7 +102,8 @@ impl Card<'_> {
 /// The clipboard text Excalidraw turns into shapes when it is pasted.
 pub fn whiteboard(args: &Value) -> Result<String> {
     let cards: Vec<Card> = args["cards"].as_array().context("whiteboard needs 'cards'")?.iter().enumerate().map(|(i, c)| Card {
-        heading: c["heading"].as_str().unwrap_or(""),
+        // A date and a name, "1931 | New building", stand below each other.
+        heading: c["heading"].as_str().unwrap_or("").replace(" | ", "\n"),
         text: c["text"].as_str().or(c.as_str()).unwrap_or(""),
         color: c["color"].as_str().and_then(|n| COLORS.iter().position(|(name, ..)| *name == n)).unwrap_or(i % 5),
     }).filter(|c| !c.heading.trim().is_empty() || !c.text.trim().is_empty()).collect();
@@ -135,17 +136,21 @@ pub fn whiteboard(args: &Value) -> Result<String> {
         let group = uuid::Uuid::new_v4().to_string();
         let mut y = board.text(title, (0.0, 0.0), 40.0, wide.max(CARD), "center", &group, INK);
         if y > 0.0 { y += 40.0; }
-        for row in cards.chunks(per_row) {
+        let in_line = matches!(layout, "timeline" | "flow");
+        for (n, row) in cards.chunks(per_row).enumerate() {
+            let turned = n % 2 == 1;
             let height = row.iter().map(Card::height).fold(0.0, f64::max);
             for (i, card) in row.iter().enumerate() {
-                let x = i as f64 * (CARD + GAP);
+                // A line of cards turns at the end of a row, so no arrow has to cross the board.
+                let column = if in_line && turned { per_row - 1 - i } else { i };
+                let x = column as f64 * (CARD + GAP);
                 places.push((card.put(&mut board, x, y, height), x, y, height));
             }
             y += height + GAP;
         }
         let mut links: Vec<(usize, usize, Option<&str>)> = args["links"].as_array().into_iter().flatten()
             .filter_map(|l| Some((l[0].as_u64()? as usize, l[1].as_u64()? as usize, l[2].as_str()))).collect();
-        if links.is_empty() && matches!(layout, "timeline" | "flow") {
+        if links.is_empty() && in_line {
             links = (1..places.len()).map(|i| (i - 1, i, None)).collect();
         }
         for (from, to, label) in links {
@@ -210,6 +215,9 @@ mod tests {
             assert_eq!(boxes.len(), 5);
             assert_eq!(of("arrow").len(), match layout { "timeline" => 4, "grid" => 0, _ => 5 });
             let n = |e: &Value, k: &str| e[k].as_f64().unwrap();
+            if layout == "timeline" {
+                assert!(of("arrow").iter().all(|a| n(a, "width") < 1.0 || n(a, "height") < 1.0), "only straight arrows");
+            }
             for (i, a) in boxes.iter().enumerate() {
                 for b in &boxes[i + 1..] {
                     let apart = n(a, "x") + n(a, "width") < n(b, "x") || n(b, "x") + n(b, "width") < n(a, "x")

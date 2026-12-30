@@ -454,6 +454,16 @@ def stays_visible(c):
             subprocess.run(["taskkill", "/PID", str(run.pid), "/T", "/F"], capture_output=True)
             time.sleep(0.5)
             assert seen() == ["Stundenplan", "Tafel"], (wait, target, windows())
+    # A script or a shortcut can start OpenDive hidden. That must not spread to the windows it uses.
+    hidden = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=subprocess.SW_HIDE)
+    for target in ("Stundenplan", "Tafel"):
+        subprocess.run([sys.argv[1], "speak", f"Geh zurück zu {target}"], capture_output=True, startupinfo=hidden, timeout=120)
+        assert seen() == ["Stundenplan", "Tafel"], ("hidden", target, windows())
+    subprocess.run(["taskkill", "/F", "/IM", "mspaint.exe"], capture_output=True)
+    subprocess.run([sys.argv[1], "speak", "Öffne Paint"], capture_output=True, startupinfo=hidden, timeout=120)
+    time.sleep(1)
+    assert any("Paint" in w["title"] for w in windows()), windows()
+    subprocess.run(["taskkill", "/F", "/IM", "mspaint.exe"], capture_output=True)
     subprocess.run(["taskkill", "/F", "/IM", "chrome.exe"], capture_output=True)
 
 

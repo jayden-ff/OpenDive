@@ -2084,8 +2084,22 @@ impl ToolExecutor {
                     send_hotkey("delete")?;
                     pause(80).await;
                 }
-                send_hotkey(PASTE)?;
-                pause(if board { 250 } else { 350 }).await;
+                // The content counts as done only once it can be seen. A program that is still starting can miss the keys.
+                let before = middle_of(&snap.window.rect);
+                let mut arrived = false;
+                for _ in 0..2 {
+                    send_hotkey(PASTE)?;
+                    pause(if board { 250 } else { 350 }).await;
+                    let until = Instant::now() + Duration::from_millis(1500);
+                    loop {
+                        arrived = before.as_ref().zip(middle_of(&snap.window.rect)).is_none_or(|(a, b)| looks_changed(a, &b));
+                        if arrived || stopped() || Instant::now() > until { break; }
+                        pause(120).await;
+                    }
+                    if arrived || stopped() { break; }
+                    focus_for_keys(window)?;
+                }
+                anyhow::ensure!(arrived, "Nothing appeared in \"{}\". Look at the screen, then try once more", snap.window.title);
                 if board {
                     // Everything fits on the screen.
                     send_hotkey("shift+1")?;
@@ -3510,3 +3524,30 @@ fn local_keys(keys: &str) -> String {
 }
 
 const SELECT_ALL: &str = if cfg!(target_os = "macos") { "cmd+a" } else { "ctrl+a" };
+
+/// The middle of a window as it is on the screen, small. The edges change on their own, by buttons and tabs.
+fn middle_of(r: &opendive_uia::Rect) -> Option<Vec<u8>> {
+    let (w, h) = (r.width(), r.height());
+    let scope = ScreenshotScope::Region { left: r.left + w / 6, top: r.top + h / 4, width: w * 2 / 3, height: h * 13 / 20 };
+    opendive_cursor::capture_raw_bgra_frame(ScreenResolution::P240, scope).ok().map(|f| f.bgra)
+}
+
+/// Whether more than a mouse pointer or a text cursor is different.
+fn looks_changed(before: &[u8], after: &[u8]) -> bool {
+    let changed = before.chunks_exact(4).zip(after.chunks_exact(4)).filter(|(a, b)| (0..3).any(|i| a[i].abs_diff(b[i]) > 24)).count();
+    before.len() != after.len() || changed * 200 > before.len() / 4
+}
+
+#[cfg(test)]
+mod paste_tests {
+    use super::*;
+
+    #[test]
+    fn a_pasted_picture_is_told_from_a_blinking_cursor() {
+        let empty = vec![255u8; 4 * 1000];
+        let with = |dots: usize| { let mut p = empty.clone(); p[..4 * dots].fill(0); p };
+        assert!(!looks_changed(&empty, &empty));
+        assert!(!looks_changed(&empty, &with(4)));
+        assert!(looks_changed(&empty, &with(40)));
+    }
+}
