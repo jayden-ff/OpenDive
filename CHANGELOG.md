@@ -1,6 +1,6 @@
 # Changes
 
-## 0.9.0 (not released)
+## 0.9.0
 
 ### For every model, not only Claude
 - OpenAI, Anthropic, Gemini and local models plan while you speak. "Plan while you speak" turns it off, because it uses more requests.

@@ -90,12 +90,12 @@ A small logo shows where OpenDive clicks and works. Your own clicks go through i
 
 ## Other models and APIs
 
-Choose one under **Settings → Providers** and test it with **Test API**. You can save several API connections and switch between them.
+Choose one under **Settings → Providers** and test it with **Test API**. You can save several API connections and switch between them. OpenDive reads the list of models from the provider, and these models also plan while you speak.
 
 | Type | Options |
 | --- | --- |
 | Your existing plan | Claude Code, ChatGPT through Codex, Antigravity, Cursor, OpenCode, Grok, Kiro, Pi |
-| API key | Anthropic, OpenAI, Gemini |
+| API key | Anthropic, OpenAI, Gemini, Gemini Live |
 | OpenAI-compatible | Groq, Cerebras, Fireworks, OpenRouter, DeepInfra, Mistral, DeepSeek, or any address you enter |
 | On your computer | Ollama, LM Studio |
 

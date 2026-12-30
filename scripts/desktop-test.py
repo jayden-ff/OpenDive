@@ -600,6 +600,8 @@ PARTS = (
 
 def main():
     tests = PARTS[int(sys.argv[3]) - 1] if len(sys.argv) > 3 else sum(PARTS, ())
+    # Chrome opens many connections at once, and five waiting ones are the default limit.
+    http.server.ThreadingHTTPServer.request_queue_size = 64
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 8123), Pages)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     c = Client(sys.argv[1])
