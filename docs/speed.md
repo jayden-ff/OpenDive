@@ -1,0 +1,67 @@
+# How OpenDive gets fast
+
+[Back to the README](../README.md)
+
+## Part by part
+
+“Open YouTube | and search for cats | and then open the calculator” is split into parts, in English and German. A part starts as soon as the next one begins, without a model. Closing a tab or a window starts as soon as its part of the sentence is over. Keys that edit or save something wait until you have finished. Everything OpenDive does not fully understand goes to the model, together with what is already done. You can watch the timing with a simulated voice:
+
+```sh
+opendive speak "Öffne YouTube und such nach Katzen und dann öffne den Rechner"
+```
+
+Measured on a Windows desktop at GitHub with a simulated voice (150 words per minute, 0.3 s for recognition), no model:
+
+| “Öffne Wikipedia · und such nach Berlin · und dann scroll runter” | Started after |
+| --- | ---: |
+| Wikipedia opens | 1.5 s |
+| The search runs | 3.5 s |
+| *The speaker finishes* | *4.0 s* |
+| The page scrolls | 4.5 s |
+
+## Loose sentences
+
+“Go to Chrome, look for facts about the Eiffel Tower and open Paint, draw it and write a profile” opens Chrome, the search and Paint while you are still speaking. Programs, sites and searches are picked out of the sentence wherever they are, with filler words, pauses and German word order (“kannst du mir mal YouTube aufmachen”). No part waits for another one, and the drawing and writing go to the model.
+
+## Claude plans while you speak
+
+For everything else, OpenDive asks Claude for a complete plan each time a few more words arrive, up to two at a time. Claude marks the steps that stay right however the sentence goes on. Harmless ones, such as opening a page, run at once. Steps that type, change or send something wait until you have finished. The plan for the whole sentence is often on its way before OpenDive is sure that you have stopped. When the words change, only the reply is interrupted, so Claude keeps running. Hooks and `CLAUDE.md` files of your Claude Code are left out here, because they would run with every request.
+
+Measured on Linux with a simulated voice (150 words per minute) and a stand-in for Claude that starts its reply after 0.9 s. A real reply took 0.6 to 1.8 s to start on one Windows laptop:
+
+| | Before | Planning ahead |
+| --- | ---: | ---: |
+| “Finde heraus wie hoch der Eiffelturm ist · und zeig mir dann Hotels in der Nähe” (6.0 s): search opens | 5.1–6.5 s | 4.4 s |
+| Same sentence: hotels open | 8.1–8.8 s | 7.7 s |
+| “Ich brauche einen günstigen Flug von Köln nach Rom im März” (4.4 s): flights open | 7.0–7.1 s | 6.0 s |
+
+On a Windows desktop at GitHub, with the same voice and stand-in, the search for the Eiffel Tower opened after 4.7 s and the hotels after 7.7 s.
+
+## Little thinking
+
+Claude Code cannot turn thinking off for the current models. OpenDive asks for the lowest effort, keeps its request short and wants the steps first, without a text around them.
+
+## Ready before you speak
+
+The first reply of a new Claude process takes about a second longer than the later ones. So OpenDive gives two of them the instructions before you say anything, and a plan that is ready hands its process to the next one. In a test with a stand-in for Claude and a sentence of 6 s, this opened the first page after 4.4 s instead of 5.9 s and finished after 8.7 s instead of 10.0 s.
+
+This uses more of your plan's limits, at most 9 short requests for one sentence and one for each new process. Turn it off with **Settings → Model → Plan while you speak**. It works with Claude Code only so far.
+
+With a real German recording and the real recognizer on that computer, without a graphics card, Wikipedia opens after 1.1–1.2 s. A sentence with three parts that takes 3.3 s to say is done after 4.6–5.1 s.
+
+## Fewer round trips
+
+Most of the waiting in computer control is model round trips, so OpenDive avoids them:
+
+- **Local commands need no model.** “Scroll down”, “open the calculator” or “close tab” run directly. This also works in German, Russian, Arabic, Romanian and Indonesian.
+- **It reads controls, not only pixels.** The accessibility tree gives the model names and positions as text. Screenshots are the fallback.
+- **Claude can send up to 25 actions in one call** with `desktop_run`. Each step waits for its own control instead of a fixed delay, and the batch stops if the screen is no longer what Claude saw.
+
+Measured with a small test window on Linux, debug build, without a model:
+
+| 5 actions (type, 3 clicks, 1 toggle) | On the computer | Model turns |
+| --- | ---: | ---: |
+| One call per action | about 0.7 s | 5 |
+| One `desktop_run` call | about 0.35 s | 1 |
+
+Repeat it with [`scripts/bench-mcp.py`](../scripts/bench-mcp.py). Real tasks take longer, because the model's own response time comes on top.

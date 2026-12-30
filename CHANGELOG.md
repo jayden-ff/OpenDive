@@ -1,0 +1,53 @@
+# Changes
+
+## 0.5.2
+
+**Speaking**
+- Every press of the shortcut listens again. A mistake in the code could stop the microphone after sentences such as “and, uh, close Chrome”, and only a restart helped.
+- **New session** stops a running task, clears the last sentence and starts without earlier requests.
+
+**Faster**
+- Closing tabs, windows and programs, sound, window sizes and music work without a model and start while you are still speaking, in German and English and with filler words.
+- “Search YouTube for … and play the first video” works without a model.
+
+**Long conversations**
+- An interrupted task no longer comes back after the next one. Only a remark in between, such as “turn it down”, leads back to it.
+- “Try again” and “that didn't work” mean the last request.
+- “First calculate, then type” is kept in that order in every round.
+
+**Pages**
+- Formulas go into GeoGebra and Desmos in one piece, so that `^` no longer swallows the rest.
+- GeoGebra, Excalidraw, Desmos and Zetamac open by name, also when Excalidraw is heard as “Excalibur”. “Start the game” no longer opens the Game Bar.
+
+## 0.5.1
+
+- Programs, sites and searches are found anywhere in a loose sentence and open while you are still speaking.
+- Nothing is typed into an old document while a new one is still opening.
+- The logo also flies for commands that are done at once.
+
+## 0.5.0
+
+- Undo for the last command or the last five minutes.
+- “Act at once, without asking”, for those who want no questions.
+- Claude gets its instructions before you speak, and speech is recognized faster.
+- New movement of the logo, with one arrow per task.
+
+## 0.4.0
+
+- Claude plans while you are still speaking.
+- **Automatic** chooses Haiku, Sonnet or Opus by the task.
+- New interface, and updates inside the app.
+
+## 0.3.0
+
+- The flying logo.
+- Everyday requests without a model: sound, windows, timers, weather, routes, translations and sums.
+
+## 0.2.0
+
+- Parts of a sentence run while you are still speaking.
+- Shortcuts, own API options, and a check that nothing is typed into documents the model has not seen.
+
+## 0.1.0
+
+- First version, based on BUA Dive 5.0.0: several actions in one call, Claude Desktop setup and German voice commands.
