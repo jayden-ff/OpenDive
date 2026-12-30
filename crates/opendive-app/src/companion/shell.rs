@@ -156,6 +156,12 @@ pub(super) fn build_sidebar(s: &CompanionState, k: &Kit, blurred: bool, has_titl
             s.tab = ActiveTab::Timeline;
             if let Some(d) = &s.deps {
                 d.new_session_signal.store(true, Ordering::SeqCst);
+                // What is still running or being said belongs to the old session.
+                if d.harness.status().running { d.hub.request_cancel(); }
+                d.voice.stop_listening();
+                d.voice.clear_transcript();
+                s.voice_ui = d.companion_voice();
+                crate::notch::wake();
             }
             s.fresh_session = true;
             s.details = false;

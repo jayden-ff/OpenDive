@@ -170,8 +170,14 @@ impl VoiceEngine {
     }
 
     pub fn start_listening(&self) {
+        // Nothing of an earlier sentence stays on the screen.
+        self.ui_state.write().partial_transcript.clear();
         self.listening_flag.store(true, Ordering::SeqCst);
         let _ = self.tx.send(VoiceCmd::StartListening);
+    }
+
+    pub fn clear_transcript(&self) {
+        self.ui_state.write().partial_transcript.clear();
     }
 
     pub fn stop_listening(&self) {
@@ -385,7 +391,8 @@ fn run_with_config(
                 st.last_error = None;
             }
 
-            let res = run_continuous_listening(
+            // A mistake in the code must not take the microphone away until the program is restarted.
+            let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run_continuous_listening(
                 stt,
                 &mut steerer,
                 vad_ref,
@@ -405,7 +412,16 @@ fn run_with_config(
                 user_activated,
                 #[cfg(target_os = "macos")]
                 &mut quiet_mic,
-            );
+            )));
+            let res = match res {
+                Ok(res) => res,
+                Err(_) => {
+                    tracing::error!("Listening failed and starts again");
+                    ui.write().partial_transcript.clear();
+                    stt.reset();
+                    continue;
+                }
+            };
 
             stt.reset();
             idle_since = Instant::now();
@@ -738,9 +754,10 @@ fn run_continuous_listening(
                     exit_reason = ListenExit::Shutdown;
                     listening_flag.store(false, Ordering::SeqCst);
                 }
+                // The flag already says what holds now. When it is on again, listening starts afresh.
                 VoiceCmd::StopListening => {
                     exit_reason = ListenExit::Muted;
-                    listening_flag.store(false, Ordering::SeqCst);
+                    switch_now = true;
                 }
                 VoiceCmd::SetDevice(dev) => {
                     *selected_device = dev;

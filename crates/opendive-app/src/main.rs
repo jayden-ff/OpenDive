@@ -696,7 +696,20 @@ fn run_gui(rt: tokio::runtime::Runtime, start_in_background: bool) -> Result<()>
             }
             notch::wake();
             let config = settings.read().clone();
-            match runner.run_with_events(ev, config, None, active_session.as_ref(), &mut events).await {
+            let outcome = {
+                let run = without_panic(runner.run_with_events(ev, config, None, active_session.as_ref(), &mut events));
+                // A task that ignores Stop must not keep the next one from starting.
+                let stopped = async {
+                    runner.hub.cancelled().await;
+                    tokio::time::sleep(Duration::from_secs(2)).await;
+                };
+                tokio::select! {
+                    biased;
+                    outcome = run => outcome,
+                    _ = stopped => Err(anyhow::anyhow!("Stopped by user.")),
+                }
+            };
+            match outcome {
                 Ok(outcome) => {
                     active_session = Some(outcome);
                     notch::wake();
@@ -960,6 +973,15 @@ async fn run_cli_task(
 
 /// The recognizer needs about this long until a spoken word arrives as text.
 const RECOGNITION_MS: u64 = 300;
+
+/// Turns a panic inside a task into an error, so that the app goes on taking commands.
+async fn without_panic<T>(run: impl std::future::Future<Output = Result<T>>) -> Result<T> {
+    let mut run = std::pin::pin!(run);
+    std::future::poll_fn(|cx| {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run.as_mut().poll(cx)))
+            .unwrap_or_else(|_| std::task::Poll::Ready(Err(anyhow::anyhow!("The task failed unexpectedly. You can go on speaking."))))
+    }).await
+}
 
 /// The pause where the text for `speak` has a "|". Long enough to end the utterance.
 const BREATH: Duration = Duration::from_millis(1500);

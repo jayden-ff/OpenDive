@@ -107,7 +107,8 @@ fn split(text: &str, is_final: bool) -> Vec<Clause<'_>> {
             i += 1;
             continue;
         }
-        let head = text[start..if first_link == 0 { 0 } else { words[first_link - 1].1 }]
+        // "And, uh, close Chrome": nothing may be left of the part when a link is followed by another mark.
+        let head = text.get(start..if first_link == 0 { 0 } else { words[first_link - 1].1 }).unwrap_or("")
             .trim_end_matches([',', ';', '.', '!', '?', ' ']);
         if head.is_empty() {
             start = words.get(i).map_or(text.len(), |w| w.0);
@@ -576,6 +577,19 @@ mod tests {
         }
         assert!(matches!(next("Öffne den Rechner und rechne 128 mal 46.", true, &done, None), Next::Run(s) if s.args["text"] == "128*46"));
         assert!(begins("Öffne den Rechner", false, None));
+    }
+
+    #[test]
+    fn marks_and_links_in_any_order_are_fine() {
+        let words = ["and,", "And,", "uh,", "und", "dann.", "!", "close", "Chrome.", "öffne", "Paint,", "İ", "…"];
+        for a in words { for b in words { for c in words { for d in words {
+            let text = [a, b, c, d].join(" ");
+            for is_final in [false, true] {
+                next(&text, is_final, &[], None);
+                crate::scout::scout(&text, is_final, None);
+            }
+        } } } }
+        is_complete("and, uh, close Chrome.");
     }
 
     #[test]
