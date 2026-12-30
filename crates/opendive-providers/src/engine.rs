@@ -2,7 +2,7 @@
 
 use crate::acp::WarmAcpClient;
 use crate::byok::WarmByokClient;
-use crate::claude_stream::{AheadTurn, WarmClaudeClient};
+use crate::claude_stream::WarmClaudeClient;
 use crate::cli_runners::{run_cli_turn_with_opts, CliTurnOptions};
 use crate::codex_app::WarmCodexClient;
 use crate::readiness::{ReadinessCache, ReadinessKey};
@@ -60,6 +60,19 @@ impl Default for ProviderEngine {
             next_startup_id: Arc::new(AtomicU64::new(1)),
             startup_notify: Arc::new(parking_lot::RwLock::new(None)),
         }
+    }
+}
+
+/// A plan made while the user is still speaking. Dropping it stops the model.
+pub enum AheadTurn {
+    Claude(crate::claude_stream::AheadTurn),
+    Api(crate::byok::ApiAhead),
+}
+
+impl AheadTurn {
+    /// Lets the next plan have the process of this one. An API has none.
+    pub fn lend(&self) {
+        if let Self::Claude(turn) = self { turn.lend(); }
     }
 }
 
@@ -409,6 +422,26 @@ impl ProviderEngine {
         Ok(())
     }
 
+    /// A model on this computer has to be loaded, which can take longer than the task itself.
+    pub async fn wake_local(&self, cfg: &opendive_core::AppConfig, system_prompt: &str) {
+        let api = cfg.api();
+        if cfg.provider == ProviderKind::OpenAiByok && crate::byok::is_on_this_computer(&api.openai_base_url)
+            && let Err(e) = self.warm_byok.wake_local(api, &cfg.model, system_prompt).await
+        {
+            tracing::info!("The local model is not ready: {e:#}");
+        }
+    }
+
+    /// Plans at a time, plans while speaking, and plans kept back for the last words.
+    /// An API costs money and a model on this computer needs its processor, so both get fewer.
+    pub fn plans_for(kind: &ProviderKind, byok: &ByokConfig) -> (usize, usize, usize) {
+        match kind {
+            ProviderKind::OpenAiByok if crate::byok::is_on_this_computer(&byok.openai_base_url) => (1, 2, 2),
+            kind if kind.is_byok() => (2, 2, 1),
+            _ => (2, 6, 3),
+        }
+    }
+
     /// Pre-warms a persistent provider process in the background.
     pub async fn warm_up(&self, kind: ProviderKind) -> Result<()> {
         if matches!(kind, ProviderKind::Codex) {
@@ -700,19 +733,22 @@ impl ProviderEngine {
     /// Whether a plan can be made while the user is still speaking, beside the running conversation.
     /// Gets one more model ready, for work that turned out to be harder.
     pub async fn also_warm_up(&self, kind: &ProviderKind, model: &str, effort: ReasoningEffort, system_prompt: &str) {
-        if Self::can_think_ahead(kind) && let Ok(client) = self.get_or_create_claude().await {
+        if matches!(kind, ProviderKind::Claude) && let Ok(client) = self.get_or_create_claude().await {
             client.also_prewarm(model, effort, system_prompt);
         }
     }
 
     pub fn can_think_ahead(kind: &ProviderKind) -> bool {
-        matches!(kind, ProviderKind::Claude)
+        matches!(kind, ProviderKind::Claude | ProviderKind::OpenAiByok | ProviderKind::AnthropicByok | ProviderKind::GeminiByok)
     }
 
     /// Starts a plan that is only used once it fits what the user really said.
-    pub async fn think_ahead(&self, kind: &ProviderKind, req: TurnRequest, deltas: mpsc::UnboundedSender<TurnDelta>) -> Result<AheadTurn> {
+    pub async fn think_ahead(&self, kind: &ProviderKind, byok: &ByokConfig, req: TurnRequest, deltas: mpsc::UnboundedSender<TurnDelta>) -> Result<AheadTurn> {
         anyhow::ensure!(Self::can_think_ahead(kind), "this provider can't plan ahead");
-        Ok(self.get_or_create_claude().await?.think_ahead(req, deltas))
+        if kind.is_byok() {
+            return Ok(AheadTurn::Api(self.warm_byok.think_ahead(kind, byok, req, deltas)));
+        }
+        Ok(AheadTurn::Claude(self.get_or_create_claude().await?.think_ahead(req, deltas)))
     }
 
     /// Before a new task: the conversation of the last one is free for it.
@@ -724,7 +760,10 @@ impl ProviderEngine {
 
     /// The finished plan. The conversation goes on from it.
     pub async fn adopt(&self, turn: AheadTurn) -> Result<TurnResponse> {
-        self.get_or_create_claude().await?.adopt(turn).await
+        match turn {
+            AheadTurn::Claude(turn) => self.get_or_create_claude().await?.adopt(turn).await,
+            AheadTurn::Api(turn) => self.warm_byok.adopt(turn).await,
+        }
     }
 
     /// Ends what is left of planning ahead.

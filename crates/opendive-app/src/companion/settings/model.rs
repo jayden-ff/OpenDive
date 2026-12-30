@@ -195,10 +195,14 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                 k,
             ));
         }
-        if s.cfg_snapshot.provider == ProviderKind::Claude {
+        if opendive_providers::ProviderEngine::can_think_ahead(&s.cfg_snapshot.provider) {
             options = options.child(toggle_row(
                 "Plan while you speak",
-                "Claude plans several times during a sentence, so harmless steps run early. This uses more of your Claude limit.",
+                if s.cfg_snapshot.provider == ProviderKind::Claude {
+                    "Claude plans several times during a sentence, so harmless steps run early. This uses more of your Claude limit."
+                } else {
+                    "The model plans up to three times during a sentence, so harmless steps run early. With an API key, every plan costs a request."
+                },
                 s.cfg_snapshot.think_ahead,
                 "sw-think-ahead",
                 |s: &mut CompanionState| {

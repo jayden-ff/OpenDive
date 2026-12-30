@@ -9,11 +9,21 @@ use std::future::Future;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
-/// Plans for one sentence. Each one counts towards the limits of the user's plan.
-const MAX_DRAFTS: usize = 6;
-/// Kept back for the words the user stops at, which matter most.
-const RESERVED: usize = 3;
-const LANES: usize = 2;
+/// How many plans one sentence may take.
+#[derive(Debug, Clone, Copy)]
+pub struct Limits {
+    pub at_a_time: usize,
+    pub speaking: usize,
+    /// Kept back for the words the user stops at, which matter most.
+    pub at_the_end: usize,
+}
+
+impl From<(usize, usize, usize)> for Limits {
+    fn from((at_a_time, speaking, at_the_end): (usize, usize, usize)) -> Self {
+        Self { at_a_time, speaking, at_the_end }
+    }
+}
+
 /// Without new words for this long, the sentence may be over.
 pub const SETTLED: Duration = Duration::from_millis(300);
 /// Words arrive a few at a time. Without any for this long, even a sentence that seems to break off gets a plan.
@@ -243,11 +253,11 @@ pub enum Move {
 }
 
 /// Whether the words heard now get a plan of their own.
-pub fn next_move(planned: bool, running: usize, drafts: usize, worth: bool, unchanged: Duration) -> Move {
+pub fn next_move(limits: Limits, planned: bool, running: usize, drafts: usize, worth: bool, unchanged: Duration) -> Move {
     let settled = unchanged >= SETTLED;
-    if planned || !worth && unchanged < PAUSED || drafts >= MAX_DRAFTS + RESERVED || drafts >= MAX_DRAFTS && !settled {
+    if planned || !worth && unchanged < PAUSED || drafts >= limits.speaking + limits.at_the_end || drafts >= limits.speaking && !settled {
         Move::Wait
-    } else if running < LANES {
+    } else if running < limits.at_a_time {
         Move::Start
     } else if settled {
         Move::Replace
@@ -259,17 +269,16 @@ pub fn next_move(planned: bool, running: usize, drafts: usize, worth: bool, unch
 /// All plans for the current sentence.
 pub struct Foresight {
     drafts: Vec<Draft>,
+    limits: Limits,
     pub count: usize,
     pub changed: Instant,
 }
 
-impl Default for Foresight {
-    fn default() -> Self {
-        Self { drafts: Vec::new(), count: 0, changed: Instant::now() }
-    }
-}
-
 impl Foresight {
+    pub fn new(limits: impl Into<Limits>) -> Self {
+        Self { drafts: Vec::new(), limits: limits.into(), count: 0, changed: Instant::now() }
+    }
+
     pub fn next_move(&self, text: &str) -> Move {
         let text = complete_part(text);
         let heard = words(text);
@@ -277,7 +286,7 @@ impl Foresight {
         if heard.split(' ').count() < 3 {
             return Move::Wait;
         }
-        next_move(self.drafts.iter().any(|d| d.words == heard), running, self.count, worth_planning(text), self.changed.elapsed())
+        next_move(self.limits, self.drafts.iter().any(|d| d.words == heard), running, self.count, worth_planning(text), self.changed.elapsed())
     }
 
     /// The sentence has gone on, so the finished plans no longer need their processes.
@@ -428,17 +437,18 @@ mod tests {
     #[test]
     fn two_plans_at_a_time_and_a_limited_number() {
         let (new, old) = (Duration::ZERO, SETTLED);
-        assert_eq!(next_move(false, 0, 0, true, new), Move::Start);
-        assert_eq!(next_move(false, 1, 1, true, new), Move::Start);
-        assert_eq!(next_move(false, 2, 2, true, new), Move::Wait);
-        assert_eq!(next_move(false, 2, 2, true, old), Move::Replace);
-        assert_eq!(next_move(true, 0, 2, true, old), Move::Wait);
-        assert_eq!(next_move(false, 0, 2, false, new), Move::Wait);
-        assert_eq!(next_move(false, 0, 2, false, old), Move::Wait);
-        assert_eq!(next_move(false, 0, 2, false, PAUSED), Move::Start);
-        assert_eq!(next_move(false, 0, MAX_DRAFTS, true, new), Move::Wait);
-        assert_eq!(next_move(false, 0, MAX_DRAFTS, true, old), Move::Start);
-        assert_eq!(next_move(false, 0, MAX_DRAFTS + RESERVED, true, old), Move::Wait);
+        let limits = Limits::from((2, 6, 3));
+        assert_eq!(next_move(limits, false, 0, 0, true, new), Move::Start);
+        assert_eq!(next_move(limits, false, 1, 1, true, new), Move::Start);
+        assert_eq!(next_move(limits, false, 2, 2, true, new), Move::Wait);
+        assert_eq!(next_move(limits, false, 2, 2, true, old), Move::Replace);
+        assert_eq!(next_move(limits, true, 0, 2, true, old), Move::Wait);
+        assert_eq!(next_move(limits, false, 0, 2, false, new), Move::Wait);
+        assert_eq!(next_move(limits, false, 0, 2, false, old), Move::Wait);
+        assert_eq!(next_move(limits, false, 0, 2, false, PAUSED), Move::Start);
+        assert_eq!(next_move(limits, false, 0, 6, true, new), Move::Wait);
+        assert_eq!(next_move(limits, false, 0, 6, true, old), Move::Start);
+        assert_eq!(next_move(limits, false, 0, 9, true, old), Move::Wait);
     }
 
     #[test]

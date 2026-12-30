@@ -141,7 +141,7 @@ impl AgentHarness {
     ) -> ThinkAhead {
         use crate::foresight::{Draft, Foresight, Move, same_step};
         let mut run = ThinkAhead { log: Vec::new(), action_ms: 0, first_dispatch: None, plans: 0, draft: None, adopted: false, covered: false, end: ChainEnd::Planner };
-        let mut plans = Foresight::default();
+        let mut plans = Foresight::new(ProviderEngine::plans_for(&cfg.provider, cfg.api()));
         let mut done: Vec<opendive_providers::PlannedStep> = Vec::new();
         // Steps of a plan, with the words it was made for.
         let mut searched: Vec<(String, opendive_providers::PlannedStep)> = Vec::new();
@@ -232,7 +232,7 @@ impl AgentHarness {
                     parts_request(cfg, part)
                 };
                 let (tx, deltas) = mpsc::unbounded_channel();
-                match providers.think_ahead(&cfg.provider, request, tx).await {
+                match providers.think_ahead(&cfg.provider, cfg.api(), request, tx).await {
                     Ok(turn) => plans.add(Draft::new(part, done.len(), turn, deltas, snap.clone())),
                     Err(_) => break ChainEnd::Planner,
                 }

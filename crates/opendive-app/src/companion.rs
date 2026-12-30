@@ -1102,7 +1102,9 @@ impl CompanionState {
         let model = self.cfg_snapshot.model.clone();
         let effort = self.cfg_snapshot.reasoning_effort;
         let prompt = opendive_agent::harness::standby_system_prompt(&self.cfg_snapshot);
+        let cfg = self.cfg_snapshot.clone();
         deps.runtime.spawn(async move {
+            providers.wake_local(&cfg, &prompt).await;
             let _ = providers
                 .warm_up_session(kind, &model, effort, &prompt)
                 .await;

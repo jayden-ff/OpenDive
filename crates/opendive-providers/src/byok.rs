@@ -106,6 +106,26 @@ pub(crate) fn opendive_user_agent() -> String {
     format!("opendive/{}", env!("CARGO_PKG_VERSION"))
 }
 
+/// Whether the models run on this computer. They cost nothing, but share its processor.
+pub(crate) fn is_on_this_computer(base: &str) -> bool {
+    reqwest::Url::parse(base.trim()).ok().and_then(|u| u.host_str().map(str::to_ascii_lowercase))
+        .is_some_and(|h| matches!(h.as_str(), "localhost" | "127.0.0.1" | "[::1]"))
+}
+
+/// A plan by an API, made before the user has finished speaking. Dropping it ends the request.
+pub struct ApiAhead {
+    kind: ProviderKind,
+    session: ByokSession,
+    prompt: String,
+    task: tokio::task::JoinHandle<Result<TurnResponse>>,
+}
+
+impl Drop for ApiAhead {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
 /// Persistent HTTP/2 keep-alive BYOK client with multi-turn session history, Anthropic prompt
 /// caching, live SSE streaming, effort forwarding, and instant cancellation across OpenAI,
 /// Anthropic, and Gemini REST APIs.
@@ -247,6 +267,55 @@ impl WarmByokClient {
             _ => return Err(anyhow!("not a BYOK provider")),
         };
         Ok(raw_text.trim().to_string())
+    }
+
+    /// Starts a plan beside the conversation. It leaves no trace there unless it is adopted.
+    pub fn think_ahead(self: &Arc<Self>, kind: &ProviderKind, byok: &ByokConfig, req: TurnRequest, deltas: mpsc::UnboundedSender<TurnDelta>) -> ApiAhead {
+        let session = ByokSession {
+            model: req.model.clone(), system_prompt: req.system_prompt.clone(),
+            session_id: format!("ses_{}", uuid::Uuid::new_v4().simple()), turns: Vec::new(),
+        };
+        let prompt = req.prompt.clone();
+        let (client, kind_, byok, id) = (Arc::clone(self), kind.clone(), byok.clone(), session.session_id.clone());
+        let task = tokio::spawn(async move {
+            let started = Instant::now();
+            let (raw_text, thoughts) = match kind_ {
+                ProviderKind::OpenAiByok => client.send_openai(&byok, &req, &[], &id, Some(&deltas)).await?,
+                ProviderKind::AnthropicByok => client.send_anthropic(&byok, &req, &[], Some(&deltas)).await?,
+                ProviderKind::GeminiByok => client.send_gemini(&byok, &req, &[], Some(&deltas)).await?,
+                _ => return Err(anyhow!("this provider can't plan ahead")),
+            };
+            Ok(TurnResponse { raw_text, thoughts, elapsed_ms: started.elapsed().as_millis() as u64 })
+        });
+        ApiAhead { kind: kind.clone(), session, prompt, task }
+    }
+
+    /// Waits for a plan made ahead. The conversation goes on from it.
+    pub async fn adopt(&self, mut turn: ApiAhead) -> Result<TurnResponse> {
+        let cancelled = self.cancel_notify.notified();
+        let response = tokio::select! {
+            biased;
+            _ = cancelled => return Err(anyhow!("BYOK request cancelled")),
+            response = &mut turn.task => response.map_err(|e| anyhow!("planning ahead stopped: {e}"))??,
+        };
+        let mut session = std::mem::take(&mut turn.session);
+        session.turns.push((std::mem::take(&mut turn.prompt), response.raw_text.clone()));
+        self.sessions.lock().await.insert(turn.kind.clone(), session);
+        Ok(response)
+    }
+
+    /// Lets a local server load the model and read the instructions before the user speaks.
+    pub async fn wake_local(&self, byok: &ByokConfig, model: &str, system_prompt: &str) -> Result<()> {
+        let options = RequestOptions::parse(byok)?;
+        let mut body = json!({
+            "model": model, "max_tokens": 1, "stream": false,
+            "messages": [{ "role": "system", "content": system_prompt }, { "role": "user", "content": "Reply with {}" }]
+        });
+        options.apply_body(&mut body);
+        let url = format!("{}/chat/completions", byok.openai_base_url.trim().trim_end_matches('/'));
+        with_bearer(self.http.post(url), openai_key(byok)?).headers(options.headers()).json(&body)
+            .timeout(Duration::from_secs(180)).send().await?;
+        Ok(())
     }
 
     pub async fn send_turn(
@@ -1733,6 +1802,32 @@ mod tests {
         for bad in [r#"{"headers":{"X-Key":"se\ncret"}}"#, r#"{"header":{"X-Key":"secret"}}"#, "secret"] {
             assert!(!format!("{:#}", with(bad).unwrap_err()).contains("cret"), "{bad}");
         }
+    }
+
+    #[tokio::test]
+    async fn a_plan_made_ahead_becomes_the_conversation_only_when_it_is_used() {
+        let reply = |text: &str| ("text/event-stream", format!("data: {}\n\ndata: [DONE]\n\n", json!({"choices": [{"delta": {"content": text}}]})));
+        let (base, server) = spawn_mock_http(vec![reply("unused"), reply("used"), reply("next")]).await;
+        let (cfg, mut req) = openai_turn(base);
+        let client = Arc::new(WarmByokClient::new());
+        for (prompt, used) in [("Open", false), ("Open mail", true)] {
+            let (tx, mut deltas) = mpsc::unbounded_channel();
+            req.prompt = prompt.into();
+            let turn = client.think_ahead(&ProviderKind::OpenAiByok, &cfg, req.clone(), tx);
+            assert!(matches!(deltas.recv().await, Some(TurnDelta::Text(_))));
+            if used { assert_eq!(client.adopt(turn).await.unwrap().raw_text, "used"); }
+        }
+        req.new_session = false;
+        req.prompt = "And then".into();
+        client.send_turn(&ProviderKind::OpenAiByok, &cfg, &req, None).await.unwrap();
+        let last = server.await.unwrap().pop().unwrap();
+        assert!(last.contains("Open mail") && last.contains("used") && !last.contains("unused"), "{last}");
+    }
+
+    #[test]
+    fn local_servers_are_recognized() {
+        for local in ["http://127.0.0.1:11434/v1", "http://localhost:1234/v1", "http://[::1]:8080"] { assert!(is_on_this_computer(local), "{local}"); }
+        for other in ["", "https://api.groq.com/openai/v1", "http://192.168.0.2:11434/v1", "https://localhost.example.com"] { assert!(!is_on_this_computer(other), "{other}"); }
     }
 
     #[test]
