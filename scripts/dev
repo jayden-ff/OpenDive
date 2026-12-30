@@ -174,7 +174,7 @@ def ci(*args):
             log = re.sub(r"(?m)^\S+Z |\x1b\[[0-9;]*m", "", gh(f"{REPO}/actions/jobs/{job['id']}/logs"))
             with open(f"{LOGS}/job-{job['id']}.log", "w") as f:
                 f.write(log)
-            why = "\n".join(line[:300] for line in re.findall(r"(?m)^\w+: FAIL.*", log)) or rust_problems(log)[:2500]
+            why = "\n".join(line[:300] for line in re.findall(r"(?m)^\w+: FAIL.*", log)) or rust_problems(log.split("##[error]")[0])[:2500]
             # The same mistake breaks every job.
             print("  the same as above" if why in seen else why)
             seen.add(why)
