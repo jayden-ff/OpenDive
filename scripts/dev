@@ -161,7 +161,7 @@ def ci(*args):
         if not busy or time.time() > until:
             break
         time.sleep(20)
-    good = not busy
+    good, seen = not busy, set()
     for name, r in found.items():
         for job in json.loads(gh(f"{REPO}/actions/runs/{r['id']}/jobs"))["jobs"] if r else []:
             state = job["conclusion"] or job["status"]
@@ -174,9 +174,12 @@ def ci(*args):
             log = re.sub(r"(?m)^\S+Z |\x1b\[[0-9;]*m", "", gh(f"{REPO}/actions/jobs/{job['id']}/logs"))
             with open(f"{LOGS}/job-{job['id']}.log", "w") as f:
                 f.write(log)
-            print("\n".join(line[:300] for line in re.findall(r"(?m)^\w+: FAIL.*", log)) or rust_problems(log)[:2500])
+            why = "\n".join(line[:300] for line in re.findall(r"(?m)^\w+: FAIL.*", log)) or rust_problems(log)[:2500]
+            # The same mistake breaks every job.
+            print("  the same as above" if why in seen else why)
+            seen.add(why)
             print(f"  whole log: {LOGS}/job-{job['id']}.log")
-    print("all good" if good else "still running: " + ", ".join(busy) if busy else "NOT GOOD")
+    print("all good" if good else "not finished: " + ", ".join(busy) if busy else "NOT GOOD")
     return not good
 
 
