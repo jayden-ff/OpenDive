@@ -304,6 +304,10 @@ def closing(c):
     """Windows are closed by loose words and without a model, the first one while the sentence goes on."""
     def there(name):
         return [w["title"] for w in windows() if name in w["title"]]
+    # Earlier tests leave their own Paint windows open, and "close Paint" closes one of them.
+    for program in ("mspaint.exe", "CalculatorApp.exe"):
+        subprocess.run(["taskkill", "/F", "/IM", program], capture_output=True)
+    time.sleep(1)
     speak("Öffne Paint und öffne den Rechner")
     time.sleep(2)
     assert there("Paint") and there("Calculator"), windows()
