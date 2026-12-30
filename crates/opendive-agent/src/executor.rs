@@ -3213,6 +3213,7 @@ impl ToolExecutor {
         let mut windows = self.uia.list_windows().await?;
         windows.retain(|w| opendive_uia::is_browser_process(&w.process_name) && !opendive_uia::is_video_window(&w.title));
         windows.sort_by_key(|w| !w.is_foreground);
+        let front = opendive_cursor::foreground_window_rect().map(|w| w.0);
         for window in windows {
             loop {
                 if hub.is_some_and(|h| h.is_cancelled()) || closed.len() >= 60 { return Ok(closed); }
@@ -3240,6 +3241,12 @@ impl ToolExecutor {
                 closed.push(tab.title);
                 if !all { return Ok(closed); }
             }
+        }
+        // Another window was only visited.
+        if let Some(front) = front.filter(|front| foreground_window_rect().is_some_and(|w| w.0 != *front))
+            && self.uia.list_windows().await?.iter().any(|w| w.hwnd == front)
+        {
+            focus_for_keys(front)?;
         }
         Ok(closed)
     }

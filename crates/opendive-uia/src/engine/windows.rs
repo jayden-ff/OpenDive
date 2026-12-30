@@ -67,6 +67,8 @@ impl Drop for ComGuard {
 pub(super) struct Backend {
     element_cache: HashMap<String, (IUIAutomationElement, Rect)>,
     woken_hwnds: HashSet<isize>,
+    /// Where each browser window keeps its tabs, so that not every look at it has to search for them.
+    tab_strips: HashMap<isize, IUIAutomationElement>,
     cache_req: IUIAutomationCacheRequest,
     automation: IUIAutomation,
     _com: ComGuard,
@@ -95,6 +97,7 @@ impl Backend {
         Ok(Self {
             element_cache: HashMap::new(),
             woken_hwnds: HashSet::new(),
+            tab_strips: HashMap::new(),
             cache_req,
             automation,
             _com: com,
@@ -132,6 +135,7 @@ impl Backend {
             max_nodes,
             if observe_only { &mut scratch } else { &mut self.element_cache },
             &mut self.woken_hwnds,
+            &mut self.tab_strips,
         )
     }
 
@@ -241,6 +245,7 @@ fn capture_window_snapshot(
     max_nodes: usize,
     element_cache: &mut HashMap<String, (IUIAutomationElement, Rect)>,
     woken_hwnds: &mut HashSet<isize>,
+    tab_strips: &mut HashMap<isize, IUIAutomationElement>,
 ) -> Result<UiSnapshot> {
     let start = Instant::now();
     let open_windows = enumerate_visible_windows();
@@ -404,15 +409,20 @@ fn capture_window_snapshot(
     }
 
     let browser_tabs = if is_browser_process(&win_info.process_name) {
-        collect_browser_tab_elements_from_root(
-            automation,
-            cache_req,
-            &root,
-            hwnd.0 as isize,
-            &win_info.process_name,
-        )
-        .map(|items| items.into_iter().map(|(tab, _, _)| tab).collect())
-        .unwrap_or_default()
+        let read = |from: &IUIAutomationElement| collect_browser_tab_elements_from_root(
+            automation, cache_req, from, hwnd_key, &win_info.process_name,
+        ).unwrap_or_default();
+        let (mut tabs, _) = tab_strips.get(&hwnd_key).map(read).unwrap_or_default();
+        if tabs.is_empty() {
+            let (found, strip) = read(&root);
+            tabs = found;
+            if tab_strips.len() > 32 { tab_strips.clear(); }
+            match strip {
+                Some(strip) => tab_strips.insert(hwnd_key, strip),
+                None => tab_strips.remove(&hwnd_key),
+            };
+        }
+        tabs.into_iter().map(|(tab, _, _)| tab).collect()
     } else {
         Vec::new()
     };
@@ -1068,25 +1078,30 @@ fn collect_browser_tab_elements(
         hwnd.0 as isize,
         process_name,
     )
+    .map(|(tabs, _)| tabs)
 }
+
+/// A tab, whether it is on the screen, and its control.
+type FoundTabs = Vec<(BrowserTab, bool, IUIAutomationElement)>;
 
 /// Reads the open tabs from the window around the page: Chrome, Edge, Brave and Firefox (`TabItem`),
 /// Dia and Arc (`TabListScrollViewer` with `ListItem`), also while the window is minimized.
 ///
 /// Level by level, because Chrome keeps its tab strip ten and more levels deep next to large branches.
-/// The page itself is left out.
+/// The page itself is left out. Also returns the part that holds the tabs.
 fn collect_browser_tab_elements_from_root(
     automation: &IUIAutomation,
     cache_req: &IUIAutomationCacheRequest,
     root: &IUIAutomationElement,
     hwnd: isize,
     process_name: &str,
-) -> Result<Vec<(BrowserTab, bool, IUIAutomationElement)>> {
+) -> Result<(FoundTabs, Option<IUIAutomationElement>)> {
     const MOST_TABS: usize = 80;
     const DEEPEST: usize = 20;
     let started = Instant::now();
     let true_cond = unsafe { automation.CreateTrueCondition()? };
-    let mut out: Vec<(BrowserTab, bool, IUIAutomationElement)> = Vec::new();
+    let mut out: FoundTabs = Vec::new();
+    let mut strip = None;
     let mut queue = VecDeque::from([(root.clone(), 0usize, false)]);
     let mut found_at = None;
     let mut visited = 0usize;
@@ -1121,6 +1136,7 @@ fn collect_browser_tab_elements_from_root(
                     process_name: process_name.to_string(),
                 };
                 found_at.get_or_insert(depth);
+                if !holds_tabs { strip.get_or_insert_with(|| parent.clone()); }
                 out.push((tab, has_finite_rect, child));
                 continue;
             }
@@ -1137,7 +1153,7 @@ fn collect_browser_tab_elements_from_root(
 
     // Prefer tabs from the currently active space/strip (finite rect) before background spaces
     out.sort_by_key(|(_, has_rect, _)| !*has_rect);
-    Ok(out)
+    Ok((out, strip))
 }
 
 fn activate_browser_tab_for_hwnd(
