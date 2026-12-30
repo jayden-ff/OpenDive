@@ -201,11 +201,10 @@ pub fn fallback_models(kind: &ProviderKind) -> Vec<ModelInfo> {
             ModelInfo { id: "default".into(), name: "Default".into(), description: "".into(), supported_efforts: effort_3() },
         ],
         ProviderKind::OpenAiByok => vec![
-            ModelInfo { id: "gpt-5.4-mini".into(), name: "GPT-5.4 Mini".into(), description: "Fast multimodal".into(), supported_efforts: effort_none() },
-            ModelInfo { id: "gpt-5.4".into(), name: "GPT-5.4".into(), description: "".into(), supported_efforts: effort_none() },
-            ModelInfo { id: "gpt-4.1-mini".into(), name: "GPT-4.1 Mini".into(), description: "".into(), supported_efforts: effort_none() },
-            ModelInfo { id: "gpt-4.1".into(), name: "GPT-4.1".into(), description: "".into(), supported_efforts: effort_none() },
-            ModelInfo { id: "gpt-4o-mini".into(), name: "GPT-4o Mini".into(), description: "".into(), supported_efforts: effort_none() },
+            ModelInfo { id: "gpt-6-luna".into(), name: "GPT-6 Luna".into(), description: "Fast".into(), supported_efforts: effort_none() },
+            ModelInfo { id: "gpt-6.1-terra".into(), name: "GPT-6.1 Terra".into(), description: "Balanced".into(), supported_efforts: effort_none() },
+            ModelInfo { id: "gpt-6.2-sol".into(), name: "GPT-6.2 Sol".into(), description: "".into(), supported_efforts: effort_none() },
+            ModelInfo { id: "gpt-6.3-astra".into(), name: "GPT-6.3 Astra".into(), description: "Strongest".into(), supported_efforts: effort_none() },
         ],
         ProviderKind::AnthropicByok => vec![
             ModelInfo { id: "claude-opus-5-6".into(), name: "Claude Opus 5.6".into(), description: "".into(), supported_efforts: effort_none() },
@@ -221,11 +220,13 @@ pub fn fallback_models(kind: &ProviderKind) -> Vec<ModelInfo> {
             // First, because free keys allow far more requests a day to this one.
             ModelInfo { id: "gemini-3.5-flash-lite".into(), name: "Gemini 3.5 Flash-Lite".into(), description: "".into(), supported_efforts: effort_none() },
             ModelInfo { id: "gemini-helium".into(), name: "Gemini Helium".into(), description: "".into(), supported_efforts: effort_none() },
+            ModelInfo { id: "gemini-4-hydrogen".into(), name: "Gemini Hydrogen".into(), description: "".into(), supported_efforts: effort_none() },
             ModelInfo { id: "gemini-3.8-flash".into(), name: "Gemini 3.8 Flash".into(), description: "".into(), supported_efforts: effort_none() },
             ModelInfo { id: "gemini-4-live".into(), name: "Gemini 4 Live".into(), description: "Keeps one connection open".into(), supported_efforts: effort_none() },
-            // Google has no free use for these two.
+            // Google has no free use for these.
             ModelInfo { id: "gemini-4-neon".into(), name: "Gemini Neon (paid)".into(), description: "".into(), supported_efforts: effort_none() },
             ModelInfo { id: "gemini-4-carbon".into(), name: "Gemini Carbon (paid)".into(), description: "".into(), supported_efforts: effort_none() },
+            ModelInfo { id: "gemini-4-argon".into(), name: "Gemini Argon (paid)".into(), description: "".into(), supported_efforts: effort_none() },
         ],
     }
 }

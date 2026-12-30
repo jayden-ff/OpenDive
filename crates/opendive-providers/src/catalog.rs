@@ -86,6 +86,23 @@ pub async fn list_models(kind: &ProviderKind, byok: &ByokConfig) -> Result<Vec<M
     Ok(models)
 }
 
+/// Model programs on this computer that OpenDive knows, by their usual address.
+const LOCAL: [(&str, &str); 2] = [("Ollama", "http://127.0.0.1:11434/v1"), ("LM Studio", "http://127.0.0.1:1234/v1")];
+
+/// The first of them that is running and has a model: its name and address.
+pub async fn local_server() -> Option<(&'static str, &'static str)> {
+    let http = reqwest::Client::builder().no_proxy().timeout(Duration::from_millis(800)).build().ok()?;
+    for (name, base) in LOCAL {
+        if has_models(&http, base).await { return Some((name, base)); }
+    }
+    None
+}
+
+async fn has_models(http: &reqwest::Client, base: &str) -> bool {
+    let Ok(reply) = http.get(format!("{base}/models")).send().await else { return false };
+    reply.json().await.is_ok_and(|list| !read_list(&ProviderKind::OpenAiByok, &list).is_empty())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

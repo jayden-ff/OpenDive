@@ -64,6 +64,15 @@ pub(super) fn welcome(s: &CompanionState, page: usize, k: &Kit, window: (f32, f3
             for provider in s.providers.iter().filter(|p| matches!(p.kind, ProviderKind::Claude | ProviderKind::Codex | ProviderKind::Antigravity)) {
                 choices = choices.child(providers::provider_button(s, provider, k, "welcome"));
             }
+            let api = |label: String, id: &'static str, kind: ProviderKind, address: Option<&'static str>| Button::new(label)
+                .variant(ButtonVariant::Neutral)
+                .on_press(move |s: &mut CompanionState| s.set_up_api(kind.clone(), address)).build(k).key(id);
+            let mut apis = if small { col() } else { row() }.gap(10.).w_full().items_start();
+            if let Some((name, address)) = s.local_server {
+                apis = apis.child(api(format!("Use {name} on this computer"), "welcome-local", ProviderKind::OpenAiByok, Some(address)));
+            }
+            let apis = apis.child(api("Gemini key".into(), "welcome-gemini", ProviderKind::GeminiByok, None))
+                .child(api("Other API key".into(), "welcome-api", ProviderKind::OpenAiByok, None));
             let selected = s.providers.iter().find(|p| p.kind == s.cfg_snapshot.provider && p.installed);
             center = center.child(heading("You’re in control"))
                 .child(note(&format!("{} toggles the microphone. {} ends the task.", s.cfg_snapshot.hotkeys.toggle_notch,
@@ -80,6 +89,8 @@ pub(super) fn welcome(s: &CompanionState, page: usize, k: &Kit, window: (f32, f3
                 .child(text(s.connection_note.clone().unwrap_or_else(|| welcome_note(&s.providers)))
                     .w(content_width.min(560.)).wrap()
                     .font(ui_style(13., 420.).lh(19.)).color(text_muted()))
+                .child(note("No subscription? Google has free Gemini keys. Local models need no account."))
+                .child(apis)
                 .child(row().w_full().flex_wrap().gap(12.).items_center()
                     .child(Button::new("Choose model").variant(ButtonVariant::Neutral).control_size(ControlSize::Large)
                         .on_press(|s: &mut CompanionState| s.finish_setup(true)).build(k).key("choose-model"))

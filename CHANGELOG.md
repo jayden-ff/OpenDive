@@ -1,5 +1,14 @@
 # Changes
 
+## 0.9.0 (not released)
+
+### For every model, not only Claude
+- OpenAI, Anthropic, Gemini and local models plan while you speak. "Plan while you speak" turns it off, because it uses more requests.
+- The list of models comes straight from the provider, so new models appear on their own.
+- Gemini Live models can be chosen. They keep one connection open and remember the screen. Your voice is still recognized on your computer.
+- The welcome screen offers a Gemini key, other API keys, and Ollama or LM Studio if one is running.
+- New OpenAI models no longer refuse requests without thinking, and long answers are no longer cut off.
+
 ## 0.8.0
 
 ### Understands you better

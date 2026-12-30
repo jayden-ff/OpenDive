@@ -256,6 +256,8 @@ pub struct CompanionState {
     remove_confirm: bool,
     discovery_version: u64,
     connection_note: Option<String>,
+    /// A model program found on this computer: its name and address.
+    local_server: Option<(&'static str, &'static str)>,
     installing: Option<u8>,
     setup_error: Option<String>,
     onejev_installing: Option<u8>,
@@ -333,6 +335,7 @@ impl CompanionState {
             remove_confirm: false,
             discovery_version: 0,
             connection_note: None,
+            local_server: None,
             installing: None,
             setup_error: None,
             onejev_installing: None,
@@ -495,6 +498,7 @@ impl CompanionState {
             remove_confirm: false,
             discovery_version: 0,
             connection_note: None,
+            local_server: None,
             installing: None,
             setup_error: None,
             onejev_installing: None,
@@ -1045,7 +1049,28 @@ impl CompanionState {
         // The presets come first if they still exist, because they suit OpenDive.
         let (mut list, rest): (Vec<_>, Vec<_>) = models.into_iter().partition(|m| fallback_models(&kind).iter().any(|f| f.id == m.id));
         list.extend(rest);
+        // A preset this server doesn't have can't work, for example on a local server.
+        let missing = kind == self.cfg_snapshot.provider && !list.iter().any(|m| m.id == self.cfg_snapshot.model)
+            && fallback_models(&kind).iter().any(|f| f.id == self.cfg_snapshot.model);
+        let instead = list.first().filter(|_| missing).map(|m| m.id.clone());
         shown.models = list;
+        if let Some(model) = instead {
+            self.toast = Some(format!("Using {model}, the model chosen before is not offered here"));
+            self.cfg_snapshot.model = model;
+            self.commit_config(true);
+        }
+    }
+
+    /// Chooses an API or a local server on the welcome screen and opens its settings.
+    fn set_up_api(&mut self, kind: ProviderKind, address: Option<&str>) {
+        let id = self.cfg_snapshot.account_id(&kind);
+        self.choose_account(kind, id);
+        if let Some(address) = address {
+            self.openai_url_edit = TextEdit::new(address);
+            self.commit_config(true);
+            self.load_api_models();
+        }
+        self.finish_setup(true);
     }
 
     fn test_current_byok(&mut self) {
@@ -1294,8 +1319,9 @@ impl CompanionState {
         }
         let last = self.providers.clone();
         deps.runtime.spawn(async move {
-            let list = probe_all_providers(live, &last).await;
+            let (list, local) = tokio::join!(probe_all_providers(live, &last), opendive_providers::catalog::local_server());
             handle.update(move |s, _| {
+                s.local_server = local;
                 if version != s.discovery_version { return; }
                 s.set_providers(list);
                 s.connection_note = None;
@@ -1872,6 +1898,7 @@ pub fn render_headless_snap(out_path: &str, tab: ActiveTab, screen: &str) -> any
         "fresh" => {
             state.setup_page = Some(2);
             for p in &mut state.providers {p.installed = false; p.signed_in = None;}
+            state.local_server = Some(("Ollama", ""));
         }
         "outdated" | "outdated-model" | "outdated-providers" => {
             for p in state.providers.iter_mut().filter(|p| p.kind != ProviderKind::Claude) {
