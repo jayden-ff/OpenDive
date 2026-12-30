@@ -22,11 +22,11 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, BringWindowToTop, GetAncestor, GetClassNameW, GetCursorPos,
-    GetForegroundWindow, GetSystemMetrics, GetWindowRect, GetWindowThreadProcessId, IsIconic,
+    GetForegroundWindow, GetSystemMetrics, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
     PostMessageW, SetCursorPos, SetForegroundWindow, SetWindowPos, ShowWindow, WindowFromPoint,
     ASFW_ANY, GA_ROOT, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, SM_CXVIRTUALSCREEN,
     SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOSIZE, SWP_SHOWWINDOW, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOW, SW_SHOWNOACTIVATE,
+    SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOWNOACTIVATE,
     WM_CLOSE,
 };
 
@@ -1197,9 +1197,10 @@ pub fn manage_window_hwnd(hwnd_raw: isize, action: WindowAction) -> Result<()> {
                 let _ = AllowSetForegroundWindow(ASFW_ANY);
                 if IsIconic(hwnd).as_bool() {
                     let _ = ShowWindow(hwnd, SW_RESTORE);
-                } else {
-                    let _ = ShowWindow(hwnd, SW_SHOW);
                 }
+                // No ShowWindow for the others: when OpenDive itself was started hidden, Windows can
+                // apply that to the first window shown this way, and it disappears.
+                show_if_hidden(hwnd);
                 let fg = GetForegroundWindow();
                 let fg_tid = if !fg.0.is_null() {
                     GetWindowThreadProcessId(fg, None)
@@ -1237,10 +1238,19 @@ pub fn manage_window_hwnd(hwnd_raw: isize, action: WindowAction) -> Result<()> {
                 if attached_fg {
                     let _ = AttachThreadInput(cur_tid, fg_tid, false);
                 }
+                show_if_hidden(hwnd);
             }
         }
     }
     Ok(())
+}
+
+fn show_if_hidden(hwnd: HWND) {
+    unsafe {
+        if !IsWindowVisible(hwnd).as_bool() {
+            let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        }
+    }
 }
 
 #[cfg(test)]
