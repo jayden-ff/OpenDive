@@ -456,6 +456,7 @@ pub fn launch_with_catalog_state(
         "videos" | "my videos" | "videos folder" => Some(("open_path", json!({"path":"Videos"}))),
         "music" | "my music" | "music folder" => Some(("open_path", json!({"path":"Music"}))),
         "file explorer" | "my file explorer" | "files" => Some(("open_app", json!({"app":"explorer"}))),
+        "chrome" | "google chrome" => Some(("open_app", json!({"app":"chrome"}))),
         "calculator" | "calc" | "notepad" | "spotify" | "discord" | "explorer" | "settings"
         | "paint" | "ms paint" | "microsoft paint" | "blender" | "audacity" | "capcut"
         | "terminal" | "powershell" => {
@@ -491,7 +492,9 @@ pub fn launch_with_catalog_state(
                 if let Some(catalog) = apps {
                     if let Some(best) = catalog.search(Some(name), 1).into_iter().next() {
                         let best_low = best.name.to_ascii_lowercase();
-                        let clean_prefix = best_low == name
+                        // "Edge" is listed as "Microsoft Edge".
+                        let known = ["microsoft ", "google ", "mozilla "].iter().any(|maker| best_low.strip_prefix(maker) == Some(name));
+                        let clean_prefix = known || best_low == name
                             || best_low
                                 .strip_prefix(name)
                                 .is_some_and(|rest| rest.starts_with(' ') || rest.starts_with('-'));

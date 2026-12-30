@@ -696,6 +696,13 @@ impl ProviderEngine {
     }
 
     /// Whether a plan can be made while the user is still speaking, beside the running conversation.
+    /// Gets one more model ready, for work that turned out to be harder.
+    pub async fn also_warm_up(&self, kind: &ProviderKind, model: &str, effort: ReasoningEffort, system_prompt: &str) {
+        if Self::can_think_ahead(kind) && let Ok(client) = self.get_or_create_claude().await {
+            client.also_prewarm(model, effort, system_prompt);
+        }
+    }
+
     pub fn can_think_ahead(kind: &ProviderKind) -> bool {
         matches!(kind, ProviderKind::Claude)
     }

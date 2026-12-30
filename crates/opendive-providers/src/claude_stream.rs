@@ -294,6 +294,7 @@ struct Spare {
     process: Returning,
     /// It has just been started and still reads the instructions.
     new: bool,
+    model: String,
 }
 
 /// A process while it answers. When the turn is dropped, the reply is stopped and the process comes back.
@@ -320,6 +321,7 @@ const NEW_DRAFT: &str = "[NEW DRAFT]: None of your earlier drafts here was carri
 
 /// A plan made before the user has finished speaking. Dropping it stops Claude.
 pub struct AheadTurn {
+    model: String,
     task: Option<tokio::task::JoinHandle<Result<TurnResponse>>>,
     ready: Arc<parking_lot::Mutex<Option<LiveClaudeProcess>>>,
     /// The process, if the reply had to be stopped.
@@ -332,7 +334,7 @@ impl AheadTurn {
     /// Lets the next plan have the process of this one, if it has finished. The plan itself stays usable.
     pub fn lend(&self) {
         if let (Some(process), Ok(runtime)) = (self.ready.lock().take(), tokio::runtime::Handle::try_current()) {
-            self.spares.lock().push(Spare { process: runtime.spawn(async move { Some(process) }), new: false });
+            self.spares.lock().push(Spare { process: runtime.spawn(async move { Some(process) }), new: false, model: self.model.clone() });
         }
     }
 }
@@ -352,7 +354,7 @@ impl Drop for AheadTurn {
                 _ => None,
             }
         });
-        self.spares.lock().push(Spare { process, new: false });
+        self.spares.lock().push(Spare { process, new: false, model: self.model.clone() });
     }
 }
 
@@ -428,13 +430,22 @@ impl WarmClaudeClient {
             spares.clear();
             *warm = wanted;
         }
-        while spares.len() < count {
+        while spares.iter().filter(|s| s.model == clean_model).count() < count {
             spares.push(self.start_primed(clean_model, effort, system_prompt));
         }
     }
 
+    /// Gets a process for another model ready, next to the ones that are there.
+    pub fn also_prewarm(self: &Arc<Self>, model: &str, effort: ReasoningEffort, system_prompt: &str) {
+        let model = claude_model(model);
+        let mut spares = self.spares.lock();
+        if !spares.iter().any(|s| s.model == model) {
+            spares.push(self.start_primed(model, effort, system_prompt));
+        }
+    }
+
     fn start_primed(self: &Arc<Self>, model: &str, effort: ReasoningEffort, system_prompt: &str) -> Spare {
-        let (client, model, prompt) = (Arc::clone(self), model.to_string(), system_prompt.to_string());
+        let (client, model, prompt, name) = (Arc::clone(self), model.to_string(), system_prompt.to_string(), model.to_string());
         let process = tokio::spawn(async move {
             let mut fresh = LiveClaudeProcess::spawn(&client, &model, effort).await.ok()?;
             if !prompt.is_empty() && let Err(e) = fresh.prime(&prompt).await {
@@ -444,7 +455,7 @@ impl WarmClaudeClient {
             }
             Some(fresh)
         });
-        Spare { process, new: true }
+        Spare { process, new: true, model: name }
     }
 
     pub async fn send_turn(
@@ -519,6 +530,7 @@ impl WarmClaudeClient {
 
     /// Starts planning on a process of its own. Nothing it plans is carried out by this call.
     pub fn think_ahead(self: &Arc<Self>, req: TurnRequest, deltas: mpsc::UnboundedSender<TurnDelta>) -> AheadTurn {
+        let model = claude_model(&req.model).to_string();
         let ready = Arc::new(parking_lot::Mutex::new(None));
         let stopped: Arc<parking_lot::Mutex<Vec<Returning>>> = Arc::default();
         let (client, done, back, request) = (Arc::clone(self), Arc::clone(&ready), Arc::clone(&stopped), req.prompt.clone());
@@ -546,7 +558,7 @@ impl WarmClaudeClient {
                 }
             }
         });
-        AheadTurn { task: Some(task), ready, stopped, spares: Arc::clone(&self.spares), request }
+        AheadTurn { model, task: Some(task), ready, stopped, spares: Arc::clone(&self.spares), request }
     }
 
     /// Waits for a plan made ahead and goes on with its conversation.
@@ -576,7 +588,7 @@ impl WarmClaudeClient {
         let ready = self.take_spare(model, effort).await;
         {
             let mut spares = self.spares.lock();
-            if spares.is_empty() {
+            if !spares.iter().any(|s| s.model == model) {
                 spares.push(self.start_primed(model, effort, system_prompt));
             }
         }
@@ -591,7 +603,7 @@ impl WarmClaudeClient {
             let next = {
                 let mut spares = self.spares.lock();
                 // One that is still being stopped takes a moment, one that has just been started takes seconds.
-                let at = (0..spares.len()).min_by_key(|&at| (!spares[at].process.is_finished(), spares[at].new))?;
+                let at = (0..spares.len()).filter(|&at| spares[at].model == model).min_by_key(|&at| (!spares[at].process.is_finished(), spares[at].new))?;
                 spares.remove(at)
             };
             let Ok(Some(proc)) = next.process.await else { continue };

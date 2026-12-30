@@ -31,7 +31,7 @@ def plan(text):
     goal = goal[-1].lower() if goal else ""
     done = text.split("LAST RESULT", 1)[-1] if "LAST RESULT" in text else ""
     steps = []
-    if "eiffelturm" in goal and SEARCH not in done:
+    if "eiffelturm" in goal and "q=eiffelturm" not in done.lower():
         steps.append(open_url(SEARCH))
     if "begrüß die welt" in goal and "Hallo Welt" not in done and "Typed 10" not in done:
         steps.append(GREETING)
@@ -42,6 +42,9 @@ def plan(text):
         return json.dumps(dict(plan, steps=steps))
     if "hotels" in goal:
         return json.dumps(dict(done="Hotels sind auf der Karte." if "welt" in goal else "Der Eiffelturm ist 330 m hoch. Hotels sind auf der Karte."))
+    # Long loose sentences: everything that can be opened is opened from the words alone.
+    if "steckbrief" in goal and "[DRAFT]" not in text:
+        return json.dumps(dict(done="Der Steckbrief ist fertig."))
     return json.dumps(dict(steps=[]))
 
 

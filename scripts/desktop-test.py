@@ -274,6 +274,40 @@ def ahead(c):
     c.look("ahead")
 
 
+TOWER = "Geh auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint, male ihn und mache einen Steckbrief von ihm"
+
+
+def starts(out):
+    """When each thing was opened, and when the speech ended."""
+    end = int(re.search(r"Speech ended after (\d+) ms", out)[1])
+    return end, [(int(ms), args) for ms, args in re.findall(r"^ *(\d+) ms  \S+ · open_\w+  (.*)$", out, re.M)]
+
+
+def loose(c):
+    """What can be opened is opened while a long loose sentence goes on, part by part."""
+    for says, wants in (
+        (TOWER, ("eiffelturm", "paint")),
+        ("Ja also ich hätte gern dass du mir erst mal YouTube aufmachst und danach suchst du bitte nach Rezepten für Lasagne "
+         "und dann schreibst du mir einen Steckbrief im Editor über alles was du gefunden hast", ("youtube.com/", "lasagne", "notepad")),
+        ("Kannst du mir bitte mal Infos zum Brandenburger Tor raussuchen und dann noch Wikipedia aufmachen und mir danach einen Steckbrief schreiben",
+         ("brandenburger", "wikipedia")),
+    ):
+        out = with_stand_in(says)
+        end, opened = starts(out)
+        for want in wants:
+            assert any(want in args.lower() and ms < end for ms, args in opened), (want, end, out)
+        time.sleep(1)
+    c.look("loose")
+
+
+def pauses(c):
+    """Pauses and remarks in between do not make it wait."""
+    out = with_stand_in("Such nach Infos zum Eiffelturm und mach einen Steckbrief | ja und öffne Paint | beide ja | und geh auf Wikipedia")
+    end, opened = starts(out)
+    assert any("paint" in args and ms < end for ms, args in opened) and any("wikipedia" in args for ms, args in opened), out
+    c.look("pauses")
+
+
 def at_once(c):
     """Typing waits for the end of the sentence, unless the user has turned that off."""
     says = "Fass dich kurz und begrüß die Welt im Editor und zeig mir dann Hotels in der Nähe"
@@ -380,11 +414,18 @@ def heard_sum(c):
     assert re.search(r"5[.,\s]?888", text), text[:900]
 
 
+def heard_loose(c):
+    """The long sentence with real sound and the real speech recognition."""
+    out = with_stand_in("", "--wav", recording("loose", TOWER + "."))
+    end, opened = starts(out)
+    assert any("paint" in args.lower() and ms < end for ms, args in opened), out
+
+
 # Three computers share these. Without a number, one does all of them.
 PARTS = (
     (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web),
-    (ahead, at_once, undone, everyday),
-    (logo, *(heard_web, heard_sum) * 3),  # what is heard differs each time
+    (ahead, loose, pauses, at_once, undone, everyday),
+    (logo, *(heard_web, heard_sum, heard_loose) * 3),  # what is heard differs each time
 )
 
 

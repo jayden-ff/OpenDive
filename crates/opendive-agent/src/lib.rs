@@ -11,6 +11,7 @@ mod search;
 mod agenda;
 mod everyday;
 mod foresight;
+pub mod scout;
 mod local;
 #[cfg(target_os = "linux")]
 mod jev_navigation;

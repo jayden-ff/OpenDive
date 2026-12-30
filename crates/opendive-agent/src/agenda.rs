@@ -249,6 +249,26 @@ pub(crate) enum SpeechRouteKind {
     Stop,
 }
 
+/// The words of a German remark without what people only say to fill the gap.
+fn german_core(raw_text: &str) -> Vec<String> {
+    raw_text.split_whitespace().map(crate::chain::word).filter(|w| !w.is_empty())
+        .skip_while(|w| ["ja", "ok", "okay", "ah", "ahm", "eh", "ehm", "hm", "also", "so", "gut", "genau", "naja", "jo"].contains(&w.as_str())).collect()
+}
+
+/// "Ja, und mach noch …", "aber in Blau", "Beide, ja.": belongs to the task that is running.
+fn german_follow_up(raw_text: &str) -> bool {
+    let words = german_core(raw_text);
+    let Some(first) = words.first() else { return true };
+    if ["und", "dann", "danach", "aber", "oder", "sondern", "ausserdem", "auserdem", "sowie", "damit", "dazu"].contains(&first.as_str()) {
+        return true;
+    }
+    // A short remark without a verb asks for nothing new.
+    let german = raw_text.split_whitespace().map(crate::chain::word)
+        .any(|w| ["ja", "nein", "beide", "beides", "alle", "alles", "genau", "den", "die", "das", "der", "einen", "eine", "ein", "mit", "in", "auf", "bitte"].contains(&w.as_str()));
+    german && words.len() <= 3 && !words.iter().any(|w| crate::chain::VERBS.contains(&w.as_str())
+        || ["auf", "zu", "aus", "an", "weiter", "stopp", "stop", "halt", "abbrechen", "nein"].contains(&w.as_str()))
+}
+
 /// Returns true for standalone courtesy / acknowledgment phrases (`"Thank you."`, `"Thanks!"`,
 /// `"Nice"`, `"Awesome"`, `"Good job"`, `"Perfect"`, `"Appreciate it"`) that must NOT interrupt
 /// an active task (e.g. drawing a house) or get appended to its goal. Dictation commands like
@@ -292,6 +312,23 @@ pub(crate) fn is_standalone_acknowledgment(raw_text: &str) -> bool {
             | "cool"
             | "sounds good"
             | "got it"
+            | "danke"
+            | "danke dir"
+            | "danke schön"
+            | "dankeschön"
+            | "vielen dank"
+            | "perfekt"
+            | "sehr gut"
+            | "gut"
+            | "ja gut"
+            | "genau"
+            | "ja genau"
+            | "ja"
+            | "mhm"
+            | "hm"
+            | "äh"
+            | "ähm"
+            | "ja okay"
             | "спасибо"
             | "большое спасибо"
             | "отлично"
@@ -1002,6 +1039,9 @@ pub(crate) fn route(active: &SteerEvent, ev: &SteerEvent) -> Option<Change> {
     if is_dependent_continuation(&active.text, &raw, text) {
         return None;
     }
+    if ev.source != opendive_core::SteerSource::TextFinal && german_follow_up(&ev.text) {
+        return None;
+    }
     #[cfg(target_os = "linux")]
     if opendive_voice::audience::follow_up(&raw) { return None; }
     // Refinements and the next clause of a spoken command stay with the active goal.
@@ -1106,6 +1146,18 @@ mod tests {
         assert!(!revises_plan(&part, &voice(1, "use the pencil and draw a house")));
         assert!(!revises_plan(&first, &SteerEvent::voice_partial("make it", "make it", 2).in_session(8).in_utterance(2)));
         assert!(revises_plan(&first, &SteerEvent::text_final("make it red", 3)));
+    }
+
+    #[test]
+    fn german_follow_ups_stay_with_the_task() {
+        let active = voice(1, "geh auf Chrome und such nach Infos zum Eiffelturm");
+        for said in ["Ja, und male ihn in Paint", "und mach einen Steckbrief", "äh dann öffne Paint", "Beide, ja.", "aber bitte in Blau", "Danke", "Ja"] {
+            assert!(route(&active, &voice(2, said)).is_none(), "{said}");
+        }
+        for said in ["Öffne den Rechner", "Mach die Musik lauter", "Ja, öffne YouTube"] {
+            assert!(matches!(route(&active, &voice(2, said)), Some(Change::Interrupt(_))), "{said}");
+        }
+        assert!(matches!(route(&active, &voice(2, "stopp")), Some(Change::Stop)));
     }
 
     #[test]

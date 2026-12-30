@@ -101,7 +101,8 @@ pub fn complex_task(goal: &str) -> bool {
 /// Which of `CLAUDE_MODELS` a request needs: 0 for everyday commands and questions, 1 for work that takes
 /// comparing or summing up, 2 for creating something larger.
 pub fn demand(goal: &str) -> usize {
-    const LONG: usize = 25;
+    // People say a lot of small words. A long sentence alone is no harder.
+    const LONG: usize = 45;
     const DEMANDING: &[&str] = &[
         "vergleich", "zusammenfass", "analys", "auswert", "tabelle", "excel", "sortier", "organisier", "recherchier", "zeichn",
         "compar", "summar", "analyz", "spreadsheet", "organiz", "organis", "research", "draw",

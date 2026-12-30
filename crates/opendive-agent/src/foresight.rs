@@ -68,6 +68,28 @@ pub fn same_step(a: &PlannedStep, b: &PlannedStep) -> bool {
     }
 }
 
+/// Whether `done` already did what `step` is about, for a plan that did not know of it. Two searches on the
+/// same page are one when the words of one are all in the other, as in "eiffelturm" and "eiffelturm höhe".
+pub fn replaces(done: &PlannedStep, step: &PlannedStep) -> bool {
+    if same_step(done, step) {
+        return true;
+    }
+    if let (Some(a), Some(b)) = (done.args["app"].as_str(), step.args["app"].as_str()) {
+        let (a, b) = (a.to_lowercase(), b.to_lowercase());
+        return done.tool == step.tool && (a.ends_with(&b) || b.ends_with(&a));
+    }
+    let query = |s: &PlannedStep| {
+        let (page, query) = s.args["url"].as_str()?.trim_start_matches("https://").trim_start_matches("www.").split_once('?')?;
+        let query = query.split('&').find_map(|p| p.strip_prefix("q=").or(p.strip_prefix("search=")).or(p.strip_prefix("search_query=")))?;
+        Some((page.to_string(), query.to_lowercase().split('+')
+            .map(|w| w.chars().take(5).collect::<String>()).collect::<Vec<_>>()))
+    };
+    match (query(done), query(step)) {
+        (Some((a, x)), Some((b, y))) => a == b && (x.iter().all(|w| y.contains(w)) || y.iter().all(|w| x.contains(w))),
+        _ => false,
+    }
+}
+
 /// Steps that lead somewhere without looking at the screen first.
 fn needs_no_screen(step: &PlannedStep) -> bool {
     matches!(step.tool.as_str(), "open_url" | "open_app" | "open_path" | "switch_tab")
@@ -135,7 +157,7 @@ impl Draft {
     /// The next step of this plan and its place, given what was done already.
     fn next(&self, done: &[PlannedStep]) -> Option<(usize, &PlannedStep)> {
         let unknown = &done[self.knows.min(done.len())..];
-        let next = self.steps.iter().enumerate().find(|(_, s)| !unknown.iter().any(|d| same_step(d, s)))?;
+        let next = self.steps.iter().enumerate().find(|(_, s)| !unknown.iter().any(|d| replaces(d, s)))?;
         (unknown.is_empty() || needs_no_screen(next.1)).then_some(next)
     }
 
@@ -153,7 +175,7 @@ impl Draft {
         let unknown = &done[self.knows.min(done.len())..];
         match extract_decision(&self.text).ok()? {
             AgentDecision::Steps { steps, .. } => {
-                let steps: Vec<_> = steps.into_iter().filter(|s| !unknown.iter().any(|d| same_step(d, s))).collect();
+                let steps: Vec<_> = steps.into_iter().filter(|s| !unknown.iter().any(|d| replaces(d, s))).collect();
                 (!steps.is_empty()).then(|| serde_json::json!({"steps": steps}).to_string())
             }
             _ => Some(self.text.clone()),
@@ -219,6 +241,10 @@ impl Foresight {
     pub fn add(&mut self, draft: Draft) {
         self.count += 1;
         self.drafts.push(draft);
+    }
+
+    pub fn stop_all(&mut self) {
+        self.drafts.clear();
     }
 
     /// Stops the plan that is furthest behind.

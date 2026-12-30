@@ -507,7 +507,7 @@ fn run_gui(rt: tokio::runtime::Runtime, start_in_background: bool) -> Result<()>
     }
     let voice_hub = hub.clone();
     #[cfg(not(target_os = "linux"))]
-    let voice_hub = voice_hub.with_short_pause(opendive_agent::chain::is_complete);
+    let voice_hub = voice_hub.with_short_pause(|text| opendive_agent::chain::is_complete(text) || opendive_agent::scout::scout(text, true, None).complete);
     #[cfg(target_os = "linux")]
     let voice_hub = voice_hub
         .with_short_pause(opendive_agent::controller::short_navigation_request)
@@ -961,6 +961,43 @@ async fn run_cli_task(
 /// The recognizer needs about this long until a spoken word arrives as text.
 const RECOGNITION_MS: u64 = 300;
 
+/// The pause where the text for `speak` has a "|". Long enough to end the utterance.
+const BREATH: Duration = Duration::from_millis(1500);
+
+/// Sends one utterance word by word, as the recognizer would.
+async fn say(hub: &opendive_core::SteeringHub, words: &[String], begins: std::time::Instant, gap: Duration, utterance: u64) {
+    let mut steerer = opendive_voice::steerer::IncrementalWordSteerer::new(3);
+    let mut hear = |heard: &str| {
+        while let (opendive_voice::steerer::SteerDecision::EmitPartial { full, delta, word_count, .. }, signal) =
+            steerer.on_partial_adaptive(heard, false)
+        {
+            hub.send(SteerEvent::voice_partial(full, delta, word_count).in_session(1).in_utterance(utterance)
+                .with_revision(steerer.revision()).with_signal(signal));
+        }
+    };
+    let at = |ms: u64, words: usize| tokio::time::sleep_until((begins + gap * words as u32 + Duration::from_millis(ms)).into());
+    for n in 1..=words.len() {
+        let heard = words[..n].join(" ");
+        // The recognizer reports several times per word.
+        at(RECOGNITION_MS, n).await;
+        hear(&heard);
+        if gap > Duration::from_millis(160) {
+            at(RECOGNITION_MS + 160, n).await;
+            hear(&heard);
+        }
+    }
+    let full = words.join(" ");
+    // The recognizer hears the last words again before it is sure that the sentence is over.
+    at(RECOGNITION_MS + 60, words.len()).await;
+    hear(&full);
+    at(if opendive_agent::chain::is_complete(&full) || opendive_agent::scout::scout(&full, true, None).complete { 416 } else { 780 }, words.len()).await;
+    if let Some(end) = steerer.finalize_utterance(&full) {
+        let ev = if end.text_changed { SteerEvent::voice_final(end.full, end.word_count) }
+            else { SteerEvent::utterance_end(end.full, end.word_count, end.revision) };
+        hub.send(ev.in_session(1).in_utterance(utterance).with_revision(end.revision));
+    }
+}
+
 async fn speak(text: String, wav: Option<String>, words_per_minute: u64, provider: Option<String>, model: Option<String>, at_once: bool) -> Result<()> {
     let mut cfg = AppConfig::load();
     cfg.confirm_dialog_enabled &= !at_once;
@@ -1011,56 +1048,56 @@ async fn speak(text: String, wav: Option<String>, words_per_minute: u64, provide
             if let Err(e) = play_recording(&samples, recognizer, &voice, &hub, started) { eprintln!("{e:#}"); }
         })
     } else {
-        let words: Vec<String> = text.split_whitespace().map(String::from).collect();
-    anyhow::ensure!(!words.is_empty(), "say something");
-    let gap = Duration::from_millis(60_000 / words_per_minute.clamp(30, 600));
-    speech_end = gap * words.len() as u32;
-    started = std::time::Instant::now();
-    tokio::spawn({
-        let hub = hub.clone();
-        async move {
-            let mut steerer = opendive_voice::steerer::IncrementalWordSteerer::new(3);
-            for n in 1..=words.len() {
-                tokio::time::sleep_until((started + gap * n as u32 + Duration::from_millis(RECOGNITION_MS)).into()).await;
-                let heard = words[..n].join(" ");
-                while let (opendive_voice::steerer::SteerDecision::EmitPartial { full, delta, word_count, .. }, signal) =
-                    steerer.on_partial_adaptive(&heard, false)
-                {
-                    hub.send(SteerEvent::voice_partial(full, delta, word_count).in_session(1).in_utterance(1)
-                        .with_revision(steerer.revision()).with_signal(signal));
+        let sentences: Vec<Vec<String>> = text.split('|').map(|s| s.split_whitespace().map(String::from).collect::<Vec<_>>()).filter(|s| !s.is_empty()).collect();
+        anyhow::ensure!(!sentences.is_empty(), "say something");
+        let gap = Duration::from_millis(60_000 / words_per_minute.clamp(30, 600));
+        speech_end = gap * sentences.iter().map(Vec::len).sum::<usize>() as u32 + BREATH * (sentences.len() - 1) as u32;
+        started = std::time::Instant::now();
+        tokio::spawn({
+            let hub = hub.clone();
+            async move {
+                let mut begins = started;
+                for (utterance, words) in (1..).zip(sentences) {
+                    say(&hub, &words, begins, gap, utterance).await;
+                    begins += gap * words.len() as u32 + BREATH;
                 }
             }
-            let full = words.join(" ");
-            // The recognizer hears the last words again before it is sure that the sentence is over.
-            tokio::time::sleep_until((started + speech_end + Duration::from_millis(RECOGNITION_MS + 60)).into()).await;
-            while let (opendive_voice::steerer::SteerDecision::EmitPartial { full, delta, word_count, .. }, signal) =
-                steerer.on_partial_adaptive(&full, false)
-            {
-                hub.send(SteerEvent::voice_partial(full, delta, word_count).in_session(1).in_utterance(1)
-                    .with_revision(steerer.revision()).with_signal(signal));
-            }
-            let pause = if opendive_agent::chain::is_complete(&full) { 416 } else { 780 };
-            tokio::time::sleep_until((started + speech_end + Duration::from_millis(pause)).into()).await;
-            if let Some(end) = steerer.finalize_utterance(&full) {
-                let mut ev = if end.text_changed { SteerEvent::voice_final(end.full, end.word_count) }
-                    else { SteerEvent::utterance_end(end.full, end.word_count, end.revision) };
-                ev = ev.in_session(1).in_utterance(1).with_revision(end.revision);
-                hub.send(ev);
-            }
-        }
-    })
+        })
     };
-    let first = tokio::time::timeout(Duration::from_secs(60), async {
-        loop {
-            let ev = events.recv().await?;
-            if ev.is_user_intent() && has_words(&ev) { return anyhow::Ok(ev); }
-        }
-    }).await.map_err(|_| anyhow::anyhow!("no words were recognized"))??;
-    let outcome = harness.run_with_events(first, cfg, None, None, &mut events).await?;
-    let _ = says.await;
+    let mut says = says;
+    let mut runs: Vec<opendive_agent::AgentRunOutcome> = Vec::new();
+    // One run per utterance, unless a later one still finds the earlier one at work.
+    loop {
+        let next = async {
+            loop {
+                let ev = events.recv().await?;
+                if ev.is_user_intent() && has_words(&ev) && ev.signal != opendive_core::SteerSignal::UtteranceEnd { return anyhow::Ok(ev); }
+            }
+        };
+        let first = tokio::select! {
+            biased;
+            ev = next => ev?,
+            _ = &mut says, if !says.is_finished() || runs.is_empty() => {
+                match events.try_recv() {
+                    Ok(ev) if ev.is_user_intent() && has_words(&ev) && ev.signal != opendive_core::SteerSignal::UtteranceEnd => ev,
+                    _ if runs.is_empty() => anyhow::bail!("no words were recognized"),
+                    _ => break,
+                }
+            }
+            else => break,
+        };
+        runs.push(harness.run_with_events(first, cfg.clone(), None, runs.last(), &mut events).await?);
+        if says.is_finished() { break; }
+    }
+    let outcome = runs.last().cloned().ok_or_else(|| anyhow::anyhow!("nothing was said"))?;
     println!("Speech ended after {} ms", speech_end.as_millis());
-    if let Some(run) = traces.get_run(&outcome.run_id) {
-        let origin = chrono::Utc::now() - chrono::Duration::from_std(started.elapsed()).unwrap_or_default();
+    let origin = chrono::Utc::now() - chrono::Duration::from_std(started.elapsed()).unwrap_or_default();
+    let mut shown: Vec<&str> = Vec::new();
+    for done in &runs {
+        // A run that is continued keeps its id.
+        if shown.contains(&done.run_id.as_str()) { continue; }
+        shown.push(&done.run_id);
+        let Some(run) = traces.get_run(&done.run_id) else { continue };
         for event in run.events.iter().filter(|e| matches!(e.kind, opendive_core::TraceEventKind::ToolCall | opendive_core::TraceEventKind::ToolResult | opendive_core::TraceEventKind::Error)) {
             println!("{:>6} ms  {}  {}", (event.timestamp - origin).num_milliseconds(), event.title,
                 event.tool_args.as_ref().map(|a| a.to_string()).unwrap_or_default());

@@ -34,12 +34,12 @@ struct Clause<'a> {
     closed: bool,
 }
 
-const LINKS: &[&str] = &[
+pub(crate) const LINKS: &[&str] = &[
     "und", "dann", "danach", "anschliesend", "anschliessend", "and", "then", "afterwards",
 ];
 
 /// Words that start a new instruction after a link.
-const VERBS: &[&str] = &[
+pub(crate) const VERBS: &[&str] = &[
     "offne", "starte", "such", "suche", "google", "googel", "googele", "schreib", "schreibe", "tippe", "tipp", "scroll",
     "scrolle", "geh", "gehe", "mach", "mache", "klick", "klicke", "druck", "drucke", "schlies", "schliese", "schliess",
     "schliesse", "ruf", "rufe", "spiel", "spiele", "rechne", "berechne", "lies", "zeig", "zeige", "schick", "schicke", "sende",
@@ -53,9 +53,9 @@ const VERBS: &[&str] = &[
     "select", "pick", "reply", "find", "download", "put",
 ];
 
-const NEGATIONS: &[&str] = &["nicht", "kein", "keine", "keinen", "nie", "not", "don't", "dont", "never", "no", "nein"];
+pub(crate) const NEGATIONS: &[&str] = &["nicht", "kein", "keine", "keinen", "nie", "not", "don't", "dont", "never", "no", "nein"];
 
-fn word(raw: &str) -> String {
+pub(crate) fn word(raw: &str) -> String {
     fold(raw.trim_matches(|c: char| !c.is_alphanumeric()))
 }
 
@@ -174,7 +174,7 @@ fn strip_end<'a>(text: &'a str, suffixes: &[&str]) -> Option<&'a str> {
     })
 }
 
-const SITES: &[(&str, &str, &str)] = &[
+pub(crate) const SITES: &[(&str, &str, &str)] = &[
     ("youtube", "youtube.com", "https://www.youtube.com/results?search_query="),
     ("google", "google.com", "https://www.google.com/search?q="),
     ("wikipedia", "wikipedia.org", "https://de.wikipedia.org/w/index.php?search="),
@@ -183,7 +183,7 @@ const SITES: &[(&str, &str, &str)] = &[
     ("google maps", "maps.google.com", "https://www.google.com/maps/search/"),
 ];
 
-fn search_address(site: &str, query: &str, german: bool) -> Option<String> {
+pub(crate) fn search_address(site: &str, query: &str, german: bool) -> Option<String> {
     let base = SITES.iter().find(|s| s.0 == site)?.2;
     let base = if german { base.to_string() } else { base.replace("//de.", "//en.").replace("amazon.de", "amazon.com") };
     Some(format!("{base}{}", crate::local::encode_query_param(query)))
@@ -437,6 +437,12 @@ pub fn begins(text: &str, is_final: bool, apps: Option<&AppCatalog>) -> bool {
 /// misheard part was corrected.
 pub fn resumes(text: &str, is_final: bool, done: &[Step], apps: Option<&AppCatalog>) -> bool {
     !done.is_empty() && next(text, is_final, done, apps) != Next::Planner
+}
+
+/// Whether the part being spoken has grown long without making sense here. Then waiting for its end gains nothing.
+pub fn is_lost(text: &str, done: &[Step], apps: Option<&AppCatalog>) -> bool {
+    next(text, true, done, apps) == Next::Planner
+        && split(text, false).get(done.len()).is_none_or(|c| c.text.split_whitespace().count() >= 6)
 }
 
 /// Whether every part can run without a model, so a short pause is enough to end the sentence.

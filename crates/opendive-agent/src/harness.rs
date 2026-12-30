@@ -809,7 +809,12 @@ impl AgentHarness {
         let mut strong_plan = String::new();
         let app_notes = opendive_core::AppNotesStore::load();
         // Only while more of the sentence is expected.
-        let mut stream_early = cfg.streaming_execution;
+        let stream_early = cfg.streaming_execution;
+        // The words at which planning ahead gave up. More words are a new chance.
+        let mut gave_up_at: Option<String> = None;
+        // What was opened and looked up for this task from the words alone.
+        let mut scouted: Vec<opendive_providers::PlannedStep> = continuation.filter(|prev| input.extends(&prev.latest_input))
+            .map(|prev| crate::scout::scout(&prev.latest_input.text, true, Some(&self.executor.apps)).steps).unwrap_or_default();
         'planning: loop {
             if cfg.model.trim().is_empty() {
                 final_summary = "No model selected. Choose a model in Settings.".into();
@@ -1040,6 +1045,8 @@ impl AgentHarness {
                     }
                 } else {
                     log("New active task", &input.text);
+                    scouted.clear();
+                    gave_up_at = None;
                     round = 0;
                     task_actions_taken = 0;
                     non_nav_actions_executed = 0;
@@ -1308,7 +1315,10 @@ impl AgentHarness {
             }
             // Wait locally for a missing object instead of sending an incomplete drawing
             // prompt and burning model turns inspecting an unchanged window.
-            while matches!(input.source, SteerSource::VoiceFinal | SteerSource::VoicePartial)
+            // Planning ahead copes with half a sentence, and what is clear from it should not wait.
+            let copes = !input.is_final && cfg.think_ahead && stream_early && pinned_hwnd.is_none() && !continuous_mode
+                && !cfg.controller_observation_mode && ProviderEngine::can_think_ahead(&cfg.provider);
+            while !copes && matches!(input.source, SteerSource::VoiceFinal | SteerSource::VoicePartial)
                 && (agenda::unfinished_request(&input.text)
                     || (!input.is_final && last_snap.as_ref().is_some_and(|s|
                         crate::local::competing_menu_scopes(&input.text, s)))) {
@@ -1906,7 +1916,7 @@ impl AgentHarness {
                     #[cfg(target_os = "linux")]
                     let started_on_partial = !input.is_final;
                     #[cfg(target_os = "linux")]
-                    let early_navigation = started_on_partial
+                    let early_navigation = !copes && started_on_partial
                         && input.source == SteerSource::VoicePartial
                         && input.signal == opendive_core::SteerSignal::DirectLocal
                         && ((tool == "window_control" && args["action"] == "workspace")
@@ -2011,6 +2021,7 @@ impl AgentHarness {
                             recent_actions.push(format!("{}: {}", action.summary, action.output.chars().take(120).collect::<String>()));
                             total_actions_count += 1;
                             task_actions_taken += 1;
+                            scouted.push(opendive_providers::PlannedStep { tool: tool.into(), args: args.clone() });
                             if recent_actions.len() > 10 { recent_actions.remove(0); }
                             let retry_panel = tool == "scroll" && !action.observed_effect
                                 && should_retarget_scroll(last_snap.as_ref(), action.new_snapshot.as_ref(),
@@ -2379,14 +2390,18 @@ impl AgentHarness {
             }
 
             // Claude plans while the user goes on speaking.
-            if by_voice && !input.is_final && foreseen.is_none() && cfg.think_ahead && stream_early
-                && ProviderEngine::can_think_ahead(&cfg.provider) && pinned_hwnd.is_none() && pending.is_empty()
-                && pending_images.is_empty() && !continuous_mode && !needs_visual_verify && handoff_packet.is_none()
-                && !drawing_request(&input.text)
-                // Plans made ahead go by the names of the controls. Pictures of a canvas come later.
-                && !last_snap.as_ref().is_some_and(|s| is_canvas_app_snap(s) || is_chess_snap(s) || keyboard_window(s))
+            for step in chain_done.iter().map(|s| opendive_providers::PlannedStep { tool: s.tool.into(), args: s.args.clone() }) {
+                if !scouted.contains(&step) { scouted.push(step); }
+            }
+            let has_words_to_act_on = !input.is_final && gave_up_at.as_deref() != Some(crate::foresight::words(&input.text).as_str())
+                || crate::scout::scout(&input.text, input.is_final, Some(&self.executor.apps)).steps.iter().any(|s| !scouted.contains(s));
+            if by_voice && has_words_to_act_on && foreseen.is_none() && cfg.think_ahead && stream_early
+                && ProviderEngine::can_think_ahead(&cfg.provider) && pinned_hwnd.is_none() && !continuous_mode && !cfg.controller_observation_mode
             {
                 self.live_status.write().activity = Activity::Thinking;
+                // Plans made ahead go by the names of the controls. Pictures of a canvas come later.
+                let drafts = pending_images.is_empty() && !needs_visual_verify && handoff_packet.is_none()
+                    && !last_snap.as_ref().is_some_and(|s| is_canvas_app_snap(s) || is_chess_snap(s) || keyboard_window(s));
                 let mut context = self.executor.memory.compact_prompt_context(1400);
                 context.push_str(&format_session_memory_block(compacted_memory.as_ref(), &prior_history, total_history_turns,
                     &recent_actions, total_actions_count, true));
@@ -2394,7 +2409,7 @@ impl AgentHarness {
                     context.push_str(&format!("Already executed during this sentence: {}. Do not repeat it.\n", prev.summary));
                 }
                 let ahead = self.think_ahead(&run_id, step, &cfg, &providers, cancel_epoch, &mut exec_gate, &mut input,
-                    &mut committed_prefix, &mut steer_notes, steer_rx, &context, &last_action_report, &mut last_snap, picked.is_some()).await;
+                    &mut committed_prefix, &mut steer_notes, steer_rx, &context, &last_action_report, &mut last_snap, picked, drafts, &mut scouted).await;
                 task_record.ingest_utterance(&input);
                 let count = ahead.log.len();
                 if count > 0 {
@@ -2427,7 +2442,22 @@ impl AgentHarness {
                     ChainEnd::Change(change) => transition = Some(change),
                     ChainEnd::Planner | ChainEnd::Finished => {
                         if count == 0 { round = round.saturating_sub(1); }
-                        if !input.is_final && matches!(ahead.end, ChainEnd::Planner) { stream_early = false; }
+                        if ahead.covered {
+                            // Nothing was asked for that the words alone did not answer.
+                            final_success = true;
+                            final_quiet = true;
+                            verification_state = VerificationState::Executed;
+                            final_summary = ahead.log.iter().map(|line| line.split_once("}: ").map_or(line.as_str(), |(_, said)| said)).collect::<Vec<_>>().join("\n");
+                            if !pending.is_empty() {
+                                last_action_report.clear();
+                                transition = Some(Change::Finished);
+                                continue 'planning;
+                            }
+                            self.traces.push_event(&run_id, TraceEvent::new(step, TraceEventKind::RunCompleted,
+                                "Done", &final_summary).with_duration(started.elapsed().as_millis() as u64));
+                            break 'planning;
+                        }
+                        if !input.is_final && matches!(ahead.end, ChainEnd::Planner) { gave_up_at = Some(crate::foresight::words(&input.text)); }
                     }
                     ChainEnd::Cancelled => {}
                 }
@@ -3879,7 +3909,12 @@ impl AgentHarness {
                                             && (crate::local::location_query(&input.text).is_some()
                                                 || last_snap.as_ref().is_some_and(|s| {
                                                     crate::local::latest_video_insights(&input.text, s).is_some()
-                                                }))));
+                                                }))))
+                                    // More to open came along. It should not wait for this reply.
+                                    || (cfg.think_ahead && stream_early && by_voice && streamed_batch_reports.is_empty() && pinned_hwnd.is_none()
+                                        && !continuous_mode && !cfg.controller_observation_mode && ProviderEngine::can_think_ahead(&cfg.provider)
+                                        && crate::scout::scout(&input.text, input.is_final, Some(&self.executor.apps)).steps.iter()
+                                            .any(|s| !scouted.contains(s)));
                                 if correction || restart_for_revision || obsolete_tiny_partial || preempt_for_local || (!ev.extends(&input) && !same_session && ev.text_changed) {
                                     // Publish generation before awaiting cancel so queued streamed actions fail!
                                     self.hub.bump_intent_generation();
@@ -6196,6 +6231,8 @@ struct ThinkAhead {
     draft: Option<ReadyPlan>,
     /// The conversation goes on from the plan, all of which is done.
     adopted: bool,
+    /// Every part of the sentence was carried out from the words alone.
+    covered: bool,
     end: ChainEnd,
 }
 
@@ -6238,6 +6275,15 @@ impl AgentHarness {
                     Next::Finished => break ChainEnd::Finished,
                     Next::Planner => break ChainEnd::Planner,
                     Next::Wait => {
+                        // Loose words are understood elsewhere, and there they need not wait for their end.
+                        if !input.is_final && cfg.think_ahead && ProviderEngine::can_think_ahead(&cfg.provider)
+                            && (chain::is_lost(&input.text, done, Some(&self.executor.apps))
+                                || chain::next(&input.text, true, done, Some(&self.executor.apps)) == Next::Planner
+                                    && crate::scout::scout(&input.text, false, Some(&self.executor.apps)).steps.iter()
+                                        .any(|s| !done.iter().any(|d| d.tool == s.tool && d.args == s.args)))
+                        {
+                            break ChainEnd::Planner;
+                        }
                         if let Some(query) = chain::upcoming_video(&input.text, done) {
                             tokio::spawn(async move { opendive_providers::web::first_video(&query).await });
                         }
@@ -6302,18 +6348,72 @@ impl AgentHarness {
         &self, run_id: &str, step: usize, cfg: &AppConfig, providers: &ProviderEngine, cancel_epoch: u64, exec_gate: &mut ExecutionGate,
         input: &mut SteerEvent, committed_prefix: &mut String, notes: &mut Vec<String>,
         steer_rx: &mut tokio::sync::broadcast::Receiver<SteerEvent>, context: &str, done_before: &str, snap: &mut Option<UiSnapshot>,
-        picks: bool,
+        picked: Option<usize>, drafts: bool, scouted: &mut Vec<opendive_providers::PlannedStep>,
     ) -> ThinkAhead {
         use crate::foresight::{Draft, Foresight, Move, same_step};
-        let mut run = ThinkAhead { log: Vec::new(), action_ms: 0, first_dispatch: None, plans: 0, draft: None, adopted: false, end: ChainEnd::Planner };
+        let mut run = ThinkAhead { log: Vec::new(), action_ms: 0, first_dispatch: None, plans: 0, draft: None, adopted: false, covered: false, end: ChainEnd::Planner };
         let mut plans = Foresight::default();
         let mut done: Vec<opendive_providers::PlannedStep> = Vec::new();
         // Steps that must not run ahead, because they could change or send something.
         let mut held: Vec<opendive_providers::PlannedStep> = Vec::new();
         let give_up = Duration::from_secs(4);
         let seen = snap.clone();
+        let mut warmed = picked;
+        let mut failed = false;
         run.end = 'speech: loop {
-            let next = if input.is_final { Move::Wait } else { plans.next_move(&input.text) };
+            // What is clear from the words alone does not wait for a plan, nor for the parts before it.
+            let clear = crate::scout::scout(&input.text, input.is_final, Some(&self.executor.apps));
+            if let Some(next) = clear.steps.iter().find(|s| !scouted.contains(s)) {
+                scouted.push(next.clone());
+                // A plan has already done it in its own words.
+                if done.iter().any(|d| crate::foresight::replaces(d, next)) { continue; }
+                let began = Instant::now();
+                let result = tokio::select! {
+                    biased;
+                    _ = self.hub.cancelled() => {
+                        let _ = emergency_release_all_inputs();
+                        exec_gate.on_cancel();
+                        break ChainEnd::Cancelled;
+                    }
+                    result = self.foreseen_step(run_id, step, cfg, cancel_epoch, exec_gate, next, &input.text, seen.as_ref(), snap) => result,
+                };
+                let took = began.elapsed().as_millis() as u64;
+                match result {
+                    Ok(Some(summary)) => {
+                        run.first_dispatch.get_or_insert(began);
+                        run.action_ms += took;
+                        let when = if input.is_final { "" } else { ", while speaking" };
+                        self.traces.push_event(run_id, TraceEvent::new(step, TraceEventKind::ToolResult,
+                            format!("{summary}{when}"), &input.text).with_duration(took));
+                        run.log.push(format!("{} {}: {summary}", next.tool, next.args));
+                        done.push(next.clone());
+                    }
+                    Ok(None) => failed = true,
+                    Err(e) => {
+                        failed = true;
+                        self.traces.push_event(run_id, TraceEvent::new(step, TraceEventKind::Error, "Early step failed", e.to_string()));
+                    }
+                }
+                continue;
+            }
+            if clear.complete && !failed && !run.log.is_empty() {
+                run.covered = true;
+                break ChainEnd::Finished;
+            }
+            // Harder work goes to a stronger model once the sentence is over. Until then the quick one still
+            // finds the first steps.
+            let demand = crate::model_profile::demand(&input.text);
+            if warmed.is_some_and(|w| demand > w) {
+                warmed = Some(demand);
+                let (providers, mut cfg) = (providers.clone(), cfg.clone());
+                cfg.pick_model(demand);
+                tokio::spawn(async move {
+                    let prompt = build_turn_system_prompt(&cfg, &cfg.model, cfg.reasoning_effort);
+                    providers.also_warm_up(&cfg.provider, &cfg.model, cfg.reasoning_effort, &prompt).await;
+                });
+            }
+            let for_later = warmed != picked || drawing_request(&input.text);
+            let next = if input.is_final || !drafts { Move::Wait } else { plans.next_move(&input.text) };
             if next != Move::Wait {
                 if next == Move::Replace {
                     plans.stop_oldest();
@@ -6398,10 +6498,7 @@ impl AgentHarness {
                 self.apply_steer_event(run_id, step, &ev, input, committed_prefix, notes);
                 if crate::foresight::words(&input.text) != before {
                     plans.changed = Instant::now();
-                    // The words may turn out to need a stronger model, or none at all.
-                    if picks && crate::model_profile::demand(&input.text) > crate::model_profile::demand(&before) {
-                        break 'speech ChainEnd::Finished;
-                    }
+                    // The words may turn out to need no model at all.
                     if run.log.is_empty() && done_before.is_empty()
                         && (crate::chain::begins(&input.text, input.is_final, Some(&self.executor.apps))
                             || crate::local::early_launch(input, Some(&self.executor.apps)).is_some())
@@ -6409,8 +6506,13 @@ impl AgentHarness {
                         break 'speech ChainEnd::Finished;
                     }
                 }
-                if input.is_final && !plans.settle_on(&input.text) {
-                    break 'speech ChainEnd::Planner;
+                if input.is_final {
+                    // Without a plan for these words, the loop ends once what is clear from them is done.
+                    if for_later || drawing_request(&input.text) || picked.is_some_and(|p| crate::model_profile::demand(&input.text) > p) {
+                        plans.stop_all();
+                    } else {
+                        plans.settle_on(&input.text);
+                    }
                 }
             }
         };
