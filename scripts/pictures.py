@@ -27,7 +27,7 @@ with wave.open("silence.wav", "wb") as w:
     w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(b"\0\0" * 32000)
 print(subprocess.run([sys.argv[1], "speak", "hello", "--wav", "silence.wav"], capture_output=True, encoding="utf-8", errors="replace", timeout=400).stdout[-400:])
 subprocess.run(["powershell", "-NoProfile", "-Command", "(New-Object -ComObject Shell.Application).MinimizeAll()"])
-app = subprocess.Popen([sys.argv[1]], env=ENV)
+app = subprocess.Popen([sys.argv[1]], env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
 time.sleep(12)
 window = user.FindWindowW(None, "OpenDive")
 user.ShowWindow(window, 9); user.SetForegroundWindow(window)
