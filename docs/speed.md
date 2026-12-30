@@ -27,6 +27,8 @@ Measured on a Windows desktop at GitHub with a simulated voice (150 words per mi
 
 A part is over once you begin the next instruction. With “draw it **and write** a …”, “draw it” is complete, so Claude draws while you go on speaking. OpenDive keeps what you say meanwhile and gives it to Claude when the drawing is done. “No”, “wait” or “stop” reach the current task at once. The last part begins after the short pause that tells OpenDive you have finished.
 
+OpenDive finds the common ways to begin the next instruction itself, at once. People have a thousand others, so Claude decides about the rest: while it plans ahead, it also says which part is finished. With “öffne Paint und male ihn · ach und so nen Steckbrief im Editor fände ich auch ziemlich cool …” (9.6 s) the drawing began after 4.6 s. This costs one reply from Claude, about a second.
+
 Measured on Linux with a simulated voice (150 words per minute) and a stand-in for Claude: in “Geh auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint, male ihn · und mache einen Steckbrief im Editor von ihm · und geh dann auf Wikipedia · und such nach Paris” the drawing began after 7.2 s, 0.3 s after “und mache einen” was recognized. The sentence took 12 s. Before, it waited for the end.
 
 ## Claude plans while you speak
@@ -53,7 +55,7 @@ What remains is the time Claude itself takes. OpenDive and Claude Code together 
 
 The first reply of a new Claude process takes about a second longer than the later ones. So OpenDive gives two of them the instructions before you say anything, and a plan that is ready hands its process to the next one. In a test with a stand-in for Claude and a sentence of 6 s, this opened the first page after 4.4 s instead of 5.9 s and finished after 8.7 s instead of 10.0 s.
 
-This uses more of your plan's limits, at most 9 short requests for one sentence and one for each new process. Turn it off with **Settings → Model → Plan while you speak**. It works with Claude Code only so far.
+This uses more of your plan's limits, at most 9 short requests for one part of a sentence and one for each new process. Turn it off with **Settings → Model → Plan while you speak**. It works with Claude Code only so far.
 
 With a real German recording and the real recognizer on that computer, without a graphics card, Wikipedia opens after 1.1–1.2 s. A sentence with three parts that takes 3.3 s to say is done after 4.6–5.1 s.
 

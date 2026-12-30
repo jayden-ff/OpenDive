@@ -2,7 +2,7 @@
 
 ## 0.6.0
 
-- Claude works on each part of a long sentence as soon as you begin the next one. It types, clicks and draws while you are still speaking, no longer only after the end.
+- Claude works on each part of a long sentence as soon as you begin the next one. It types, clicks and draws while you are still speaking, no longer only after the end. How you begin the next part doesn't matter: what OpenDive does not recognize itself, Claude notices while it plans ahead.
 - What you say meanwhile is kept and done afterwards, in order. “No”, “wait” and “stop” reach the current task at once.
 - “Then go to Wikipedia” and “öffne danach noch YouTube” work without a model in German word order, too.
 
