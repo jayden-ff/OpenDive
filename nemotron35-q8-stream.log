@@ -1,0 +1,74 @@
+load_backend: loaded CPU backend from C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages\transcribe_cpp_native\_native\ggml-cpu-haswell.dll
+D:\a\OpenDive\OpenDive\bench.py:67: DeprecationWarning: The 'piper' package was renamed to 'piper_tts'; 'import piper' will stop working in piper 2.0
+  from piper import PiperVoice
+INFO:__main__:Downloaded: de_DE-thorsten-medium
+INFO:__main__:Downloaded: de_DE-kerstin-low
+Missing phoneme from id map: ̧
+Missing phoneme from id map: ̧
+Missing phoneme from id map: ̧
+Missing phoneme from id map: ̧
+Missing phoneme from id map: ̧
+Missing phoneme from id map: ̧
+Missing phoneme from id map: ̧
+Missing phoneme from id map: ̧
+Missing phoneme from id map: ̧
+Missing phoneme from id map: ̧
+Missing phoneme from id map: ̧
+INFO:__main__:Downloaded: en_US-lessac-medium
+INFO:__main__:Downloaded: en_GB-alan-medium
+cohere_v2: using cpu backend (strict)
+cohere_v2: weights memory-mapped: 318.0 MiB in CPU_Mapped
+cohere_v2: quantized weights: pre-encode depthwise convs use the direct op on the CPU
+cohere_v2: packed (aliased, no copy): encoder qkv 24/24, gate+up 48/48; decoder qkv 4/4, gate+up 4/4
+cohere_v2@629: sched buffer CPU -> 6.9 MB
+cohere_v2@629: sched buffer CPU -> 6.9 MB
+cohere_v2@629: sched buffer CPU -> 6.9 MB
+cohere_v2@629: sched buffer CPU -> 6.9 MB
+cohere_v2@629: sched buffer CPU -> 6.9 MB
+cohere_v2@629: sched buffer CPU -> 6.9 MB
+cohere_v2@629: sched buffer CPU -> 6.9 MB
+cohere_v2@629: sched buffer CPU -> 6.9 MB
+cohere_v2@629: sched buffer CPU -> 13.7 MB
+cohere_v2@629: sched buffer CPU -> 13.7 MB
+cohere_v2@629: sched buffer CPU -> 13.7 MB
+cohere_v2@629: sched buffer CPU -> 13.7 MB
+cohere_v2@629: sched buffer CPU -> 13.7 MB
+cohere_v2@629: sched buffer CPU -> 13.7 MB
+cohere_v2@629: sched buffer CPU -> 13.7 MB
+cohere_v2@629: sched buffer CPU -> 13.7 MB
+cohere_v2@629: sched buffer CPU -> 20.5 MB
+cohere_v2@629: sched buffer CPU -> 20.5 MB
+cohere_v2@629: sched buffer CPU -> 20.5 MB
+cohere_v2@629: sched buffer CPU -> 20.5 MB
+cohere_v2@629: sched buffer CPU -> 20.5 MB
+cohere_v2@629: sched buffer CPU -> 20.5 MB
+cohere_v2@629: sched buffer CPU -> 20.5 MB
+cohere_v2@629: sched buffer CPU -> 20.5 MB
+cohere_v2@629: sched buffer CPU -> 34.0 MB
+cohere_v2@629: sched buffer CPU -> 34.0 MB
+cohere_v2@629: sched buffer CPU -> 34.0 MB
+cohere_v2@629: sched buffer CPU -> 34.0 MB
+cohere_v2@629: sched buffer CPU -> 34.0 MB
+cohere_v2@629: sched buffer CPU -> 34.0 MB
+cohere_v2@629: sched buffer CPU -> 34.0 MB
+cohere_v2@629: sched buffer CPU -> 34.0 MB
+cohere_v2@629: sched buffer CPU -> 54.4 MB
+cohere_v2@629: sched buffer CPU -> 54.4 MB
+cohere_v2@629: sched buffer CPU -> 54.4 MB
+cohere_v2@629: sched buffer CPU -> 54.4 MB
+cohere_v2@629: sched buffer CPU -> 54.4 MB
+cohere_v2@629: sched buffer CPU -> 54.4 MB
+cohere_v2@629: sched buffer CPU -> 54.4 MB
+cohere_v2@629: sched buffer CPU -> 54.4 MB
+parakeet: using cpu backend (strict)
+parakeet: weights memory-mapped: 716.0 MiB in CPU_Mapped
+parakeet: promoted 48 conv pointwise weights from F16 → F32 for CPU backend
+parakeet@2826: sched buffer CPU -> 13.3 MB
+parakeet@2826: sched buffer CPU -> 13.7 MB
+commands de {'wer': 19.81, 'perfect': '13/40', 'speedup': 2.8, 'wrong words while speaking %': 19.77, 'feed ms median/p95': [78.1, 122.3]}
+parakeet@2826: sched buffer CPU -> 14.0 MB
+commands en {'wer': 8.5, 'perfect': '29/40', 'speedup': 2.7, 'wrong words while speaking %': 7.34, 'feed ms median/p95': [78.2, 130.2]}
+commands noisy de {'wer': 25.32, 'perfect': '6/40', 'speedup': 2.8, 'wrong words while speaking %': 26.39, 'feed ms median/p95': [77.9, 123.7]}
+commands noisy en {'wer': 7.82, 'perfect': '30/40', 'speedup': 2.7, 'wrong words while speaking %': 7.27, 'feed ms median/p95': [77.7, 130.5]}
+fleurs de {'wer': 11.63, 'perfect': '24/100', 'speedup': 3.6, 'wrong words while speaking %': 10.45, 'feed ms median/p95': [76.5, 116.1]}
+fleurs en {'wer': 11.42, 'perfect': '29/100', 'speedup': 3.4, 'wrong words while speaking %': 10.16, 'feed ms median/p95': [76.9, 117.3]}

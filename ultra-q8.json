@@ -1,0 +1,134 @@
+{
+ "model": "ultra-q8",
+ "native": "0.6.0",
+ "baseline ms": {
+  "1": 103.1,
+  "2": 153.2,
+  "3": 228.3,
+  "5": 321.0,
+  "8": 552.9
+ },
+ "ms": {
+  "1": 145.3,
+  "2": 271.5,
+  "3": 381.3,
+  "5": 609.3,
+  "8": 991.9
+ },
+ "commands de": {
+  "wer": 5.84,
+  "perfect": "28/40",
+  "speedup": 7.6,
+  "wrong words while speaking %": 7.62
+ },
+ "commands en": {
+  "wer": 4.08,
+  "perfect": "32/40",
+  "speedup": 5.3,
+  "wrong words while speaking %": 1.99
+ },
+ "commands noisy de": {
+  "wer": 9.74,
+  "perfect": "21/40",
+  "speedup": 7.5,
+  "wrong words while speaking %": 11.53
+ },
+ "commands noisy en": {
+  "wer": 3.74,
+  "perfect": "32/40",
+  "speedup": 7.6,
+  "wrong words while speaking %": 1.53
+ },
+ "fleurs de": {
+  "wer": 4.24,
+  "perfect": "49/100",
+  "speedup": 7.6
+ },
+ "fleurs en": {
+  "wer": 4.8,
+  "perfect": "42/100",
+  "speedup": 7.9
+ },
+ "mistakes": [
+  [
+   "Mach die Musik leiser und öffne Spotify.",
+   "Mach die Musik leise und öffne Spotify."
+  ],
+  [
+   "Schreib in das Dokument, dass ich morgen später komme.",
+   "Schreib Ihnen das Dokument, dass ich morgen später komme."
+  ],
+  [
+   "Geh auf YouTube und spiel das neueste Video von MrBeast ab.",
+   "Geh auf YouTube und spiel das neueste Video von MR Beast ab."
+  ],
+  [
+   "Schließ das Fenster und öffne die Einstellungen.",
+   "Schließe das Fenster und öffne die Einstellungen."
+  ],
+  [
+   "Such auf Google nach Machine Learning für Anfänger.",
+   "Such auf Google nach Machinele Arning für Anfänger."
+  ],
+  [
+   "Geh auf YouTube und spiel das neueste Video von MrBeast ab.",
+   "Geh auf YouTube und spiel das neueste Video von Amair Berst ab."
+  ],
+  [
+   "Schließ das Fenster und öffne die Einstellungen.",
+   "schieße das Fenster und öffne die Einstellungen."
+  ],
+  [
+   "Suche nach einem günstigen Flug von Hamburg nach Rom.",
+   "Suche nach einem gänstigen Flug von Hamburg nach Rom."
+  ],
+  [
+   "Erstelle einen neuen Ordner mit dem Namen Hausaufgaben.",
+   "Er stellte einen neuen Ordner mit dem Namen Hausaufgaben."
+  ],
+  [
+   "Scroll nach unten und klick auf den zweiten Link.",
+   "Scroll nach unten und klicke auf den zweiten Link."
+  ],
+  [
+   "Mach das rückgängig.",
+   "Ach, das rückgehe ich."
+  ],
+  [
+   "Öffne GitHub und zeig mir die letzten Pull Requests.",
+   "Öffne Gitroop und zeig mir die letzten Pull-Requests."
+  ],
+  [
+   "Open the calculator and compute 128 times 46.",
+   "Open the calculator and compute 128 46."
+  ],
+  [
+   "Go to YouTube and play the newest video from MrBeast.",
+   "Go to YouTube and play the newest video from Mr Beast."
+  ],
+  [
+   "Search for a cheap flight from London to Rome.",
+   "Search for cheap flight from London to Rhone."
+  ],
+  [
+   "Set the brightness to 50 percent.",
+   "Set the brightness to 50%."
+  ],
+  [
+   "Open the calculator and compute 128 times 46.",
+   "Open the calculator and compute 128 46."
+  ],
+  [
+   "Write in the document that I will be late tomorrow.",
+   "write in the document that I will be late to morrow."
+  ],
+  [
+   "Go to YouTube and play the newest video from MrBeast.",
+   "Go to YouTube and play the newest video from Mr Beast."
+  ],
+  [
+   "Set the brightness to 50 percent.",
+   "Set the brightness to 50%."
+  ]
+ ]
+}

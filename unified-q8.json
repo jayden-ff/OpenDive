@@ -1,0 +1,146 @@
+{
+ "model": "unified-q8",
+ "native": "0.6.0",
+ "baseline ms": {
+  "1": 197.9,
+  "2": 279.1,
+  "3": 618.7,
+  "5": 696.3,
+  "8": 947.5
+ },
+ "ms": {
+  "1": 243.8,
+  "2": 410.7,
+  "3": 590.7,
+  "5": 963.6,
+  "8": 1552.4
+ },
+ "commands de": {
+  "wer": 6.82,
+  "perfect": "25/40",
+  "speedup": 4.8,
+  "wrong words while speaking %": 8.16
+ },
+ "commands en": {
+  "wer": 6.8,
+  "perfect": "32/40",
+  "speedup": 2.5,
+  "wrong words while speaking %": 0.97
+ },
+ "commands noisy de": {
+  "wer": 8.44,
+  "perfect": "22/40",
+  "speedup": 4.9,
+  "wrong words while speaking %": 11.84
+ },
+ "commands noisy en": {
+  "wer": 6.12,
+  "perfect": "33/40",
+  "speedup": 4.8,
+  "wrong words while speaking %": 1.38
+ },
+ "fleurs de": {
+  "wer": 5.0,
+  "perfect": "47/100",
+  "speedup": 5.0
+ },
+ "fleurs en": {
+  "wer": 5.42,
+  "perfect": "35/100",
+  "speedup": 5.1
+ },
+ "mistakes": [
+  [
+   "Öffne den Rechner und rechne 128 mal 46.",
+   "Öffne den Rechner und rechne 128 x46."
+  ],
+  [
+   "Mach die Musik leiser und öffne Spotify.",
+   "Mach die Musik leise und öffne Spotify"
+  ],
+  [
+   "Schreib in das Dokument, dass ich morgen später komme.",
+   "Schreiben das Dokument, das ich morgen später komme."
+  ],
+  [
+   "Geh auf YouTube und spiel das neueste Video von MrBeast ab.",
+   "Geh auf YouTube und spiel das neueste Video von MR Bast ab."
+  ],
+  [
+   "Schließ das Fenster und öffne die Einstellungen.",
+   "Schließt das Fenster und öffne die Einstellungen."
+  ],
+  [
+   "Öffne Wikipedia und suche nach Berlin.",
+   "Definire Wikipedia und suche nach Berlin."
+  ],
+  [
+   "Mach die Musik leiser und öffne Spotify.",
+   "Mach die Musik leiser und öffne Spotifi."
+  ],
+  [
+   "Geh auf YouTube und spiel das neueste Video von MrBeast ab.",
+   "Geh auf YouTube und spiel das neueste Video von Emairberst ab"
+  ],
+  [
+   "Schließ das Fenster und öffne die Einstellungen.",
+   "schießt das Fenster und öffne die Einstellungen."
+  ],
+  [
+   "Suche nach einem günstigen Flug von Hamburg nach Rom.",
+   "Suche nach einem gänstigen Flug von Hamburg nach Rom."
+  ],
+  [
+   "Scroll nach unten und klick auf den zweiten Link.",
+   "Scroll nach unten und klicke auf den zweiten Link."
+  ],
+  [
+   "Mach das rückgängig.",
+   "War das rückgängig?"
+  ],
+  [
+   "Öffne den Explorer und zeig mir die Downloads.",
+   "Öffne den Explorer und zeige mir die Downloads."
+  ],
+  [
+   "Öffne GitHub und zeig mir die letzten Pull Requests.",
+   "Wöffne GitHub und zeig mir die letzten Pull Requests"
+  ],
+  [
+   "Such auf Google nach Machine Learning für Anfänger.",
+   "Suche auf Google nach Machinelearning für Anfänger."
+  ],
+  [
+   "Go to YouTube and play the newest video from MrBeast.",
+   "Go to YouTube and play the newest video from Mr. Beast"
+  ],
+  [
+   "Search for a cheap flight from London to Rome.",
+   "Search for a cheap flight from London to Rhone."
+  ],
+  [
+   "Undo that.",
+   "And do that."
+  ],
+  [
+   "Set the brightness to 50 percent.",
+   "Set the brightness to 50%."
+  ],
+  [
+   "Open the calculator and compute 128 times 46.",
+   "Open the calculator and compute one hundred and twenty eight times forty six."
+  ],
+  [
+   "Write in the document that I will be late tomorrow.",
+   "write in the document that I will be late to morrow."
+  ],
+  [
+   "Go to YouTube and play the newest video from MrBeast.",
+   "go to YouTube and play the newest video from mister Beast."
+  ],
+  [
+   "Set the brightness to 50 percent.",
+   "set the brightness to fifty per cent."
+  ]
+ ]
+}

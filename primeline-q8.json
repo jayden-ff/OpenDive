@@ -1,0 +1,130 @@
+{
+ "model": "primeline-q8",
+ "native": "0.6.0",
+ "baseline ms": {
+  "1": 134.8,
+  "2": 223.4,
+  "3": 353.1,
+  "5": 458.6,
+  "8": 782.9
+ },
+ "ms": {
+  "1": 200.6,
+  "2": 378.6,
+  "3": 544.3,
+  "5": 912.6,
+  "8": 1428.9
+ },
+ "commands de": {
+  "wer": 7.14,
+  "perfect": "25/40",
+  "speedup": 5.3,
+  "wrong words while speaking %": 8.37
+ },
+ "commands en": {
+  "wer": 1.36,
+  "perfect": "36/40",
+  "speedup": 4.7,
+  "wrong words while speaking %": 0.52
+ },
+ "commands noisy de": {
+  "wer": 8.12,
+  "perfect": "26/40",
+  "speedup": 4.1,
+  "wrong words while speaking %": 10.49
+ },
+ "commands noisy en": {
+  "wer": 2.38,
+  "perfect": "34/40",
+  "speedup": 5.3,
+  "wrong words while speaking %": 0.52
+ },
+ "fleurs de": {
+  "wer": 4.6,
+  "perfect": "44/100",
+  "speedup": 5.4
+ },
+ "fleurs en": {
+  "wer": 5.6,
+  "perfect": "45/100",
+  "speedup": 5.5
+ },
+ "mistakes": [
+  [
+   "Mach die Musik leiser und öffne Spotify.",
+   "Mach die Musik leise und öffne Spotify."
+  ],
+  [
+   "Geh auf YouTube und spiel das neueste Video von MrBeast ab.",
+   "Geh auf YouTube und spiel das neueste Video von MR Bast ab."
+  ],
+  [
+   "Schließ das Fenster und öffne die Einstellungen.",
+   "Schliesse das Fenster und öffne die Einstellungen."
+  ],
+  [
+   "Mach das rückgängig.",
+   "Macht das rückgängig."
+  ],
+  [
+   "Starte Discord und schreib Max eine Nachricht.",
+   "Startet Discord und schreibt Max eine Nachricht."
+  ],
+  [
+   "Öffne GitHub und zeig mir die letzten Pull Requests.",
+   "Öffne Gitope und zeig mir die letzten Pull-Requests."
+  ],
+  [
+   "Such auf Google nach Machine Learning für Anfänger.",
+   "Such auf Google nach Machinelearning für Anfänger."
+  ],
+  [
+   "Wechsle zum nächsten Tab und lade die Seite neu.",
+   "Wechsel zum nächsten Tab und lade die Seite neu."
+  ],
+  [
+   "Geh auf YouTube und spiel das neueste Video von MrBeast ab.",
+   "Geh auf YouTube und spiel das neueste Video von Amairberst ab."
+  ],
+  [
+   "Schließ das Fenster und öffne die Einstellungen.",
+   "Schliesse das Fenster und öffne die Einstellungen."
+  ],
+  [
+   "Suche nach einem günstigen Flug von Hamburg nach Rom.",
+   "Suche nach einem gänstigen Flug von Hamburg nach Rom."
+  ],
+  [
+   "Mach das rückgängig.",
+   "Ach, das rückt ihn nicht."
+  ],
+  [
+   "Stell die Helligkeit auf 50 Prozent.",
+   "Stellt die Helligkeit auf 50 %."
+  ],
+  [
+   "Öffne GitHub und zeig mir die letzten Pull Requests.",
+   "Beffne Gitroop und zeig mir die letzten Pull-Requests."
+  ],
+  [
+   "Wechsle zum nächsten Tab und lade die Seite neu.",
+   "Wechsel zum nächsten Tab und lade die Seite neu."
+  ],
+  [
+   "Open the calculator and compute 128 times 46.",
+   "Open the calculator and compute 128 46."
+  ],
+  [
+   "Set the brightness to 50 percent.",
+   "Set the brightness to 50%."
+  ],
+  [
+   "Open the calculator and compute 128 times 46.",
+   "Open the calculator and compute 128 46."
+  ],
+  [
+   "Set the brightness to 50 percent.",
+   "Set the brightness to 50%."
+  ]
+ ]
+}

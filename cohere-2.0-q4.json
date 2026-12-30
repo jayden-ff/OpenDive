@@ -1,0 +1,86 @@
+{
+ "model": "cohere-2.0-q4",
+ "native": "0.6.0",
+ "baseline ms": {
+  "1": 136.9,
+  "2": 237.6,
+  "3": 352.1,
+  "5": 459.1,
+  "8": 793.6
+ },
+ "ms": {
+  "1": 573.6,
+  "2": 915.0,
+  "3": 1239.3,
+  "5": 1692.6,
+  "8": 2870.5
+ },
+ "commands de": {
+  "wer": 1.62,
+  "perfect": "36/40",
+  "speedup": 2.2,
+  "wrong words while speaking %": 4.18
+ },
+ "commands en": {
+  "wer": 2.04,
+  "perfect": "36/40",
+  "speedup": 1.9,
+  "wrong words while speaking %": 1.14
+ },
+ "commands noisy de": {
+  "wer": 3.57,
+  "perfect": "32/40",
+  "speedup": 2.2,
+  "wrong words while speaking %": 6.21
+ },
+ "commands noisy en": {
+  "wer": 1.36,
+  "perfect": "37/40",
+  "speedup": 2.3,
+  "wrong words while speaking %": 0.76
+ },
+ "fleurs de": {
+  "wer": 2.17,
+  "perfect": "69/100",
+  "speedup": 2.9
+ },
+ "fleurs en": {
+  "wer": 3.91,
+  "perfect": "56/100",
+  "speedup": 2.9
+ },
+ "mistakes": [
+  [
+   "Mach die Musik leiser und öffne Spotify.",
+   "Mach die Musik leise und öffne Spotify."
+  ],
+  [
+   "Geh auf YouTube und spiel das neueste Video von MrBeast ab.",
+   "Geh auf YouTube und spiel das neueste Video von Mr. Beast ab."
+  ],
+  [
+   "Geh auf YouTube und spiel das neueste Video von MrBeast ab.",
+   "Geh auf YouTube und spiel das neueste Video von AmerBast ab."
+  ],
+  [
+   "Mach das rückgängig.",
+   "War das rückgängig?"
+  ],
+  [
+   "Go to YouTube and play the newest video from MrBeast.",
+   "Go to YouTube and play the newest video from Mr. Beast."
+  ],
+  [
+   "Set the brightness to 50 percent.",
+   "Set the brightness to 50%."
+  ],
+  [
+   "Go to YouTube and play the newest video from MrBeast.",
+   "Go to YouTube and play the newest video from Mr. Beast."
+  ],
+  [
+   "Set the brightness to 50 percent.",
+   "Set the brightness to 50%."
+  ]
+ ]
+}

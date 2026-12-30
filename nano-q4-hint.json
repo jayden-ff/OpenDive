@@ -1,0 +1,110 @@
+{
+ "model": "nano-q4-hint",
+ "native": "0.6.0",
+ "baseline ms": {
+  "1": 70.8,
+  "2": 101.0,
+  "3": 145.9,
+  "5": 197.9,
+  "8": 363.2
+ },
+ "ms": {
+  "1": 68.6,
+  "2": 99.9,
+  "3": 143.3,
+  "5": 192.6,
+  "8": 352.6
+ },
+ "commands de": {
+  "wer": 3.9,
+  "perfect": "32/40",
+  "speedup": 16.9,
+  "wrong words while speaking %": 6.33
+ },
+ "commands en": {
+  "wer": 3.4,
+  "perfect": "34/40",
+  "speedup": 17.4,
+  "wrong words while speaking %": 1.28
+ },
+ "commands noisy de": {
+  "wer": 7.79,
+  "perfect": "24/40",
+  "speedup": 16.6,
+  "wrong words while speaking %": 11.07
+ },
+ "commands noisy en": {
+  "wer": 3.4,
+  "perfect": "34/40",
+  "speedup": 16.9,
+  "wrong words while speaking %": 1.41
+ },
+ "fleurs de": {
+  "wer": 3.67,
+  "perfect": "54/100",
+  "speedup": 20.0
+ },
+ "fleurs en": {
+  "wer": 4.4,
+  "perfect": "48/100",
+  "speedup": 20.8
+ },
+ "mistakes": [
+  [
+   "Mach die Musik leiser und öffne Spotify.",
+   "Mach die Musik leise und öffne Spotify."
+  ],
+  [
+   "Schreib in das Dokument, dass ich morgen später komme.",
+   "Schreiben das Dokument, dass ich morgen später komme."
+  ],
+  [
+   "Geh auf YouTube und spiel das neueste Video von MrBeast ab.",
+   "Geh auf YouTube und spiel das neueste Video von MR Bast ab."
+  ],
+  [
+   "Geh auf YouTube und spiel das neueste Video von MrBeast ab.",
+   "Geh auf YouTube und spiel das neueste Video von Ermeerberst ab."
+  ],
+  [
+   "Schließ das Fenster und öffne die Einstellungen.",
+   "Schieß das Fenster und öffne die Einstellungen."
+  ],
+  [
+   "Mach das rückgängig.",
+   "War es rückgängig?"
+  ],
+  [
+   "Stell die Helligkeit auf 50 Prozent.",
+   "Stellt die Helligkeit auf 50%."
+  ],
+  [
+   "Such auf Google nach Machine Learning für Anfänger.",
+   "Such auf Google nach Maschinelehrending für Anfänger."
+  ],
+  [
+   "Go to YouTube and play the newest video from MrBeast.",
+   "Go to YouTube and play the newest video from Mr. Beast."
+  ],
+  [
+   "Search for a cheap flight from London to Rome.",
+   "Search for cheap flight from London to Room."
+  ],
+  [
+   "Undo that.",
+   "And do that!"
+  ],
+  [
+   "Set the brightness to 50 percent.",
+   "Set the brightness to 50%."
+  ],
+  [
+   "Go to YouTube and play the newest video from MrBeast.",
+   "Go to YouTube and play the newest video from Mr. Beast."
+  ],
+  [
+   "Set the brightness to 50 percent.",
+   "Set the brightness to 50%."
+  ]
+ ]
+}

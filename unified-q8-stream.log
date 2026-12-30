@@ -1,0 +1,392 @@
+load_backend: loaded CPU backend from C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages\transcribe_cpp_native\_native\ggml-cpu-cascadelake.dll
+D:\a\OpenDive\OpenDive\bench.py:67: DeprecationWarning: The 'piper' package was renamed to 'piper_tts'; 'import piper' will stop working in piper 2.0
+  from piper import PiperVoice
+INFO:__main__:Downloaded: de_DE-thorsten-medium
+INFO:__main__:Downloaded: de_DE-kerstin-low
+Missing phoneme from id map: ̧
+Missing phoneme from id map: ̧
+Missing phoneme from id map: ̧
+Missing phoneme from id map: ̧
+Missing phoneme from id map: ̧
+Missing phoneme from id map: ̧
+Missing phoneme from id map: ̧
+Missing phoneme from id map: ̧
+Missing phoneme from id map: ̧
+Missing phoneme from id map: ̧
+Missing phoneme from id map: ̧
+INFO:__main__:Downloaded: en_US-lessac-medium
+INFO:__main__:Downloaded: en_GB-alan-medium
+cohere_v2: using cpu backend (strict)
+cohere_v2: weights memory-mapped: 318.0 MiB in CPU_Mapped
+cohere_v2: quantized weights: pre-encode depthwise convs use the direct op on the CPU
+cohere_v2: packed (aliased, no copy): encoder qkv 24/24, gate+up 48/48; decoder qkv 4/4, gate+up 4/4
+cohere_v2@629: sched buffer CPU -> 6.9 MB
+cohere_v2@629: sched buffer CPU -> 6.9 MB
+cohere_v2@629: sched buffer CPU -> 6.9 MB
+cohere_v2@629: sched buffer CPU -> 6.9 MB
+cohere_v2@629: sched buffer CPU -> 6.9 MB
+cohere_v2@629: sched buffer CPU -> 6.9 MB
+cohere_v2@629: sched buffer CPU -> 6.9 MB
+cohere_v2@629: sched buffer CPU -> 6.9 MB
+cohere_v2@629: sched buffer CPU -> 13.7 MB
+cohere_v2@629: sched buffer CPU -> 13.7 MB
+cohere_v2@629: sched buffer CPU -> 13.7 MB
+cohere_v2@629: sched buffer CPU -> 13.7 MB
+cohere_v2@629: sched buffer CPU -> 13.7 MB
+cohere_v2@629: sched buffer CPU -> 13.7 MB
+cohere_v2@629: sched buffer CPU -> 13.7 MB
+cohere_v2@629: sched buffer CPU -> 13.7 MB
+cohere_v2@629: sched buffer CPU -> 20.5 MB
+cohere_v2@629: sched buffer CPU -> 20.5 MB
+cohere_v2@629: sched buffer CPU -> 20.5 MB
+cohere_v2@629: sched buffer CPU -> 20.5 MB
+cohere_v2@629: sched buffer CPU -> 20.5 MB
+cohere_v2@629: sched buffer CPU -> 20.5 MB
+cohere_v2@629: sched buffer CPU -> 20.5 MB
+cohere_v2@629: sched buffer CPU -> 20.5 MB
+cohere_v2@629: sched buffer CPU -> 34.0 MB
+cohere_v2@629: sched buffer CPU -> 34.0 MB
+cohere_v2@629: sched buffer CPU -> 34.0 MB
+cohere_v2@629: sched buffer CPU -> 34.0 MB
+cohere_v2@629: sched buffer CPU -> 34.0 MB
+cohere_v2@629: sched buffer CPU -> 34.0 MB
+cohere_v2@629: sched buffer CPU -> 34.0 MB
+cohere_v2@629: sched buffer CPU -> 34.0 MB
+cohere_v2@629: sched buffer CPU -> 54.4 MB
+cohere_v2@629: sched buffer CPU -> 54.4 MB
+cohere_v2@629: sched buffer CPU -> 54.4 MB
+cohere_v2@629: sched buffer CPU -> 54.4 MB
+cohere_v2@629: sched buffer CPU -> 54.4 MB
+cohere_v2@629: sched buffer CPU -> 54.4 MB
+cohere_v2@629: sched buffer CPU -> 54.4 MB
+cohere_v2@629: sched buffer CPU -> 54.4 MB
+parakeet: using cpu backend (strict)
+parakeet: weights memory-mapped: 705.9 MiB in CPU_Mapped
+parakeet: promoted 48 conv pointwise weights from F16 → F32 for CPU backend
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet@3242: sched buffer CPU -> 2.5 MB
+parakeet@3242: sched buffer CPU -> 3.6 MB
+parakeet@3242: sched buffer CPU -> 4.6 MB
+parakeet@3242: sched buffer CPU -> 5.6 MB
+parakeet@3242: sched buffer CPU -> 6.7 MB
+parakeet@3242: sched buffer CPU -> 7.7 MB
+parakeet@3242: sched buffer CPU -> 8.7 MB
+parakeet@3242: sched buffer CPU -> 9.8 MB
+parakeet@3242: sched buffer CPU -> 10.8 MB
+parakeet@3242: sched buffer CPU -> 11.8 MB
+parakeet@3242: sched buffer CPU -> 13.9 MB
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet@3242: sched buffer CPU -> 14.9 MB
+parakeet@3242: sched buffer CPU -> 16.0 MB
+parakeet@3242: sched buffer CPU -> 17.0 MB
+parakeet@3242: sched buffer CPU -> 18.0 MB
+parakeet@3242: sched buffer CPU -> 19.1 MB
+parakeet@3242: sched buffer CPU -> 20.1 MB
+parakeet@3242: sched buffer CPU -> 21.1 MB
+parakeet@3242: sched buffer CPU -> 22.7 MB
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet@3242: sched buffer CPU -> 23.2 MB
+parakeet@3242: sched buffer CPU -> 25.0 MB
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+commands de {'wer': 12.99, 'perfect': '18/40', 'speedup': 1.1, 'wrong words while speaking %': 11.99, 'feed ms median/p95': [156.7, 301.5]}
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet@3242: sched buffer CPU -> 25.3 MB
+parakeet@3242: sched buffer CPU -> 27.2 MB
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+commands en {'wer': 5.44, 'perfect': '30/40', 'speedup': 1.0, 'wrong words while speaking %': 2.34, 'feed ms median/p95': [168.2, 328.9]}
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+commands noisy de {'wer': 16.88, 'perfect': '12/40', 'speedup': 1.1, 'wrong words while speaking %': 18.39, 'feed ms median/p95': [158.4, 303.0]}
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+commands noisy en {'wer': 7.14, 'perfect': '31/40', 'speedup': 1.1, 'wrong words while speaking %': 1.81, 'feed ms median/p95': [154.7, 293.5]}
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet@3242: sched buffer CPU -> 28.0 MB
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+fleurs de {'wer': 9.11, 'perfect': '35/100', 'speedup': 0.5, 'wrong words while speaking %': 7.16, 'feed ms median/p95': [504.1, 539.8]}
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested
+parakeet buffered: (L, C, R) = (70, 3, 4) encoder frames is outside the training menu (L=70, C=1,2,7,13, R=0,1,2,3,4,7,13,); running it as requested

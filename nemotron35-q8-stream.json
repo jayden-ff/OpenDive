@@ -1,0 +1,225 @@
+{
+ "model": "nemotron35-q8-stream",
+ "native": "0.6.0",
+ "baseline ms": {
+  "1": 136.5,
+  "2": 227.0,
+  "3": 347.9,
+  "5": 461.3,
+  "8": 784.1
+ },
+ "commands de": {
+  "wer": 19.81,
+  "perfect": "13/40",
+  "speedup": 2.8,
+  "wrong words while speaking %": 19.77,
+  "feed ms median/p95": [
+   78.1,
+   122.3
+  ]
+ },
+ "commands en": {
+  "wer": 8.5,
+  "perfect": "29/40",
+  "speedup": 2.7,
+  "wrong words while speaking %": 7.34,
+  "feed ms median/p95": [
+   78.2,
+   130.2
+  ]
+ },
+ "commands noisy de": {
+  "wer": 25.32,
+  "perfect": "6/40",
+  "speedup": 2.8,
+  "wrong words while speaking %": 26.39,
+  "feed ms median/p95": [
+   77.9,
+   123.7
+  ]
+ },
+ "commands noisy en": {
+  "wer": 7.82,
+  "perfect": "30/40",
+  "speedup": 2.7,
+  "wrong words while speaking %": 7.27,
+  "feed ms median/p95": [
+   77.7,
+   130.5
+  ]
+ },
+ "fleurs de": {
+  "wer": 11.63,
+  "perfect": "24/100",
+  "speedup": 3.6,
+  "wrong words while speaking %": 10.45,
+  "feed ms median/p95": [
+   76.5,
+   116.1
+  ]
+ },
+ "fleurs en": {
+  "wer": 11.42,
+  "perfect": "29/100",
+  "speedup": 3.4,
+  "wrong words while speaking %": 10.16,
+  "feed ms median/p95": [
+   76.9,
+   117.3
+  ]
+ },
+ "mistakes": [
+  [
+   "Öffne den Rechner und rechne 128 mal 46.",
+   "Öffne den Rechner und Rechne ein hundert acht und zwanzig mal sechs und vierzig"
+  ],
+  [
+   "Mach die Musik leiser und öffne Spotify.",
+   "Macht die Musik leise und öffne Spotify"
+  ],
+  [
+   "Schreib in das Dokument, dass ich morgen später komme.",
+   "Schreib in das Dokument, das ich morgen später komme"
+  ],
+  [
+   "Geh auf YouTube und spiel das neueste Video von MrBeast ab.",
+   "Die auf Youtube und spiel das neueste Video von MR beast ab."
+  ],
+  [
+   "Schließ das Fenster und öffne die Einstellungen.",
+   "Schließt das Fenster und öffne die Einstellungen"
+  ],
+  [
+   "Scroll nach unten und klick auf den zweiten Link.",
+   "Scrollen nach unten und klick auf den zweiten Link."
+  ],
+  [
+   "Öffne den Explorer und zeig mir die Downloads.",
+   "Öffne the Explorer und zeig mir die Downloads"
+  ],
+  [
+   "Starte Discord und schreib Max eine Nachricht.",
+   "State Discord und Schreib Max eine Nachricht"
+  ],
+  [
+   "Übersetze den markierten Text ins Englische.",
+   "Übersetze die markierten Text ins Englische"
+  ],
+  [
+   "Stell die Helligkeit auf 50 Prozent.",
+   "Stell die Helligkeit auf fünfzig Prozent"
+  ],
+  [
+   "Öffne GitHub und zeig mir die letzten Pull Requests.",
+   "Öffne Gob und zeig mir die letzten Pullrequests."
+  ],
+  [
+   "Such auf Google nach Machine Learning für Anfänger.",
+   "Such auf Google nach Machine Leanin für Anfänge"
+  ],
+  [
+   "Wechsle zum nächsten Tab und lade die Seite neu.",
+   "wechselte zum nächsten Tab und lade die Seite neu."
+  ],
+  [
+   "Öffne den Rechner und rechne 128 mal 46.",
+   "Öffne den Rechner und Rechne ein hundert acht und zwanzig mal sechs und vierzig"
+  ],
+  [
+   "Mach die Musik leiser und öffne Spotify.",
+   "Macht die Musik leiser und öffne Spotify"
+  ],
+  [
+   "Schreib in das Dokument, dass ich morgen später komme.",
+   "Schreib in das Dokument, das sich morgen später komme."
+  ],
+  [
+   "Geh auf YouTube und spiel das neueste Video von MrBeast ab.",
+   "D auf Youtube und spiel das neueste Video von Immerberst ab."
+  ],
+  [
+   "Schließ das Fenster und öffne die Einstellungen.",
+   "Jesus das Fenster und öffne die Einstellungen."
+  ],
+  [
+   "Suche nach einem günstigen Flug von Hamburg nach Rom.",
+   "Suche nach einem gänzigen Flug von Hamburg nach Rom."
+  ],
+  [
+   "Erstelle einen neuen Ordner mit dem Namen Hausaufgaben.",
+   "Er stelle einen neuen Ordner mit dem Namen Hausaufgaben."
+  ],
+  [
+   "Scroll nach unten und klick auf den zweiten Link.",
+   "Scrollen nach unten um Klick auf den zweiten Link."
+  ],
+  [
+   "Mach das rückgängig.",
+   "War das rückgehen nicht."
+  ],
+  [
+   "Starte Discord und schreib Max eine Nachricht.",
+   "State Discord und Schreibmarks eine Nachricht"
+  ],
+  [
+   "Übersetze den markierten Text ins Englische.",
+   "Übersetze die markierten Text ins Englische."
+  ],
+  [
+   "Stell die Helligkeit auf 50 Prozent.",
+   "Stell die Heiligkeit auf fünfzig Prozent"
+  ],
+  [
+   "Öffne GitHub und zeig mir die letzten Pull Requests.",
+   "Döffene getop und zeigt mir die letzten Polrequests."
+  ],
+  [
+   "Wechsle zum nächsten Tab und lade die Seite neu.",
+   "wechselt zum nächsten Tab und lade die Seite neun."
+  ],
+  [
+   "Open Wikipedia and search for Berlin.",
+   "OpenWikipedia and search for Berlin."
+  ],
+  [
+   "Open the calculator and compute 128 times 46.",
+   "Open the calculator and compute one hundred twenty eight times forty six."
+  ],
+  [
+   "Write in the document that I will be late tomorrow.",
+   "Right in the document that I will be late tomorrow."
+  ],
+  [
+   "Go to YouTube and play the newest video from MrBeast.",
+   "Go to YouTube and play the newest video from Mr. Beast."
+  ],
+  [
+   "Search for a cheap flight from London to Rome.",
+   "Search for a cheap flight from London to Rhone."
+  ],
+  [
+   "Set the brightness to 50 percent.",
+   "Set the brightness to fifty percent."
+  ],
+  [
+   "Switch to the next tab and reload the page.",
+   "Twitch to the next tab and reload the page."
+  ],
+  [
+   "Open the calculator and compute 128 times 46.",
+   "Open the calculator and compute one hundred and twenty eight times forty six."
+  ],
+  [
+   "Go to YouTube and play the newest video from MrBeast.",
+   "Go to YouTube and play the newest video from Mr. Beast."
+  ],
+  [
+   "Search for a cheap flight from London to Rome.",
+   "Search for a cheap fight from London to Rome."
+  ],
+  [
+   "Set the brightness to 50 percent.",
+   "Set the brightness to fifty percent."
+  ]
+ ]
+}

@@ -1,0 +1,110 @@
+{
+ "model": "gigaam-ml-q8",
+ "native": "0.6.0",
+ "baseline ms": {
+  "1": 65.7,
+  "2": 94.7,
+  "3": 141.3,
+  "5": 188.0,
+  "8": 336.6
+ },
+ "ms": {
+  "1": 152.8,
+  "2": 286.2,
+  "3": 410.2,
+  "5": 690.9,
+  "8": 1095.1
+ },
+ "commands de": {
+  "wer": 4.87,
+  "perfect": "31/40",
+  "speedup": 6.6,
+  "wrong words while speaking %": 7.6
+ },
+ "commands en": {
+  "wer": 2.38,
+  "perfect": "35/40",
+  "speedup": 6.5,
+  "wrong words while speaking %": 1.66
+ },
+ "commands noisy de": {
+  "wer": 8.12,
+  "perfect": "27/40",
+  "speedup": 6.6,
+  "wrong words while speaking %": 8.13
+ },
+ "commands noisy en": {
+  "wer": 1.7,
+  "perfect": "36/40",
+  "speedup": 5.8,
+  "wrong words while speaking %": 0.9
+ },
+ "fleurs de": {
+  "wer": 3.45,
+  "perfect": "58/100",
+  "speedup": 6.2
+ },
+ "fleurs en": {
+  "wer": 5.33,
+  "perfect": "46/100",
+  "speedup": 6.7
+ },
+ "mistakes": [
+  [
+   "Mach die Musik leiser und öffne Spotify.",
+   "Mach die Musik leise und öffne Spotify."
+  ],
+  [
+   "Geh auf YouTube und spiel das neueste Video von MrBeast ab.",
+   "Geh auf YouTube und spiel das neueste Video von MR Bast ab."
+  ],
+  [
+   "Öffne GitHub und zeig mir die letzten Pull Requests.",
+   "Öffne Gitube und zeig mir die letzten Pullrequests."
+  ],
+  [
+   "Such auf Google nach Machine Learning für Anfänger.",
+   "Such auf Google nach Machinele Anin für Anfänger."
+  ],
+  [
+   "Öffne Wikipedia und suche nach Berlin.",
+   "Öffikipedia und suche nach Berlin."
+  ],
+  [
+   "Öffne den Rechner und rechne 128 mal 46.",
+   "Öffne den Rechner und rechne achtundzwanzig mal 46."
+  ],
+  [
+   "Geh auf YouTube und spiel das neueste Video von MrBeast ab.",
+   "Geh auf YouTube und spiele das neueste Video von Amerburst ab."
+  ],
+  [
+   "Mach das rückgängig.",
+   "Das rückgängig."
+  ],
+  [
+   "Wechsle zum nächsten Tab und lade die Seite neu.",
+   "Wechsel zum nächsten Tab und lade die Seite neu."
+  ],
+  [
+   "Search for a cheap flight from London to Rome.",
+   "Search for a cheap flight from London to Rune."
+  ],
+  [
+   "Insert a new slide in PowerPoint.",
+   "Insert and use slide in PowerPoint."
+  ],
+  [
+   "Set the brightness to 50 percent.",
+   "Set the brightness to 50%."
+  ],
+  [
+   "Go to YouTube and play the newest video from MrBeast.",
+   "Go to YouTube and play the newest video from Mr. Beast."
+  ],
+  [
+   "Set the brightness to 50 percent.",
+   "Set the brightness to 50%."
+  ]
+ ]
+}

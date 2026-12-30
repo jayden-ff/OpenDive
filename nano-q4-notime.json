@@ -1,0 +1,106 @@
+{
+ "model": "nano-q4-notime",
+ "native": "0.6.0",
+ "baseline ms": {
+  "1": 145.4,
+  "2": 211.8,
+  "3": 336.6,
+  "5": 468.1,
+  "8": 826.4
+ },
+ "ms": {
+  "1": 128.3,
+  "2": 182.8,
+  "3": 301.1,
+  "5": 385.4,
+  "8": 681.3
+ },
+ "commands de": {
+  "wer": 3.9,
+  "perfect": "33/40",
+  "speedup": 7.9,
+  "wrong words while speaking %": 7.47
+ },
+ "commands en": {
+  "wer": 3.06,
+  "perfect": "34/40",
+  "speedup": 8.3,
+  "wrong words while speaking %": 1.01
+ },
+ "commands noisy de": {
+  "wer": 4.55,
+  "perfect": "31/40",
+  "speedup": 8.6,
+  "wrong words while speaking %": 8.89
+ },
+ "commands noisy en": {
+  "wer": 3.06,
+  "perfect": "34/40",
+  "speedup": 8.9,
+  "wrong words while speaking %": 0.89
+ },
+ "fleurs de": {
+  "wer": 3.67,
+  "perfect": "54/100",
+  "speedup": 10.5
+ },
+ "fleurs en": {
+  "wer": 4.4,
+  "perfect": "48/100",
+  "speedup": 6.3
+ },
+ "mistakes": [
+  [
+   "Mach die Musik leiser und öffne Spotify.",
+   "Mach die Musik leise und öffne Spotify."
+  ],
+  [
+   "Schreib in das Dokument, dass ich morgen später komme.",
+   "Schreiben das Dokument, dass ich morgen später komme."
+  ],
+  [
+   "Geh auf YouTube und spiel das neueste Video von MrBeast ab.",
+   "Geh auf YouTube und spiel das neueste Video von Mr.Bast ab."
+  ],
+  [
+   "Geh auf YouTube und spiel das neueste Video von MrBeast ab.",
+   "Geh auf YouTube und spiel das neueste Video von Amerberst ab."
+  ],
+  [
+   "Schließ das Fenster und öffne die Einstellungen.",
+   "Schieß das Fenster und öffne die Einstellungen."
+  ],
+  [
+   "Mach das rückgängig.",
+   "Ah, das rückgängig."
+  ],
+  [
+   "Öffne GitHub und zeig mir die letzten Pull Requests.",
+   "Dafne geht hoch und zeigt mir die letzten Pull-Requests."
+  ],
+  [
+   "Go to YouTube and play the newest video from MrBeast.",
+   "Go to YouTube and play the newest video from Mr. Beast."
+  ],
+  [
+   "Search for a cheap flight from London to Rome.",
+   "Search for cheap flight from London to Rome."
+  ],
+  [
+   "Undo that.",
+   "And do that!"
+  ],
+  [
+   "Set the brightness to 50 percent.",
+   "Set the brightness to 50%."
+  ],
+  [
+   "Go to YouTube and play the newest video from MrBeast.",
+   "Go to YouTube and play the newest video from Mr. Beast."
+  ],
+  [
+   "Set the brightness to 50 percent.",
+   "Set the brightness to 50%."
+  ]
+ ]
+}

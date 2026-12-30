@@ -1,0 +1,134 @@
+{
+ "model": "ultra-q4",
+ "native": "0.6.0",
+ "baseline ms": {
+  "1": 158.9,
+  "2": 236.0,
+  "3": 378.6,
+  "5": 490.0,
+  "8": 852.3
+ },
+ "ms": {
+  "1": 204.4,
+  "2": 331.7,
+  "3": 458.5,
+  "5": 658.2,
+  "8": 1130.8
+ },
+ "commands de": {
+  "wer": 5.52,
+  "perfect": "27/40",
+  "speedup": 6.2,
+  "wrong words while speaking %": 9.98
+ },
+ "commands en": {
+  "wer": 4.42,
+  "perfect": "33/40",
+  "speedup": 6.1,
+  "wrong words while speaking %": 1.38
+ },
+ "commands noisy de": {
+  "wer": 9.42,
+  "perfect": "22/40",
+  "speedup": 6.2,
+  "wrong words while speaking %": 13.1
+ },
+ "commands noisy en": {
+  "wer": 3.74,
+  "perfect": "32/40",
+  "speedup": 6.2,
+  "wrong words while speaking %": 2.05
+ },
+ "fleurs de": {
+  "wer": 4.64,
+  "perfect": "50/100",
+  "speedup": 5.1
+ },
+ "fleurs en": {
+  "wer": 4.8,
+  "perfect": "43/100",
+  "speedup": 6.8
+ },
+ "mistakes": [
+  [
+   "Mach die Musik leiser und öffne Spotify.",
+   "Mach die Musik leise und öffne Spotify."
+  ],
+  [
+   "Geh auf YouTube und spiel das neueste Video von MrBeast ab.",
+   "Geh auf YouTube und spiel das neueste Video von MR Bast ab."
+  ],
+  [
+   "Schließ das Fenster und öffne die Einstellungen.",
+   "Schließe das Fenster und öffne die Einstellungen."
+  ],
+  [
+   "Öffne GitHub und zeig mir die letzten Pull Requests.",
+   "Öffne die Tube und zeig mir die letzten Pull-Requests."
+  ],
+  [
+   "Such auf Google nach Machine Learning für Anfänger.",
+   "Such auf Google nach Machine Leaning für Anfänger."
+  ],
+  [
+   "Wechsle zum nächsten Tab und lade die Seite neu.",
+   "Wechsel zum nächsten Tab und lade die Seite neu."
+  ],
+  [
+   "Geh auf YouTube und spiel das neueste Video von MrBeast ab.",
+   "Geh auf YouTube und spiel das neueste Video von Herberst ab."
+  ],
+  [
+   "Schließ das Fenster und öffne die Einstellungen.",
+   "Schieße das Fenster und öffne die Einstellungen."
+  ],
+  [
+   "Mach das rückgängig.",
+   "Mach das rückgehend nicht."
+  ],
+  [
+   "Öffne den Explorer und zeig mir die Downloads.",
+   "Öffne den Explorer und zeigt mir die Downloads."
+  ],
+  [
+   "Stell die Helligkeit auf 50 Prozent.",
+   "stellt die Helligkeit auf 50 Prozent."
+  ],
+  [
+   "Öffne GitHub und zeig mir die letzten Pull Requests.",
+   "Öffne Gitube und zeig mir die letzten Pull-Requests."
+  ],
+  [
+   "Wechsle zum nächsten Tab und lade die Seite neu.",
+   "Wechsel zum nächsten Tab und lade die Seite all."
+  ],
+  [
+   "Go to YouTube and play the newest video from MrBeast.",
+   "Go to YouTube and play the newest video from Mr Beast."
+  ],
+  [
+   "Search for a cheap flight from London to Rome.",
+   "Search for cheap flight from London to Rome."
+  ],
+  [
+   "Insert a new slide in PowerPoint.",
+   "Insert and use slide in PowerPoint."
+  ],
+  [
+   "Set the brightness to 50 percent.",
+   "Set the brightness to 50%."
+  ],
+  [
+   "Write in the document that I will be late tomorrow.",
+   "Write in the document that I will be late to morrow."
+  ],
+  [
+   "Go to YouTube and play the newest video from MrBeast.",
+   "Go to YouTube and play the newest video from Mr Beast."
+  ],
+  [
+   "Set the brightness to 50 percent.",
+   "Set the brightness to fifty per cent."
+  ]
+ ]
+}

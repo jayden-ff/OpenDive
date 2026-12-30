@@ -1,0 +1,114 @@
+{
+ "model": "nano-q4",
+ "native": "0.6.0",
+ "baseline ms": {
+  "1": 105.0,
+  "2": 154.8,
+  "3": 224.4,
+  "5": 314.4,
+  "8": 553.4
+ },
+ "ms": {
+  "1": 102.1,
+  "2": 156.8,
+  "3": 228.9,
+  "5": 319.5,
+  "8": 552.6
+ },
+ "commands de": {
+  "wer": 4.22,
+  "perfect": "30/40",
+  "speedup": 10.3,
+  "wrong words while speaking %": 5.7
+ },
+ "commands en": {
+  "wer": 2.72,
+  "perfect": "35/40",
+  "speedup": 6.8,
+  "wrong words while speaking %": 1.36
+ },
+ "commands noisy de": {
+  "wer": 4.87,
+  "perfect": "29/40",
+  "speedup": 10.6,
+  "wrong words while speaking %": 10.8
+ },
+ "commands noisy en": {
+  "wer": 2.04,
+  "perfect": "36/40",
+  "speedup": 11.2,
+  "wrong words while speaking %": 1.36
+ },
+ "fleurs de": {
+  "wer": 3.67,
+  "perfect": "54/100",
+  "speedup": 13.2
+ },
+ "fleurs en": {
+  "wer": 4.4,
+  "perfect": "48/100",
+  "speedup": 13.2
+ },
+ "mistakes": [
+  [
+   "Öffne den Rechner und rechne 128 mal 46.",
+   "Öffne den Rechner und rechne 128 x 46."
+  ],
+  [
+   "Mach die Musik leiser und öffne Spotify.",
+   "Mach die Musik leise und öffne Spotify."
+  ],
+  [
+   "Schreib in das Dokument, dass ich morgen später komme.",
+   "Schreiben das Dokument, dass ich morgen später komme."
+  ],
+  [
+   "Geh auf YouTube und spiel das neueste Video von MrBeast ab.",
+   "Geh auf YouTube und spiel das neueste Video von MrBast ab."
+  ],
+  [
+   "Öffne den Explorer und zeig mir die Downloads.",
+   "Ich öffne den Explorer und zeige mir die Downloads."
+  ],
+  [
+   "Geh auf YouTube und spiel das neueste Video von MrBeast ab.",
+   "Geh auf YouTube und spiel das neueste Video von Ermeerberst ab."
+  ],
+  [
+   "Schließ das Fenster und öffne die Einstellungen.",
+   "Schieß das Fenster und öffne die Einstellungen."
+  ],
+  [
+   "Suche nach einem günstigen Flug von Hamburg nach Rom.",
+   "Suche nach einem gänzigen Flug von Hamburg nach Rom."
+  ],
+  [
+   "Mach das rückgängig.",
+   "War das rückgängig?"
+  ],
+  [
+   "Such auf Google nach Machine Learning für Anfänger.",
+   "Such auf Google nach Maschinelearning für Anfänger."
+  ],
+  [
+   "Go to YouTube and play the newest video from MrBeast.",
+   "Go to YouTube and play the newest video from Mr. Beast."
+  ],
+  [
+   "Insert a new slide in PowerPoint.",
+   "Insert and use slide in PowerPoint."
+  ],
+  [
+   "Set the brightness to 50 percent.",
+   "Set the brightness to 50%."
+  ],
+  [
+   "Go to YouTube and play the newest video from MrBeast.",
+   "Go to YouTube and play the newest video from Mr. Beast."
+  ],
+  [
+   "Set the brightness to 50 percent.",
+   "Set the brightness to 50%."
+  ]
+ ]
+}
