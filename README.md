@@ -61,7 +61,7 @@ These run directly on your computer, in German and English, also loosely worded 
 | | Say, for example |
 | --- | --- |
 | Open and search | “Go on GeoGebra” · „Such mal nach Infos zum Eiffelturm“ · „Öffne die Bluetooth-Einstellungen“ · „Öffne spiegel.de“ |
-| Close | “Close all the tabs and close Chrome” · „Mach bitte mal Paint zu“ · „Schließ alle Fenster“ |
+| Close | “Close all the tabs and close Chrome” · “Close all YouTube tabs” · „Mach bitte mal Paint zu“ · „Schließ alle Fenster“ |
 | Windows | „Mach das Fenster klein“ · „Schieb das Fenster nach links“ · „Zeig den Desktop“ · „Sperr den Computer“ |
 | Sound and screen | „Mach mal lauter“ · “Volume to 30 percent” · „Mach den Bildschirm heller“ · “Dark mode on” |
 | Music and video | „Spiel Musik von Coldplay“ · “Search YouTube for lofi and play the first video” |

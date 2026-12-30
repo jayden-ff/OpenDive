@@ -1,5 +1,22 @@
 # Changes
 
+## 0.7.0
+
+**Faster with Claude**
+- When Claude's steps complete a request, it says so in the same reply. Before, almost every task ended with one more question that only confirmed it.
+- A started Claude is always ready, also after several tasks in a row. Before, OpenDive ended the process after each task and could have to wait for a new one.
+- OpenDive waits a moment for a page that is still empty instead of asking Claude about it too early.
+
+**Browser tabs**
+- The open tabs of today's Chrome and Edge are found again, so Claude can switch to them and does not open them twice.
+- “Close all YouTube tabs” and “schließ den Tab mit Wikipedia” work without a model, in every browser window.
+
+**More reliable**
+- “What is this?” works while your mouse points at something: Claude now gets its position and what is under it.
+- If the page changes while Claude answers, its steps follow the control it meant instead of using another one.
+- Claude can no longer end a part of a sentence in the middle of a phrase.
+- An answer in plain words counts, also when it is not in the format OpenDive asked for.
+
 ## 0.6.0
 
 - Claude works on each part of a long sentence as soon as you begin the next one. It types, clicks and draws while you are still speaking, no longer only after the end. How you begin the next part doesn't matter: what OpenDive does not recognize itself, Claude notices while it plans ahead.

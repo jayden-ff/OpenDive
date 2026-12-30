@@ -29,7 +29,7 @@ Diese Befehle laufen direkt auf deinem Computer, auch locker gesprochen und mitt
 | | Zum Beispiel |
 | --- | --- |
 | Öffnen und suchen | „Geh mal auf YouTube“ · „Such nach Infos zum Eiffelturm“ · „Öffne die Bluetooth-Einstellungen“ |
-| Schließen | „Mach bitte mal Chrome zu“ · „Schließ alle Tabs“ · „Schließ alle Fenster“ |
+| Schließen | „Mach bitte mal Chrome zu“ · „Schließ alle Tabs“ · „Schließ alle YouTube-Tabs“ · „Schließ alle Fenster“ |
 | Fenster | „Mach das Fenster klein“ · „Schieb das Fenster nach links“ · „Zeig den Desktop“ |
 | Ton und Bildschirm | „Mach mal lauter“ · „Lautstärke auf 30 Prozent“ · „Mach den Dunkelmodus an“ |
 | Musik und Videos | „Spiel Musik von Coldplay“ · „Such auf YouTube nach Lofi und spiel das erste Video“ |

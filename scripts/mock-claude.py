@@ -37,6 +37,8 @@ def plan(text):
         steps.append(GREETING)
     if "hotels" in goal and HOTELS not in done:
         steps.append(open_url(HOTELS))
+        if goal.startswith("zeig mir hotels"):
+            steps.append(dict(tool="done", args=dict(summary="Hotels sind auf der Karte.")))
     # Another instruction has begun, in words no list knows.
     free = re.search(r"^(.*male ihn) ach und so", goal)
     if free and "First check" in text:
@@ -53,6 +55,8 @@ def plan(text):
     if "steckbrief im editor" in goal and "Höhe" not in done and "Typed" not in done:
         steps += [dict(tool="open_app", args=dict(app="notepad")), dict(tool="hotkey", args=dict(keys="ctrl+n")),
                   dict(tool="type_text", args=dict(text="Eiffelturm\nHöhe: 330 m\nOrt: Paris"))]
+        # As the real one is told to: nothing is left after these, so it says so at once.
+        steps.append(dict(tool="done", args=dict(summary="Der Steckbrief steht im Editor.")))
     if steps:
         plan = dict(sure=len(steps)) if "[DRAFT]" in text else {}
         return json.dumps(dict(plan, steps=steps))
