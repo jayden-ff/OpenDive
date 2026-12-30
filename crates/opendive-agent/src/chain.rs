@@ -2,7 +2,7 @@
 //! spoken: "Öffne YouTube | und such nach Katzenvideos | und dann öffne den Rechner".
 //!
 //! A part runs as soon as the next one has begun. What cannot be taken back or read in two ways
-//! (keys that edit, close or save) waits for the end of the sentence. Anything this file does not
+//! (keys that edit or save) waits for the end of the sentence. Anything this file does not
 //! understand completely goes to the model, together with what has been done so far.
 
 use opendive_core::german::fold;
@@ -61,7 +61,10 @@ pub(crate) fn word(raw: &str) -> String {
 
 /// The words alone. The recognizer adds and removes full stops while it listens.
 fn plain(clause: &str) -> String {
-    clause.split_whitespace().map(word).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
+    let mut words: Vec<String> = clause.split_whitespace().map(word).filter(|w| !w.is_empty()).collect();
+    // "Mach Chrome zu" has already run when "bitte" follows.
+    while words.len() > 1 && words.last().is_some_and(|w| crate::loose::is_idle(w)) { words.pop(); }
+    words.join(" ")
 }
 
 /// Byte ranges of the words in `text`.
@@ -115,16 +118,25 @@ fn split(text: &str, is_final: bool) -> Vec<Clause<'_>> {
             i += usize::from(!linked);
             continue;
         }
+        // "Mach dann mal …" is one instruction.
+        if VERBS.contains(&word(head).as_str()) && !head.contains(' ') && !head.is_empty() && !after_mark {
+            i += usize::from(!linked);
+            continue;
+        }
         let payload = dictates(head) || searches(head);
         let listing = !payload && (opens(head) || list);
+        // "… und äh jetzt mach …"
+        let spoken = (i..words.len().min(i + 5)).find(|&n| !crate::loose::is_idle(&word(&text[words[n].0..words[n].1])));
+        if let Some(n) = spoken.filter(|&n| VERBS.contains(&word(&text[words[n].0..words[n].1]).as_str())) { i = n; }
         match words.get(i) {
             Some(&(next, end)) => {
                 let first = word(&text[next..end]);
                 let begins = VERBS.contains(&first.as_str())
                     || (listing && !matches!(first.as_str(), "bitte" | "danke" | "please" | "mal"))
-                    || (linked && ends_with_opening(&text[next..]));
+                    || (linked && (ends_with_opening(&text[next..]) || verb_last(head) && text[next..].split_whitespace().take(5).any(|w| is_verb_last(&word(w)))));
                 if begins {
-                    out.push(Clause { text: head, closed: true });
+                    // "Okay super, danke" asks for nothing.
+                    if !crate::loose::says_nothing(head) { out.push(Clause { text: head, closed: true }); }
                     start = next;
                     list = listing;
                 }
@@ -142,7 +154,7 @@ fn split(text: &str, is_final: bool) -> Vec<Clause<'_>> {
     }
     let tail = text[start..].trim();
     let rest = tail.trim_end_matches([',', ';', ' ']);
-    if !rest.is_empty() {
+    if !rest.is_empty() && (out.is_empty() || !is_final || !crate::loose::says_nothing(rest)) {
         // "Öffne YouTube," goes on with something else.
         let closed = is_final || (rest.len() < tail.len() && (list || opens(rest)));
         out.push(Clause { text: rest, closed });
@@ -220,7 +232,7 @@ fn search(clause: &str, previous: Option<&Step>) -> Option<Value> {
             query = q;
         }
     }
-    let query = strip_words(query, &["nach", "for"]).unwrap_or(query);
+    let query = strip_words(query, &["nach", "for", "da nach", "dort nach", "da mal nach", "dort mal nach", "mal nach", "bitte nach", "there for"]).unwrap_or(query);
     if matches!(word(query).as_str(), "nach" | "for" | "mal" | "bitte") {
         return None;
     }
@@ -324,6 +336,12 @@ fn compile(clause: &str, ended: bool, is_final: bool, previous: Option<&Step>, a
         return None;
     }
     let make = |tool, args| Some(Step { clause: plain(clause), tool, args });
+    if ended && let Some((tool, args)) = previous.and_then(|p| crate::loose::first_video(clause, p.args["url"].as_str()?)) {
+        return make(tool, args);
+    }
+    if let Some((tool, args)) = crate::loose::action(clause, ended, apps) {
+        return make(tool, args);
+    }
     if ended {
         if is_app(previous, &["calculator", "calc"]) {
             if let Some(keys) = sum(clause) {
@@ -379,6 +397,15 @@ fn moves_only(tool: &str, args: &Value) -> bool {
     }
 }
 
+/// "Kannst du Chrome schließen und YouTube öffnen": both verbs come last.
+fn verb_last(clause: &str) -> bool {
+    clause.split_whitespace().last().is_some_and(|w| is_verb_last(&word(w)))
+}
+
+fn is_verb_last(word: &str) -> bool {
+    matches!(word, "offnen" | "starten" | "aufmachen" | "zumachen" | "schliesen" | "schliessen" | "beenden" | "minimieren" | "maximieren")
+}
+
 /// "dann den Rechner öffnen": the verb comes last.
 fn ends_with_opening(rest: &str) -> bool {
     let first = rest.split_whitespace().next().map(word).unwrap_or_default();
@@ -414,7 +441,8 @@ pub fn next(text: &str, is_final: bool, done: &[Step], apps: Option<&AppCatalog>
     }
     let could_be_ours = compile(clause.text, true, true, previous, apps).is_some()
         || clause.text.split_whitespace().count() < 2
-        || dictates(clause.text) || searches(clause.text) || opens(clause.text) || sum_begins(clause.text);
+        || dictates(clause.text) || searches(clause.text) || opens(clause.text) || sum_begins(clause.text)
+        || crate::loose::may_become(clause.text);
     if could_be_ours && (!clause.closed || compile(clause.text, true, true, previous, apps).is_some()) { Next::Wait } else { Next::Planner }
 }
 
@@ -443,7 +471,8 @@ pub fn resumes(text: &str, is_final: bool, done: &[Step], apps: Option<&AppCatal
 /// Whether the part being spoken has grown long without making sense here. Then waiting for its end gains nothing.
 pub fn is_lost(text: &str, done: &[Step], apps: Option<&AppCatalog>) -> bool {
     next(text, true, done, apps) == Next::Planner
-        && split(text, false).get(done.len()).is_none_or(|c| c.text.split_whitespace().count() >= 6)
+        && split(text, false).get(done.len()).is_some_and(|c| c.text.split_whitespace()
+            .filter(|w| !crate::loose::is_idle(&word(w))).count() >= 6)
 }
 
 /// Whether every part can run without a model, so a short pause is enough to end the sentence.
@@ -551,10 +580,19 @@ mod tests {
     }
 
     #[test]
-    fn keys_that_change_something_wait_for_the_end() {
+    fn closing_starts_once_its_part_is_over() {
         let (log, end) = speak("Öffne YouTube und schließ den Tab und scroll runter");
         assert_eq!(end, Next::Finished);
-        assert_eq!(log.iter().map(|l| l.0).collect::<Vec<_>>(), [2, 10, 10]);
+        assert_eq!(log.iter().map(|l| l.0).collect::<Vec<_>>(), [2, 7, 9]);
+        let steps = |text: &str| speak(text).0;
+        assert_eq!(steps("good job now close all the tabs and uh close chrome").iter().map(|l| l.0).collect::<Vec<_>>(), [8, 12]);
+        assert_eq!(steps("okay super, mach bitte mal Chrome zu bitte und äh jetzt mach die Musik leiser").iter().map(|l| l.0).collect::<Vec<_>>(), [7, 15]);
+        assert_eq!(steps("kannst du Chrome schließen und YouTube öffnen").len(), 2);
+        assert_eq!(steps("such auf YouTube nach Lofi Musik und spiel das erste Video ab").len(), 2);
+        assert_eq!(steps("mach Chrome zu und schreib Anna eine Mail").len(), 1);
+        assert_eq!(steps("öffne YouTube und mach dann mal bitte den Tab zu").len(), 2);
+        // Other keys that change something wait for the whole sentence.
+        assert_eq!(steps("Öffne YouTube und kopier das und scroll runter")[1].0, 9);
     }
 
     #[test]

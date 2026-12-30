@@ -905,7 +905,7 @@ impl ToolExecutor {
                         .unwrap_or("focus")
                         .to_ascii_lowercase()
                         .as_str(),
-                    "focus" | "minimize" | "maximize" | "restore" | "close"
+                    "focus" | "minimize" | "maximize" | "restore" | "close" | "close_all"
                 ) =>
             {
                 anyhow::ensure!(
@@ -929,6 +929,20 @@ impl ToolExecutor {
                     output = format!("{summary} requested. Verify the new desktop state.");
                     settle_ms = 180;
                 }
+            }
+
+            "window_control" if args["action"] == "close_all" => {
+                let mut closed = 0;
+                for window in self.uia.list_windows().await? {
+                    // Without a title it is a part of the desktop.
+                    if window.title.trim().is_empty() || opendive_uia::is_self_window(&window) { continue; }
+                    manage_window_hwnd(window.hwnd, WindowAction::Close)?;
+                    closed += 1;
+                }
+                summary = format!("Closed {closed} window(s)");
+                output = format!("{summary}. Programs with unsaved work ask first.");
+                need_dom_refresh = true;
+                settle_ms = 24;
             }
 
             "window_control" | "focus_window" => {
@@ -968,12 +982,17 @@ impl ToolExecutor {
                 } else if is_generic_browser {
                     best_browser_window(wins)
                 } else {
-                    wins.into_iter().find(|w| {
-                        !opendive_uia::is_self_window(w) && window_matches_query(w, &title_q)
-                    })
+                    // "Rechner" is also "calculator".
+                    let app = args["app"].as_str().unwrap_or("").to_lowercase();
+                    [title_q.as_str(), app.as_str()].iter().find_map(|name| wins.iter().find(|w| {
+                        !opendive_uia::is_self_window(w) && window_matches_query(w, name)
+                    })).cloned()
                 };
 
-                if target_opt.is_none() && is_generic_browser && action_str.eq_ignore_ascii_case("focus") {
+                if target_opt.is_none() && crate::loose::closes(args) {
+                    summary = format!("{title_q} is not open");
+                    output = summary.clone();
+                } else if target_opt.is_none() && is_generic_browser && action_str.eq_ignore_ascii_case("focus") {
                     summary = "Opening default browser".into();
                     output = AppCatalog::open_url("https://www.google.com/")?;
                     need_dom_refresh = true;

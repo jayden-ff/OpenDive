@@ -93,6 +93,7 @@ impl Did {
             "window_control" => match self.args["action"].as_str().unwrap_or("focus") {
                 "focus" => Back::Front,
                 "minimize" | "maximize" => Back::Step("window_control", json!({"action": "restore"})),
+                "close" if self.args["app"].is_string() => Back::Step("open_app", json!({"app": self.args["app"]})),
                 _ => Back::Nothing,
             },
             "system" => self.setting.clone().map_or(Back::Nothing, |args| Back::Step("system", args)),

@@ -21,7 +21,10 @@ pub(crate) async fn run(args: &Value) -> Result<String> {
     let level = || args["level"].as_u64().map(|l| l.min(100) as u8).ok_or_else(|| anyhow!("'level' must be 0 to 100"));
     match args["action"].as_str().unwrap_or("") {
         "volume" => {
-            let level = level()?;
+            let level = match args["change"].as_i64() {
+                Some(by) => (i64::from(platform::sound()?.0) + by.clamp(-100, 100)).clamp(0, 100) as u8,
+                None => level()?,
+            };
             platform::volume(level)?;
             Ok(format!("Volume {level} %"))
         }

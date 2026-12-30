@@ -10,6 +10,7 @@ mod linux_gameplay;
 mod search;
 mod agenda;
 mod everyday;
+mod loose;
 mod foresight;
 pub mod scout;
 mod local;

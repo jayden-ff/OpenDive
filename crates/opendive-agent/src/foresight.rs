@@ -120,13 +120,14 @@ pub struct Draft {
     /// How many of the steps done so far this plan was told about.
     knows: usize,
     finished: bool,
+    asked: Instant,
 }
 
 impl Draft {
     pub fn new(text: &str, knows: usize, turn: AheadTurn, deltas: mpsc::UnboundedReceiver<TurnDelta>) -> Self {
         Self {
             words: words(text), knows, turn, deltas, text: String::new(), read_to: 0, parser: StreamingActionParser::steps_first(),
-            steps: Vec::new(), finished: false,
+            steps: Vec::new(), finished: false, asked: Instant::now(),
         }
     }
 
@@ -134,6 +135,9 @@ impl Draft {
     async fn read(&mut self) {
         match self.deltas.recv().await {
             Some(TurnDelta::Text(t)) => {
+                if self.text.is_empty() {
+                    tracing::info!("Plan for {} words began after {} ms", self.words.split_whitespace().count(), self.asked.elapsed().as_millis());
+                }
                 self.text.push_str(&t);
                 // The parser wants the steps first, so it starts there.
                 if self.read_to == 0 && let Some(at) = steps_begin(&self.text) {
@@ -150,7 +154,13 @@ impl Draft {
                 }
             }
             Some(_) => {}
-            None => self.finished = true,
+            None => {
+                if !self.finished {
+                    tracing::info!("Plan for {} words complete after {} ms ({} steps)", self.words.split_whitespace().count(),
+                        self.asked.elapsed().as_millis(), self.steps.len());
+                }
+                self.finished = true;
+            }
         }
     }
 

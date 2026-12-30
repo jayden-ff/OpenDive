@@ -259,6 +259,8 @@ fn lookup(words: &[Word], at: usize, is_final: bool, before: &[PlannedStep]) -> 
             i += 1;
         } else if matches!(w.fold.as_str(), "online" | "some" | "up") {
             web = true;
+        } else if matches!(w.fold.as_str(), "da" | "dort" | "there") && !before.is_empty() {
+            // On the page that was opened just before.
         } else if has(ABOUT, w) {
             about = true;
         } else if !has(FILLERS, w) {
@@ -378,7 +380,7 @@ mod tests {
             ("ich möchte dass du Chrome öffnest und nach Flügen nach Rom suchst und dann ein Bild in Paint machst", vec!["chrome", "https://www.google.com/search?q=Fl%C3%BCgen+nach+Rom", "paint"]),
             ("kannst du mir bitte Infos zum Eiffelturm raussuchen und ein Bild davon in Paint malen", vec!["https://www.google.com/search?q=Eiffelturm", "paint"]),
             ("mal mir in Paint ein Haus", vec!["paint"]),
-            ("okay geh mal kurz auf YouTube und such da nach Katzen", vec!["https://www.youtube.com/"]),
+            ("okay geh mal kurz auf YouTube und such da nach Katzen", vec!["https://www.youtube.com/", "https://www.youtube.com/results?search_query=Katzen"]),
             ("geh auf YouTube such nach Katzen und dann mach mir ne Liste", vec!["https://www.youtube.com/", "https://www.youtube.com/results?search_query=Katzen"]),
             ("mach mal den Rechner auf und öffne Spotify", vec!["calculator", "spotify"]),
             ("such mir mal im Internet nach Schuhen in Größe 42 und öffne Paint", vec!["https://www.google.com/search?q=Schuhen+in+Gr%C3%B6%C3%9Fe+42", "paint"]),

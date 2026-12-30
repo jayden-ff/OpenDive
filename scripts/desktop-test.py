@@ -300,6 +300,20 @@ def loose(c):
     c.look("loose")
 
 
+def closing(c):
+    """Windows are closed by loose words and without a model, the first one while the sentence goes on."""
+    def there(name):
+        return [w["title"] for w in windows() if name in w["title"]]
+    speak("Öffne Paint und öffne den Rechner")
+    time.sleep(2)
+    assert there("Paint") and there("Calculator"), windows()
+    out = speak("Okay super, mach jetzt bitte mal Paint zu und äh schließ auch den Rechner")
+    time.sleep(1.5)
+    c.look("closing")
+    assert "while speaking" in out and not there("Paint") and not there("Calculator"), (out, windows())
+    assert "is not open" in speak("Mach Paint zu"), windows()
+
+
 def pauses(c):
     """Pauses and remarks in between do not make it wait."""
     out = with_stand_in("Such nach Infos zum Eiffelturm und mach einen Steckbrief | ja und öffne Paint | beide ja | und geh auf Wikipedia und ergänze den Steckbrief")
@@ -424,7 +438,7 @@ def heard_loose(c):
 # Three computers share these. Without a number, one does all of them.
 PARTS = (
     (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web),
-    (ahead, loose, pauses, at_once, undone, everyday),
+    (ahead, loose, pauses, closing, at_once, undone, everyday),
     (logo, *(heard_web, heard_sum, heard_loose) * 3),  # what is heard differs each time
 )
 
