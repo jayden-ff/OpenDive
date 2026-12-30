@@ -308,7 +308,7 @@ fn validate_step(sa: &StreamedAction, low_speech: &str, is_final: bool, snap: &U
 
     match tool {
         "click" | "click_element" | "double_click_element" | "right_click_element" | "toggle" | "select" => {
-            if let Some(block_msg) = crate::plan_guard::blocks_click_for_highlight_goal(low_speech, &sa.step, Some(snap)) {
+            if let Some(block_msg) = crate::plan_guard::against_the_goal(low_speech, &sa.step, Some(snap)) {
                 return Err(block_msg);
             }
             // Text-only 0.6B must never invent raw screen coordinates without visual grounding!

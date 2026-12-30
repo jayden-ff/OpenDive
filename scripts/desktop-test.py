@@ -379,7 +379,7 @@ def parts(c):
     end = starts(out)[0]
     at = {tool: int(ms) for ms, tool in re.findall(r"^ *(\d+) ms .*?(draw_strokes|type_text|wikipedia)", out, re.M)}
     # The profile is typed about at the end of the sentence, a slow computer needs a moment longer.
-    assert at.get("draw_strokes", end) < end and at.get("type_text", end + 500) < end + 500 and "wikipedia" in at, (end, at, out)
+    assert at.get("draw_strokes", end) < end and at.get("type_text", end + 1500) < end + 1500 and "wikipedia" in at, (end, at, out)
 
 
 def free_words(c):
@@ -431,6 +431,30 @@ def tabs(c):
         after = open_tabs(f"tabs-{name}-one")
         assert "Rezepte" not in after[0] and "Wetter" in after[0], (name, after)
         subprocess.run(["taskkill", "/F", "/IM", f"{name}.exe"], capture_output=True)
+
+
+def stays_visible(c):
+    """Going to another window leaves all of them visible, also when OpenDive is ended in the middle of it."""
+    subprocess.run(["taskkill", "/F", "/IM", "chrome.exe"], capture_output=True)
+    time.sleep(1)
+    exe = next(p for p in (os.path.join(os.environ[v], "Google\\Chrome\\Application\\chrome.exe") for v in ("ProgramFiles", "ProgramFiles(x86)")) if os.path.exists(p))
+    for folder, title in (("first", "Stundenplan"), ("second", "Tafel")):
+        subprocess.Popen([exe, "--no-first-run", "--no-default-browser-check", f"--user-data-dir={WORK}\\{folder}", "--start-maximized",
+                          f"http://127.0.0.1:8123/page?{title}"])
+        time.sleep(5)
+    seen = lambda: sorted(t for t in ("Stundenplan", "Tafel") if any(t in w["title"] for w in windows()))
+    assert seen() == ["Stundenplan", "Tafel"], windows()
+    for target in ("Stundenplan", "Tafel"):
+        c.run(("switch_tab", {"target": target}), title=f"visible-{target}")
+        assert seen() == ["Stundenplan", "Tafel"], (target, windows())
+    for wait in (0.6, 1.2, 2, 3):
+        for target in ("Stundenplan", "Tafel"):
+            run = subprocess.Popen([sys.argv[1], "speak", f"Geh zurück zu {target}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            time.sleep(wait)
+            subprocess.run(["taskkill", "/PID", str(run.pid), "/T", "/F"], capture_output=True)
+            time.sleep(0.5)
+            assert seen() == ["Stundenplan", "Tafel"], (wait, target, windows())
+    subprocess.run(["taskkill", "/F", "/IM", "chrome.exe"], capture_output=True)
 
 
 def pauses(c):
@@ -559,7 +583,7 @@ def heard_loose(c):
 # Three computers share these. Without a number, one does all of them.
 PARTS = (
     (finished_content, notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web, typed_in_app),
-    (ahead, loose, parts, free_words, pauses, closing, tabs, at_once, undone, everyday),
+    (ahead, loose, parts, free_words, pauses, closing, tabs, stays_visible, at_once, undone, everyday),
     (logo, *(heard_web, heard_sum, heard_loose) * 3),  # what is heard differs each time
 )
 

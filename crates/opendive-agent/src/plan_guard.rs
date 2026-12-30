@@ -588,6 +588,31 @@ pub fn goal_is_highlight_only(goal: &str) -> bool {
     .any(|v| low.contains(v))
 }
 
+/// Why a step must not run because of what the user said, or `None`.
+pub fn against_the_goal(goal: &str, step: &PlannedStep, snap: Option<&UiSnapshot>) -> Option<String> {
+    leaves_here(goal, step, snap?).or_else(|| blocks_click_for_highlight_goal(goal, step, snap))
+}
+
+/// "Make a whiteboard here" means the window in front. The user's other tabs and windows are not looked
+/// at then, unless they were named.
+fn leaves_here(goal: &str, step: &PlannedStep, snap: &UiSnapshot) -> Option<String> {
+    let text = |keys: &[&str]| keys.iter().find_map(|k| step.args[*k].as_str()).unwrap_or("");
+    let target = match step.tool.as_str() {
+        "switch_tab" => text(&["target", "query", "title", "tab"]),
+        "focus_window" => text(&["target", "title", "window", "app", "name"]),
+        "window_control" if step.args["action"] == "focus" => text(&["target", "title", "window", "app"]),
+        _ => return None,
+    };
+    let words = |t: &str| t.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| w.len() > 2).map(String::from).collect::<Vec<_>>();
+    let (said, wanted) = (words(goal), words(target));
+    let here = said.iter().any(|w| matches!(w.as_str(), "here" | "hier" | "hierhin" | "hierher" | "hierzu"))
+        || ["this page", "this window", "this tab", "diese seite", "dieser seite", "dieses fenster", "diesem fenster", "diesem tab"].iter().any(|t| goal.to_lowercase().contains(t));
+    let front = words(&snap.window.title);
+    let named = |list: &[String]| wanted.iter().any(|w| list.contains(w));
+    (here && !wanted.is_empty() && !named(&said) && !named(&front)).then(|| format!(
+        "The user said \"here\" and means the window in front, \"{}\". Stay there and do the task in it. Leave their other tabs and windows alone", snap.window.title))
+}
+
 /// Blocks accidental `click` tool calls when the user asked ONLY to highlight/show/point out
 /// an element, explicitly said `"not click"` / `"don't click"`, or asked to highlight a social
 /// counter (e.g. GitHub `"highlight how many stars it has"`) and the model tries to click the
@@ -790,6 +815,19 @@ mod tests {
             layer,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn here_means_the_window_in_front() {
+        let mut snap = UiSnapshot::default();
+        snap.window.title = "Excalidraw Whiteboard - Google Chrome".into();
+        let to = |target: &str| PlannedStep { tool: "switch_tab".into(), args: json!({"target": target}) };
+        let goal = "mach mir hier ein whiteboard über die geschichte der schule";
+        assert!(against_the_goal(goal, &to("Schulportal"), Some(&snap)).is_some());
+        assert!(against_the_goal(goal, &to("Excalidraw"), Some(&snap)).is_none());
+        assert!(against_the_goal("kopier das hier in Notion", &to("notion"), Some(&snap)).is_none());
+        assert!(against_the_goal("geh zurück zu YouTube", &to("youtube"), Some(&snap)).is_none());
+        assert!(against_the_goal("beantworte meine letzte Nachricht", &to("WhatsApp"), Some(&snap)).is_none());
     }
 
     #[test]
