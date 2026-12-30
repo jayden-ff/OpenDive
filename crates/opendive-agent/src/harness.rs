@@ -3690,7 +3690,7 @@ impl AgentHarness {
                                 .check(planned_on.as_ref(), now, &s_act.step.tool, &s_act.step.args).is_ok());
                         if s_act.is_consequential && !at_once
                             || streamed_in_turn >= MAX_STREAMED_CHAIN
-                            || crate::plan_guard::blocks_click_for_highlight_goal(
+                            || crate::plan_guard::against_the_goal(
                                 &input.text,
                                 &s_act.step,
                                 last_snap.as_ref(),
@@ -5268,7 +5268,7 @@ impl AgentHarness {
 
                         // Block accidental click on highlight-only / "not click" goals (e.g. clicking
                         // "Unstar" when the user asked "highlight how many stars it has").
-                        if let Some(block_reason) = crate::plan_guard::blocks_click_for_highlight_goal(
+                        if let Some(block_reason) = crate::plan_guard::against_the_goal(
                             &input.text,
                             &planned,
                             last_snap.as_ref(),

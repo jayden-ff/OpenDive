@@ -406,7 +406,7 @@ impl AgentHarness {
             crate::plan_guard::is_safe_early_stream_action(next, snap.as_ref())
                 && self.executor.approval_label(&next.tool, &next.args, snap.as_ref()).is_none()
         };
-        if !allowed || crate::plan_guard::blocks_click_for_highlight_goal(goal, next, snap.as_ref()).is_some() {
+        if !allowed || crate::plan_guard::against_the_goal(goal, next, snap.as_ref()).is_some() {
             return Ok(None);
         }
         if is_mutating_desktop_tool(&next.tool) && !crate::guard::switches_window(&next.tool, &next.args) && next.tool != "scroll" {
