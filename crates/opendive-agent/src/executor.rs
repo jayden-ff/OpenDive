@@ -3416,7 +3416,7 @@ fn channel_loading(snap: &UiSnapshot) -> bool {
     is_channel(snap) && first_video(snap).is_none()
 }
 
-fn is_reuse_window_app(app_low: &str) -> bool {
+pub(crate) fn is_reuse_window_app(app_low: &str) -> bool {
     [
         "blender", "spotify", "discord", "slack", "obsidian", "notion", "figma", "dia", "chrome",
         "edge", "msedge", "firefox", "brave", "arc", "teams", "steam", "obs",

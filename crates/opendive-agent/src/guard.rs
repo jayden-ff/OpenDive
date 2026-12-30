@@ -73,6 +73,8 @@ pub struct DocumentGuard {
     /// Windows whose document was empty, or already on the screen the batch was planned on.
     cleared: HashSet<isize>,
     asked_for_new: bool,
+    /// A document or a new window was opened. On a slow computer the old one can still be in front.
+    opened: bool,
 }
 
 impl DocumentGuard {
@@ -81,6 +83,11 @@ impl DocumentGuard {
         if switches_window(tool, args) {
             self.cleared.clear();
             self.asked_for_new = false;
+            self.opened = match tool {
+                "open_path" => true,
+                "open_app" => args["args"].is_string() || !crate::executor::is_reuse_window_app(&args["app"].as_str().unwrap_or("").to_lowercase()),
+                _ => false,
+            };
             return Ok(());
         }
         let pressed = keys(tool, args);
@@ -88,6 +95,7 @@ impl DocumentGuard {
             if matches!(k.as_str(), "ctrl+n" | "ctrl+t" | "ctrl+shift+n") {
                 self.cleared.clear();
                 self.asked_for_new = true;
+                self.opened = false;
                 return Ok(());
             }
             if matches!(k.as_str(), "ctrl+tab" | "ctrl+shift+tab" | "ctrl+pageup" | "ctrl+pagedown") {
@@ -106,7 +114,7 @@ impl DocumentGuard {
             return Ok(());
         }
         let title = |s: &UiSnapshot| s.window.title.trim_start_matches(['*', '●', '•', ' ']).to_string();
-        if seen.is_some_and(|s| s.window.hwnd == now.window.hwnd && title(s) == title(now)) {
+        if !self.opened && seen.is_some_and(|s| s.window.hwnd == now.window.hwnd && title(s) == title(now)) {
             self.cleared.insert(now.window.hwnd);
             return Ok(());
         }
@@ -148,6 +156,18 @@ mod tests {
             }],
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn typing_after_opening_a_document_waits_until_it_is_in_front() {
+        let old = editor(5, "note - Notepad", Some("mine"), 400);
+        let berlin = json!({"text": "Berlin"});
+        let mut guard = DocumentGuard::default();
+        assert!(guard.check(Some(&old), &old, "type_text", &berlin).is_ok());
+        assert!(guard.check(Some(&old), &old, "open_app", &json!({"app": "notepad", "args": "private.txt"})).is_ok());
+        assert!(guard.check(Some(&old), &old, "type_text", &berlin).is_err());
+        let new = editor(6, "Untitled - Notepad", Some(""), 400);
+        assert!(guard.check(Some(&old), &new, "type_text", &berlin).is_ok());
     }
 
     #[test]
