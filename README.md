@@ -9,7 +9,9 @@ A free, open-source alternative to OpenAI Skydive that works with the AI you alr
 
 [Download for Windows](https://github.com/jayden-ff/OpenDive/releases/latest) · [Deutsch](README.de.md) · [Connect Claude](#use-claude-without-an-api-key) · [What it understands](#what-it-understands) · [Safety](#safety) · [Changes](CHANGELOG.md)
 
-<img src="assets/home.png" width="760" alt="The OpenDive window with the words Say what you want done, a text field and the settings on the left">
+<a href="https://github.com/jayden-ff/OpenDive/blob/media/opendive-0.7-promo.mp4"><img src="assets/promo.webp" width="760" alt="Animated preview of the promo video: an arrow shatters a full stop, then opens a search, draws the Eiffel Tower and goes on while the sentence is still being spoken"></a>
+
+[Watch the video with sound](https://github.com/jayden-ff/OpenDive/blob/media/opendive-0.7-promo.mp4) (32 seconds, animated, not a screen recording)
 </div>
 
 “Go to Chrome, look for facts about the Eiffel Tower and open Paint, draw it and write a profile.” Chrome, the search and Paint open while you say it. Claude starts to draw as soon as you say “and write”, and writes when the drawing is done.
@@ -20,6 +22,10 @@ A free, open-source alternative to OpenAI Skydive that works with the AI you alr
 - **You can always step in.** Speak again to correct it, say “undo that”, or press **Esc**.
 
 > **Early version.** The tests run on Windows, macOS and Linux, including [real programs on a Windows desktop](scripts/desktop-test.py). Few people have used the app so far, and the installer is not signed.
+
+<div align="center">
+<img src="assets/home.png" width="760" alt="The OpenDive window with the words Say what you want done, a text field and the settings on the left">
+</div>
 
 ## Install
 

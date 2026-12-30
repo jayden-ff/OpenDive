@@ -9,10 +9,16 @@ Eine kostenlose Open-Source-Alternative zu OpenAI Skydive, die mit der KI arbeit
 
 [Für Windows herunterladen](https://github.com/jayden-ff/OpenDive/releases/latest) · [English](README.md) · [Änderungen](CHANGELOG.md)
 
-<img src="assets/home.png" width="760" alt="Das OpenDive-Fenster mit Textfeld und Einstellungen">
+<a href="https://github.com/jayden-ff/OpenDive/blob/media/opendive-0.7-promo.mp4"><img src="assets/promo.webp" width="760" alt="Animierte Vorschau des Promo-Videos: Ein Pfeil zertrümmert einen Punkt, öffnet eine Suche und zeichnet den Eiffelturm, während der Satz noch gesprochen wird"></a>
+
+[Video mit Ton ansehen](https://github.com/jayden-ff/OpenDive/blob/media/opendive-0.7-promo.mp4) (32 Sekunden, animiert, keine Bildschirmaufnahme)
 </div>
 
 „Geh auf Chrome, such nach Infos zum Eiffelturm und öffne Paint, mal ihn und mach einen Steckbrief.“ Chrome, die Suche und Paint öffnen sich, während du das sagst. Claude malt los, sobald du „und mach“ sagst, und schreibt, wenn das Bild fertig ist.
+
+<div align="center">
+<img src="assets/home.png" width="760" alt="Das OpenDive-Fenster mit Textfeld und Einstellungen">
+</div>
 
 ## Loslegen
 
