@@ -233,6 +233,11 @@ enum Commands {
     },
 }
 
+/// A quick command is over before anyone looks, so its last action counts a little longer.
+fn is_working(live: &opendive_agent::harness::LiveStatus) -> bool {
+    live.running || live.acted_at.is_some_and(|t| t.elapsed() < Duration::from_millis(250))
+}
+
 /// What the arrows around the ring show.
 fn working(live: &opendive_agent::harness::LiveStatus) -> Mood {
     Mood::Working { planned: opendive_agent::chain::parts(&live.goal), actions: live.actions }
@@ -562,7 +567,7 @@ fn run_gui(rt: tokio::runtime::Runtime, start_in_background: bool) -> Result<()>
         logo.watch(move || {
             if !cfg.read().animate_cursor {
                 Mood::Away
-            } else if status.read().running {
+            } else if is_working(&status.read()) {
                 working(&status.read())
             } else if voice.is_listening() {
                 Mood::Listening((voice.ui_state().rms_level * 12.).min(1.))
@@ -977,7 +982,7 @@ async fn speak(text: String, wav: Option<String>, words_per_minute: u64, provide
     let harness = AgentHarness::new(providers.clone(), executor, traces.clone(), hub.clone());
     if let Some(logo) = logo {
         let status = Arc::clone(&harness.live_status);
-        logo.watch(move || if status.read().running { working(&status.read()) } else { Mood::Listening(0.5) });
+        logo.watch(move || if is_working(&status.read()) { working(&status.read()) } else { Mood::Listening(0.5) });
     }
     // The companion does the same as soon as it runs.
     let prompt = opendive_agent::harness::standby_system_prompt(&cfg);
