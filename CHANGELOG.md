@@ -1,5 +1,9 @@
 # Changes
 
+## 0.5.3
+
+- A task typed into OpenDive's own window, such as “Open the calculator and calculate 128 times 46”, now brings the program to the front. Before, it could stay behind OpenDive and the typing gave up.
+
 ## 0.5.2
 
 **Speaking**
