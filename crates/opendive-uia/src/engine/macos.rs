@@ -899,7 +899,7 @@ fn browser_tabs(window: &AXUIElement, hwnd: isize, process_name: &str) -> Vec<(B
         .into_iter()
         .filter_map(|el| {
             let title = ax::text(&el, "AXTitle").or_else(|| ax::text(&el, "AXDescription"))?;
-            if title.eq_ignore_ascii_case("New Tab") {
+            if super::is_empty_tab(&title) {
                 return None;
             }
             let on = ax::get(&el, "AXValue").is_some_and(|v| {

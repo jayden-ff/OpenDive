@@ -90,6 +90,7 @@ impl Did {
                 Back::Step("scroll", args)
             }
             "switch_tab" | "focus_window" => Back::Front,
+            "close_tab" if self.args["all"] != true => Back::Keys("ctrl+shift+t"),
             "window_control" => match self.args["action"].as_str().unwrap_or("focus") {
                 "focus" => Back::Front,
                 "minimize" | "maximize" => Back::Step("window_control", json!({"action": "restore"})),

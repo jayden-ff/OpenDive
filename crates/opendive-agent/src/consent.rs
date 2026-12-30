@@ -53,7 +53,7 @@ pub(crate) fn approval_label(
         "wait" | "watch_dom" | "inspect" | "list_windows" | "list_apps" | "list_files"
         | "scroll" | "drag" | "relative_move" | "draw_strokes" | "annotate_screen" | "highlight"
         | "clear_annotations" | "undo" | "show_numbers" | "hide_numbers" | "memory_search"
-        | "memory_read" | "memory_save" | "app_control" | "system" | "done" | "switch_tab"
+        | "memory_read" | "memory_save" | "app_control" | "system" | "done" | "switch_tab" | "close_tab"
         | "screenshot" | "snippet" | "clipboard_write" | "escape" => None,
         // Hardened high-risk tools (#62): gate dangerous URI schemes, executable paths, shell
         // interpreters, sensitive files (config.json/.ssh/.env/keys), and clipboard exfiltration!

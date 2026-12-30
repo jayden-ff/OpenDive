@@ -29,6 +29,7 @@ pub(crate) fn claude_model(model: &str) -> &str {
 
 /// Matches the harness, which starts a new session after this many turns.
 const MAX_CLAUDE_HISTORY_TURNS: usize = 10;
+const MAX_SPARES: usize = 3;
 
 /// A request and its reply. The reply is `None` when the turn was cancelled or failed.
 type PastTurn = (String, Option<String>);
@@ -54,8 +55,8 @@ struct LiveClaudeProcess {
     child: Arc<Mutex<Option<Child>>>,
     turns_sent: usize,
     last_system_prompt: String,
-    /// Its latest replies were plans made ahead that nobody carried out.
-    drafts: bool,
+    /// What it has to know about its latest replies before the next request.
+    before: Option<&'static str>,
 }
 
 impl LiveClaudeProcess {
@@ -175,7 +176,7 @@ impl LiveClaudeProcess {
             child: Arc::new(Mutex::new(Some(child))),
             turns_sent: 0,
             last_system_prompt: String::new(),
-            drafts: false,
+            before: None,
         })
     }
 
@@ -244,7 +245,7 @@ impl LiveClaudeProcess {
             let id = uuid::Uuid::new_v4().to_string();
             let stop = json!({"type": "control_request", "request_id": id, "request": {"subtype": "interrupt"}});
             let stopped = self.write_line(&stop).await.is_ok()
-                && tokio::time::timeout(Duration::from_millis(700), done_rx).await.is_ok_and(|r| r.is_ok());
+                && tokio::time::timeout(Duration::from_millis(1500), done_rx).await.is_ok_and(|r| r.is_ok());
             if !stopped {
                 self.shutdown().await;
                 return None;
@@ -296,7 +297,17 @@ struct Spare {
     process: Returning,
     /// It has just been started and still reads the instructions.
     new: bool,
+    /// It worked on an earlier task. One that has not is better.
+    used: bool,
     model: String,
+}
+
+#[derive(Clone, PartialEq)]
+struct WarmFor {
+    model: String,
+    effort: ReasoningEffort,
+    system_prompt: String,
+    count: usize,
 }
 
 /// A process while it answers. When the turn is dropped, the reply is stopped and the process comes back.
@@ -320,6 +331,8 @@ impl Drop for Lease {
 }
 
 const NEW_DRAFT: &str = "[NEW DRAFT]: None of your earlier drafts here was carried out. Plan this request again from its beginning.\n";
+/// For a process that already worked on another task.
+const NEW_TASK: &str = "[NEW TASK]: Everything above belongs to earlier tasks and is over. Do not go on with it, repeat it or use its element ids.\n";
 
 /// A plan made before the user has finished speaking. Dropping it stops Claude.
 pub struct AheadTurn {
@@ -336,7 +349,7 @@ impl AheadTurn {
     /// Lets the next plan have the process of this one, if it has finished. The plan itself stays usable.
     pub fn lend(&self) {
         if let (Some(process), Ok(runtime)) = (self.ready.lock().take(), tokio::runtime::Handle::try_current()) {
-            self.spares.lock().push(Spare { process: runtime.spawn(async move { Some(process) }), new: false, model: self.model.clone() });
+            self.spares.lock().push(Spare { process: runtime.spawn(async move { Some(process) }), new: false, used: false, model: self.model.clone() });
         }
     }
 }
@@ -356,7 +369,7 @@ impl Drop for AheadTurn {
                 _ => None,
             }
         });
-        self.spares.lock().push(Spare { process, new: false, model: self.model.clone() });
+        self.spares.lock().push(Spare { process, new: false, used: false, model: self.model.clone() });
     }
 }
 
@@ -379,7 +392,7 @@ pub struct WarmClaudeClient {
     /// Processes that planned ahead and are free again.
     spares: Arc<parking_lot::Mutex<Vec<Spare>>>,
     /// The model, effort and instructions the spares were started for.
-    warm_for: Arc<parking_lot::Mutex<Option<(String, ReasoningEffort, String)>>>,
+    warm_for: Arc<parking_lot::Mutex<Option<WarmFor>>>,
 }
 
 impl WarmClaudeClient {
@@ -424,7 +437,7 @@ impl WarmClaudeClient {
     /// neither waits for the program nor for the slow first reply.
     pub fn prewarm_session(self: &Arc<Self>, model: &str, effort: ReasoningEffort, system_prompt: &str, count: usize) {
         let clean_model = claude_model(model);
-        let wanted = Some((clean_model.to_string(), effort, system_prompt.to_string()));
+        let wanted = Some(WarmFor { model: clean_model.to_string(), effort, system_prompt: system_prompt.to_string(), count });
         let mut spares = self.spares.lock();
         let mut warm = self.warm_for.lock();
         if *warm != wanted {
@@ -432,9 +445,8 @@ impl WarmClaudeClient {
             spares.clear();
             *warm = wanted;
         }
-        while spares.iter().filter(|s| s.model == clean_model).count() < count {
-            spares.push(self.start_primed(clean_model, effort, system_prompt));
-        }
+        drop((spares, warm));
+        self.refill();
     }
 
     /// Gets a process for another model ready, next to the ones that are there.
@@ -457,11 +469,11 @@ impl WarmClaudeClient {
             }
             Some(fresh)
         });
-        Spare { process, new: true, model: name }
+        Spare { process, new: true, used: false, model: name }
     }
 
     pub async fn send_turn(
-        &self,
+        self: &Arc<Self>,
         req: &TurnRequest,
         delta_tx: Option<mpsc::UnboundedSender<TurnDelta>>,
     ) -> Result<TurnResponse> {
@@ -495,11 +507,9 @@ impl WarmClaudeClient {
         // then omit on follow-up turns so Claude reuses its persistent KV-cached conversation!
         let fresh = proc.turns_sent == 0;
         let mut prompt_text = proc.first_part(&req.system_prompt);
-        let drafts = std::mem::take(&mut proc.drafts);
-        if drafts {
-            prompt_text.push_str(NEW_DRAFT);
-        }
-        if fresh || drafts {
+        let before = proc.before.take();
+        prompt_text.push_str(before.unwrap_or_default());
+        if fresh || before.is_some() {
             prompt_text.push_str(&earlier_turns_block(&earlier));
         }
         prompt_text.push_str(&req.prompt);
@@ -542,10 +552,7 @@ impl WarmClaudeClient {
             let mut lease = Lease { process: Some(proc), back };
             let proc = lease.process.as_mut().expect("just set");
             let mut prompt = proc.first_part(&req.system_prompt);
-            if proc.drafts {
-                prompt.push_str(NEW_DRAFT);
-            }
-            proc.drafts = true;
+            prompt.push_str(proc.before.replace(NEW_DRAFT).unwrap_or_default());
             prompt.push_str(&req.prompt);
             let answer = proc.ask(&build_claude_user_message(&prompt, &req.images), Some(deltas)).await;
             let proc = lease.finish().expect("still set");
@@ -570,13 +577,11 @@ impl WarmClaudeClient {
         turn.task = None;
         let mut process = turn.ready.lock().take();
         if let Some(process) = &mut process {
-            process.drafts = false;
+            process.before = None;
         }
         *self.history.lock().await = vec![(std::mem::take(&mut turn.request), Some(response.raw_text.clone()))];
-        self.returning.lock().clear();
-        if let Some(old) = std::mem::replace(&mut *self.active.lock().await, process) {
-            old.shutdown().await;
-        }
+        let old = std::mem::replace(&mut *self.active.lock().await, process);
+        self.keep_for_later(old, &turn.model);
         Ok(response)
     }
 
@@ -594,22 +599,56 @@ impl WarmClaudeClient {
                 spares.push(self.start_primed(model, effort, system_prompt));
             }
         }
+        self.refill();
         match ready {
             Some(proc) => Ok(proc),
             None => LiveClaudeProcess::spawn(self, model, effort).await,
         }
     }
 
-    async fn take_spare(&self, model: &str, effort: ReasoningEffort) -> Option<LiveClaudeProcess> {
+    /// The process of a task that is over stays as a spare. Starting a new one takes seconds.
+    fn keep_for_later(&self, old: Option<LiveClaudeProcess>, model: &str) {
+        let old = old.map(|process| tokio::spawn(async move { Some(process) }));
+        let mut spares = self.spares.lock();
+        for process in std::mem::take(&mut *self.returning.lock()).into_iter().chain(old) {
+            let process = tokio::spawn(async move {
+                let mut process = process.await.ok().flatten()?;
+                process.before = Some(NEW_TASK);
+                Some(process)
+            });
+            spares.push(Spare { process, new: false, used: true, model: model.to_string() });
+        }
+        // Each one needs memory.
+        while spares.len() > MAX_SPARES && let Some(at) = spares.iter().position(|s| s.used) {
+            spares.remove(at);
+        }
+    }
+
+    /// Starts more in the background until there are as many as were asked for.
+    fn refill(self: &Arc<Self>) {
+        let mut spares = self.spares.lock();
+        let Some(warm) = self.warm_for.lock().clone() else { return };
+        while spares.iter().filter(|s| s.model == warm.model).count() < warm.count {
+            spares.push(self.start_primed(&warm.model, warm.effort, &warm.system_prompt));
+        }
+    }
+
+    async fn take_spare(self: &Arc<Self>, model: &str, effort: ReasoningEffort) -> Option<LiveClaudeProcess> {
         loop {
             let next = {
                 let mut spares = self.spares.lock();
                 // One that is still being stopped takes a moment, one that has just been started takes seconds.
-                let at = (0..spares.len()).filter(|&at| spares[at].model == model).min_by_key(|&at| (!spares[at].process.is_finished(), spares[at].new))?;
+                let at = (0..spares.len()).filter(|&at| spares[at].model == model)
+                    .min_by_key(|&at| (!spares[at].process.is_finished(), spares[at].new, spares[at].used))?;
                 spares.remove(at)
             };
             let Ok(Some(proc)) = next.process.await else { continue };
             if proc.model == model && proc.effort == effort && proc.turns_sent < MAX_CLAUDE_HISTORY_TURNS && proc.is_alive().await {
+                if proc.turns_sent + 3 == MAX_CLAUDE_HISTORY_TURNS && let Some(warm) = self.warm_for.lock().clone() {
+                    // Soon it has heard too much, its successor starts now.
+                    let next = self.start_primed(&warm.model, warm.effort, &warm.system_prompt);
+                    self.spares.lock().push(next);
+                }
                 return Some(proc);
             }
             proc.shutdown().await;
@@ -617,21 +656,23 @@ impl WarmClaudeClient {
     }
 
     async fn take_or_spawn_active(
-        &self,
+        self: &Arc<Self>,
         model: &str,
         effort: ReasoningEffort,
         new_session: bool,
     ) -> Result<LiveClaudeProcess> {
-        let returning = std::mem::take(&mut *self.returning.lock());
         let mut existing = self.active.lock().await.take();
+        if new_session {
+            self.keep_for_later(existing.take(), model);
+        }
+        let returning = std::mem::take(&mut *self.returning.lock());
         for process in returning {
             if let Ok(Some(proc)) = process.await {
                 existing = Some(proc);
             }
         }
         if let Some(proc) = existing {
-            if !new_session
-                && proc.model == model
+            if proc.model == model
                 && proc.effort == effort
                 && proc.is_alive().await
             {
@@ -640,10 +681,12 @@ impl WarmClaudeClient {
             proc.shutdown().await;
         }
 
-        if let Some(proc) = self.take_spare(model, effort).await {
-            return Ok(proc);
+        let spare = self.take_spare(model, effort).await;
+        self.refill();
+        match spare {
+            Some(proc) => Ok(proc),
+            None => LiveClaudeProcess::spawn(self, model, effort).await,
         }
-        LiveClaudeProcess::spawn(self, model, effort).await
     }
 
     pub async fn cancel_active_turn(&self) {
@@ -938,7 +981,7 @@ for line in sys.stdin:
 "#,
         )
         .unwrap();
-        let client = WarmClaudeClient::for_test_exe(python_shim(&py_script));
+        let client = Arc::new(WarmClaudeClient::for_test_exe(python_shim(&py_script)));
         let (tx, mut rx) = mpsc::unbounded_channel();
 
         // Turn 1: sends SYS_CONTRACT + image
@@ -1021,7 +1064,7 @@ for line in sys.stdin:
 "#,
         )
         .unwrap();
-        let client = WarmClaudeClient::for_test_exe(python_shim(&script));
+        let client = Arc::new(WarmClaudeClient::for_test_exe(python_shim(&script)));
         let request = |prompt: &str, new_session| TurnRequest {
             system_prompt: "SYS_CONTRACT".into(),
             prompt: format!("CURRENT:{prompt}"),
@@ -1057,6 +1100,37 @@ for line in sys.stdin:
         let r = client.send_turn(&request("open maps", true), None).await.unwrap().raw_text;
         assert!(!r.contains("mail") && !r.contains("Ann"), "{r}");
 
+        client.shutdown().await;
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Starting Claude takes seconds, so the process of a task that is over goes on with the next one.
+    #[tokio::test]
+    async fn new_tasks_never_wait_for_a_new_process() {
+        let dir = std::env::temp_dir().join(format!("opendive-mock-claude-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = dir.join("mock_claude.py");
+        std::fs::write(&script, r#"import sys, json, time
+time.sleep(1)
+for line in sys.stdin:
+    text = json.loads(line)["message"]["content"][-1]["text"]
+    print(json.dumps({"type":"result","is_error":False,"result":text}), flush=True)
+"#).unwrap();
+        let client = Arc::new(WarmClaudeClient::for_test_exe(python_shim(&script)));
+        client.prewarm_session("m", ReasoningEffort::Low, "SYS", 2);
+        tokio::time::sleep(Duration::from_millis(2500)).await;
+        for task in 0..6 {
+            let request = TurnRequest {
+                system_prompt: "SYS".into(), prompt: format!("task {task}"), images: vec![], model: "m".into(),
+                effort: ReasoningEffort::Low, codex_fast: false, new_session: true,
+            };
+            let reply = client.send_turn(&request, None).await.unwrap();
+            assert!(reply.elapsed_ms < 700, "task {task} took {} ms", reply.elapsed_ms);
+            assert!(!reply.raw_text.contains("SYS"), "{}", reply.raw_text);
+            let used = reply.raw_text.contains("NEW TASK");
+            assert_eq!(used, task > 1, "clean ones come first: {}", reply.raw_text);
+            assert!(client.spares.lock().len() <= MAX_SPARES);
+        }
         client.shutdown().await;
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -1,7 +1,7 @@
 //! Windows UI Automation backend. Lives on the engine's worker thread.
 use super::{
     is_browser_process, is_document_or_download_node, is_self_window, is_worth_showing,
-    is_zero_uia_gpu_process, rect_intersects_viewport, score_browser_tab_match, NodeFilter,
+    is_empty_tab, is_zero_uia_gpu_process, rect_intersects_viewport, score_browser_tab_match, NodeFilter,
     UiaActionResult,
 };
 use crate::chromium::wake_chromium_accessibility;
@@ -10,8 +10,8 @@ use crate::types::{
     UiSnapshot, WindowInfo,
 };
 use anyhow::{anyhow, Context, Result};
-use std::collections::{HashMap, HashSet};
-use std::time::Instant;
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::time::{Duration, Instant};
 use windows::core::{BSTR, Interface, PWSTR};
 use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::System::Com::{
@@ -1051,9 +1051,11 @@ fn collect_browser_tab_elements(
     )
 }
 
-/// Fast shallow child walk (max depth 6, skipping web `Document` / `ArcWebContents` subtrees)
-/// that reads open browser tabs from Dia/Arc (`TabListScrollViewer` -> `ListItem`) and
-/// Chrome/Edge/Brave/Firefox (`TabItem`) even while the browser window is minimized or in the background.
+/// Reads the open tabs from the window around the page: Chrome, Edge, Brave and Firefox (`TabItem`),
+/// Dia and Arc (`TabListScrollViewer` with `ListItem`), also while the window is minimized.
+///
+/// Level by level, because Chrome keeps its tab strip ten and more levels deep next to large branches.
+/// The page itself is left out.
 fn collect_browser_tab_elements_from_root(
     automation: &IUIAutomation,
     cache_req: &IUIAutomationCacheRequest,
@@ -1061,153 +1063,58 @@ fn collect_browser_tab_elements_from_root(
     hwnd: isize,
     process_name: &str,
 ) -> Result<Vec<(BrowserTab, bool, IUIAutomationElement)>> {
+    const MOST_TABS: usize = 80;
+    const DEEPEST: usize = 20;
+    let started = Instant::now();
     let true_cond = unsafe { automation.CreateTrueCondition()? };
     let mut out: Vec<(BrowserTab, bool, IUIAutomationElement)> = Vec::new();
+    let mut queue = VecDeque::from([(root.clone(), 0usize, false)]);
+    let mut found_at = None;
     let mut visited = 0usize;
 
-    fn walk(
-        elem: &IUIAutomationElement,
-        true_cond: &windows::Win32::UI::Accessibility::IUIAutomationCondition,
-        cache_req: &IUIAutomationCacheRequest,
-        hwnd: isize,
-        process_name: &str,
-        depth: usize,
-        visited: &mut usize,
-        out: &mut Vec<(BrowserTab, bool, IUIAutomationElement)>,
-    ) {
-        if depth > 6 || *visited > 96 || out.len() >= 48 {
-            return;
+    while let Some((parent, depth, holds_tabs)) = queue.pop_front() {
+        // Groups of tabs are only a little deeper than the tabs outside of them.
+        if depth > DEEPEST || found_at.is_some_and(|at| depth > at + 2) || visited >= 400
+            || out.len() >= MOST_TABS || started.elapsed() > Duration::from_millis(250)
+        {
+            break;
         }
-        *visited += 1;
-
-        let Ok(children) = (unsafe { elem.FindAllBuildCache(TreeScope_Children, true_cond, cache_req) }) else {
-            return;
+        visited += 1;
+        let Ok(children) = (unsafe { parent.FindAllBuildCache(TreeScope_Children, &true_cond, cache_req) }) else {
+            continue;
         };
-        let len = unsafe { children.Length().unwrap_or(0) }.min(80);
-        for i in 0..len {
-            let Ok(child) = (unsafe { children.GetElement(i) }) else {
-                continue;
-            };
-            let ct = unsafe { child.CachedControlType().map(|c| c.0).unwrap_or(0) };
-            if ct == UIA_DocumentControlTypeId.0
-                || ct == UIA_MenuBarControlTypeId.0
-                || ct == UIA_TextControlTypeId.0
-                || ct == UIA_ImageControlTypeId.0
-                || ct == UIA_EditControlTypeId.0
-                || ct == UIA_HyperlinkControlTypeId.0
-            {
-                continue;
-            }
+        let count = unsafe { children.Length().unwrap_or(0) }.min(120);
+        for i in 0..count {
+            let Ok(child) = (unsafe { children.GetElement(i) }) else { continue };
+            let kind = unsafe { child.CachedControlType().map(|c| c.0).unwrap_or(0) };
             let name = unsafe { child.CachedName().map(|b| b.to_string()).unwrap_or_default() };
-            let trimmed_name = name.trim();
-            if trimmed_name == "ArcWebContents" {
+            let name = name.trim();
+            let is_tab = kind == UIA_TabItemControlTypeId.0 || (holds_tabs && kind == UIA_ListItemControlTypeId.0);
+            if is_tab {
+                if name.is_empty() || is_empty_tab(name) { continue; }
+                let has_finite_rect = unsafe {
+                    child.CachedBoundingRectangle().map(|r| r.right > r.left && r.bottom > r.top).unwrap_or(false)
+                };
+                let tab = BrowserTab {
+                    title: name.to_string(),
+                    is_selected: get_cached_bool(&child, UIA_SelectionItemIsSelectedPropertyId),
+                    hwnd,
+                    process_name: process_name.to_string(),
+                };
+                found_at.get_or_insert(depth);
+                out.push((tab, has_finite_rect, child));
                 continue;
             }
-            let aid = unsafe {
-                child
-                    .CachedAutomationId()
-                    .map(|b| b.to_string())
-                    .unwrap_or_default()
-            };
-
-            // Dia / Arc sidebar tab container: direct ListItem children are the browser's open tabs!
-            if aid == "TabListScrollViewer" {
-                if let Ok(tab_children) =
-                    unsafe { child.FindAllBuildCache(TreeScope_Children, true_cond, cache_req) }
-                {
-                    let tlen = unsafe { tab_children.Length().unwrap_or(0) }.min(48);
-                    for j in 0..tlen {
-                        let Ok(item) = (unsafe { tab_children.GetElement(j) }) else {
-                            continue;
-                        };
-                        let ict = unsafe { item.CachedControlType().map(|c| c.0).unwrap_or(0) };
-                        if ict != UIA_ListItemControlTypeId.0 {
-                            continue;
-                        }
-                        let tname = unsafe {
-                            item.CachedName()
-                                .map(|b| b.to_string())
-                                .unwrap_or_default()
-                                .trim()
-                                .to_string()
-                        };
-                        if tname.is_empty() || tname.eq_ignore_ascii_case("New Tab") {
-                            continue;
-                        }
-                        let is_selected =
-                            get_cached_bool(&item, UIA_SelectionItemIsSelectedPropertyId);
-                        let has_finite_rect = unsafe {
-                            item.CachedBoundingRectangle()
-                                .map(|r| r.right > r.left && r.bottom > r.top)
-                                .unwrap_or(false)
-                        };
-                        out.push((
-                            BrowserTab {
-                                title: tname,
-                                is_selected,
-                                hwnd,
-                                process_name: process_name.to_string(),
-                            },
-                            has_finite_rect,
-                            item,
-                        ));
-                    }
-                }
-                continue;
-            }
-
-            // Chrome / Edge / Brave / Firefox / Opera / Vivaldi TabItem controls
-            if ct == UIA_TabItemControlTypeId.0 {
-                if !trimmed_name.is_empty() && !trimmed_name.eq_ignore_ascii_case("New Tab") {
-                    let is_selected =
-                        get_cached_bool(&child, UIA_SelectionItemIsSelectedPropertyId);
-                    let has_finite_rect = unsafe {
-                        child
-                            .CachedBoundingRectangle()
-                            .map(|r| r.right > r.left && r.bottom > r.top)
-                            .unwrap_or(false)
-                    };
-                    out.push((
-                        BrowserTab {
-                            title: trimmed_name.to_string(),
-                            is_selected,
-                            hwnd,
-                            process_name: process_name.to_string(),
-                        },
-                        has_finite_rect,
-                        child,
-                    ));
-                }
-                continue;
-            }
-
-            if ct == UIA_ButtonControlTypeId.0 || ct == UIA_SplitButtonControlTypeId.0 {
-                continue;
-            }
-
-            walk(
-                &child,
-                true_cond,
-                cache_req,
-                hwnd,
-                process_name,
-                depth + 1,
-                visited,
-                out,
-            );
+            let has_no_tabs = [
+                UIA_DocumentControlTypeId, UIA_MenuBarControlTypeId, UIA_TextControlTypeId, UIA_ImageControlTypeId,
+                UIA_EditControlTypeId, UIA_HyperlinkControlTypeId, UIA_ButtonControlTypeId, UIA_SplitButtonControlTypeId,
+            ].iter().any(|k| k.0 == kind);
+            if holds_tabs || has_no_tabs || name == "ArcWebContents" { continue; }
+            let id = unsafe { child.CachedAutomationId().map(|b| b.to_string()).unwrap_or_default() };
+            queue.push_back((child, depth + 1, id == "TabListScrollViewer"));
         }
     }
-
-    walk(
-        root,
-        &true_cond,
-        cache_req,
-        hwnd,
-        process_name,
-        0,
-        &mut visited,
-        &mut out,
-    );
+    tracing::debug!("{} browser tabs at level {found_at:?}, {visited} parts looked at in {} ms", out.len(), started.elapsed().as_millis());
 
     // Prefer tabs from the currently active space/strip (finite rect) before background spaces
     out.sort_by_key(|(_, has_rect, _)| !*has_rect);

@@ -763,6 +763,19 @@ fn desktop_browser_executable_and_app_ids() {
     }
 }
 
+/// The name of a tab without a page, in the languages Chrome and Edge are mostly used in here.
+pub fn is_empty_tab(title: &str) -> bool {
+    let title = title.trim().to_lowercase();
+    ["new tab", "neuer tab", "neue registerkarte", "nouvel onglet", "nueva pestaña"].iter()
+        .any(|name| title == *name || title.strip_prefix(name).is_some_and(|rest| rest.starts_with(" - ")))
+}
+
+/// The small window of a video that stays on top. It has no tabs and cannot open a page.
+pub fn is_video_window(title: &str) -> bool {
+    let title = title.trim().to_lowercase();
+    ["picture-in-picture", "picture in picture", "bild im bild", "bild-im-bild"].iter().any(|name| title.starts_with(name))
+}
+
 pub fn score_browser_tab_match(tab_title: &str, queries: &[String]) -> usize {
     let title_low = tab_title.trim().to_ascii_lowercase();
     if title_low.is_empty() {

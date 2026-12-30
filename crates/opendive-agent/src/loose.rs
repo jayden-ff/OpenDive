@@ -24,6 +24,10 @@ const ARTICLES: &[&str] = &[
 ];
 const EVERY: &[&str] = &["alle", "alles", "allen", "samtliche", "all", "every", "everything", "of"];
 const SOUND: &[&str] = &["musik", "ton", "sound", "video", "lautstarke", "volume", "music", "laptop", "pc", "computer", "song", "lied", "it", "es"];
+/// These name no page: "close the other tabs", "schließ den letzten Tab".
+const VAGUE: &[&str] = &["other", "others", "last", "first", "second", "next", "left", "right", "old", "open", "new", "anderen", "andere", "restlichen",
+    "letzten", "letzte", "ersten", "erste", "zweiten", "nachsten", "linken", "rechten", "alten", "offenen", "neuen", "chrome", "edge", "browser",
+    "two", "three", "zwei", "drei", "ausser", "except", "but", "und", "and", "nicht", "not"];
 const BROWSERS: &[&str] = &["chrome", "edge", "firefox", "brave", "opera", "browser", "vivaldi", "google chrome", "microsoft edge"];
 
 /// `raw` keeps the spelling, `fold` is what is compared.
@@ -71,7 +75,14 @@ pub(crate) fn action(clause: &str, ended: bool, apps: Option<&AppCatalog>) -> Op
     let words = said(clause);
     let folded: Vec<&str> = words.iter().map(|w| w.fold.as_str()).collect();
     if let Some((object, over)) = object_of_closing(&folded) {
-        return if ended || over { close(object, apps) } else { None };
+        let (tool, mut args) = if ended || over { close(object, apps)? } else { return None };
+        if tool == "close_tab" {
+            // Titles are written with umlauts.
+            let target = args["target"].as_str().unwrap_or("").split(' ')
+                .map(|t| words.iter().flat_map(|w| w.raw.split('-')).find(|raw| fold(raw) == t).unwrap_or(t)).collect::<Vec<_>>().join(" ");
+            args["target"] = json!(target);
+        }
+        return Some((tool, args));
     }
     if let Some((action, over)) = sound(&folded) {
         // "Mach etwas lauter" was already heard without "etwas".
@@ -114,7 +125,9 @@ fn object_of_closing<'a>(words: &'a [&'a str]) -> Option<(&'a [&'a str], bool)> 
 
 fn close(object: &[&str], apps: Option<&AppCatalog>) -> Option<Action> {
     let all = object.iter().any(|w| EVERY.contains(w));
-    let rest: Vec<&str> = object.iter().copied().filter(|w| !EVERY.contains(w) && !ARTICLES.contains(w)).collect();
+    let rest: Vec<&str> = object.iter().copied().filter(|w| !EVERY.contains(w) && !ARTICLES.contains(w))
+        // "YouTube-Tabs"
+        .flat_map(|w| if w.ends_with("-tab") || w.ends_with("-tabs") { w.split('-').collect() } else { vec![w] }).collect();
     let control = |action: &str, title: &str| Some(("window_control", json!({"action": action, "title": title})));
     match rest.as_slice() {
         ["tab"] | ["browser", "tab"] | ["chrome", "tab"] if !all => Some(("hotkey", json!({"keys": if cfg!(target_os = "macos") { "cmd+w" } else { "ctrl+w" }}))),
@@ -125,6 +138,9 @@ fn close(object: &[&str], apps: Option<&AppCatalog>) -> Option<Action> {
         // "Schließ das Programm", "close this app"
         [] if object.iter().any(|w| matches!(*w, "app" | "programm")) => control("close", ""),
         [] => None,
+        // "alle YouTube-Tabs", "the YouTube tab", "every tab with Netflix"
+        [name @ .., "tab" | "tabs"] | ["tab" | "tabs", "mit" | "von" | "with" | "from", name @ ..] if !name.is_empty() && name.len() <= 3 && !name.iter().any(|w| VAGUE.contains(w)) =>
+            Some(("close_tab", json!({"target": name.join(" "), "all": all || rest.contains(&"tabs")}))),
         name if !all => named("close", &name.join(" "), apps),
         _ => None,
     }
@@ -248,10 +264,23 @@ pub(crate) fn closes(args: &Value) -> bool {
 mod tests {
     use super::*;
 
+    #[test]
+    fn closes_the_tabs_of_a_page() {
+        for (text, wanted) in [
+            ("schließ alle YouTube-Tabs", "YouTube true"), ("Okay, mach mal alle YouTube Tabs zu", "YouTube true"),
+            ("close all the YouTube tabs", "YouTube true"), ("close the Netflix tab", "Netflix false"),
+            ("schließ den Tab mit Wikipedia", "Wikipedia false"), ("schließ alle Tabs von Bücher Köln", "Bücher Köln true"),
+            ("close the other tabs", "model"), ("schließ alle Tabs außer YouTube", "model"), ("close the last tab", "model"),
+        ] {
+            assert_eq!(run(text), wanted, "{text}");
+        }
+    }
+
     fn run(text: &str) -> String {
         action(text, true, None).map_or("model".into(), |(tool, args)| match tool {
             "window_control" => format!("{} {}", args["action"].as_str().unwrap(), args["title"].as_str().unwrap()).trim().to_string(),
             "hotkey" => args["keys"].as_str().unwrap().to_string(),
+            "close_tab" => format!("{} {}", args["target"].as_str().unwrap(), args["all"]),
             "system" => format!("{} {}", args["action"].as_str().unwrap(), args["change"]),
             _ => format!("{tool} {}", args["query"].as_str().unwrap_or("?")),
         })

@@ -149,6 +149,7 @@ pub(crate) fn action_label(tool: &str) -> &'static str {
         "open_app" => "Opening app",
         "open_url" => "Opening link",
         "switch_tab" => "Switching tab",
+        "close_tab" => "Closing tab",
         "open_path" => "Opening file or folder",
         "list_apps" => "Finding apps",
         "list_files" => "Listing files",
@@ -196,6 +197,7 @@ pub(crate) fn action_caption(tool: &str, args: &Value) -> String {
         "open_url" => ("Opening", arg("url").split_once("://").map_or(arg("url"), |(_, s)| s)
             .split(['/', '?', '#']).next().unwrap_or("").rsplit('@').next().unwrap_or("").trim_start_matches("www.")),
         "open_app" => ("Opening", arg("app")),
+        "close_tab" => ("Closing", arg("target")),
         "switch_tab" => (
             "Switching to",
             args.get("target")
@@ -926,6 +928,20 @@ impl ToolExecutor {
                     output = format!("{summary} requested. Verify the new desktop state.");
                     settle_ms = 180;
                 }
+            }
+
+            "close_tab" => {
+                let target = args["target"].as_str().unwrap_or("").trim();
+                anyhow::ensure!(!target.is_empty(), "close_tab requires 'target'");
+                let closed = self.close_tabs(target, args["all"] == true, cancel_hub.as_ref()).await?;
+                summary = match closed.as_slice() {
+                    [] => format!("No open tab for {}", short_label(target, 22)),
+                    [one] => format!("Closed {}", short_label(one, 26)),
+                    more => format!("Closed {} {} tabs", more.len(), short_label(target, 22)),
+                };
+                output = summary.clone();
+                need_dom_refresh = true;
+                settle_ms = 24;
             }
 
             "window_control" if args["action"] == "close_all" => {
@@ -3185,6 +3201,45 @@ impl ToolExecutor {
 
     pub fn focus_hwnd(&self, hwnd: isize) -> Result<()> {
         focus_window_by_hwnd(hwnd)
+    }
+
+    /// Closes the tabs whose title fits, in every browser window. Returns their titles.
+    /// Each one is brought to the front first, so that the keys never close another one.
+    async fn close_tabs(&self, target: &str, all: bool, hub: Option<&SteeringHub>) -> Result<Vec<String>> {
+        let (names, _) = self.build_tab_search_candidates(target, None);
+        let mut closed = Vec::new();
+        let mut windows = self.uia.list_windows().await?;
+        windows.retain(|w| opendive_uia::is_browser_process(&w.process_name) && !opendive_uia::is_video_window(&w.title));
+        windows.sort_by_key(|w| !w.is_foreground);
+        for window in windows {
+            loop {
+                if hub.is_some_and(|h| h.is_cancelled()) || closed.len() >= 60 { return Ok(closed); }
+                let tabs = self.uia.list_browser_tabs(window.hwnd).await.unwrap_or_default();
+                let fits = |tab: &&BrowserTab| opendive_uia::score_browser_tab_match(&tab.title, &names) > 0;
+                // The one in front needs no switching.
+                let Some(tab) = tabs.iter().filter(fits).max_by_key(|t| t.is_selected).cloned() else { break };
+                if !tab.is_selected && self.uia.activate_browser_tab(window.hwnd, vec![tab.title.clone()]).await?.is_none() { break; }
+                focus_for_keys(window.hwnd)?;
+                let deadline = Instant::now() + Duration::from_millis(1200);
+                loop {
+                    let front = self.uia.list_browser_tabs(window.hwnd).await.unwrap_or_default().into_iter().find(|t| t.is_selected);
+                    if front.is_some_and(|t| opendive_uia::score_browser_tab_match(&t.title, &names) > 0)
+                        && foreground_window_rect().is_some_and(|w| w.0 == window.hwnd) { break; }
+                    anyhow::ensure!(Instant::now() < deadline, "The tab \"{}\" did not come to the front", tab.title);
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+                send_hotkey(&local_keys("ctrl+w"))?;
+                let deadline = Instant::now() + Duration::from_millis(1500);
+                // The window goes with its last tab.
+                while self.uia.list_browser_tabs(window.hwnd).await.is_ok_and(|now| now.len() >= tabs.len()) {
+                    anyhow::ensure!(Instant::now() < deadline, "The tab \"{}\" did not close, the page may be asking something", tab.title);
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+                closed.push(tab.title);
+                if !all { return Ok(closed); }
+            }
+        }
+        Ok(closed)
     }
 
     /// Searches all open desktop browser windows (Dia/Arc/Chrome/Edge/Brave/Firefox) for an

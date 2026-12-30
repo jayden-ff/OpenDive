@@ -562,6 +562,7 @@ pub fn is_allowed_tool(tool: &str) -> bool {
         tool,
         "open_url"
             | "switch_tab"
+            | "close_tab"
             | "open_app"
             | "list_apps"
             | "open_path"
@@ -623,7 +624,7 @@ pub fn validate_tool_schema(tool: &str, args: &Value) -> Result<(), String> {
                 return Err("open_app requires non-empty 'app'".into());
             }
         }
-        "switch_tab" => {
+        "switch_tab" | "close_tab" => {
             let target = args
                 .get("target")
                 .or_else(|| args.get("query"))
@@ -633,7 +634,7 @@ pub fn validate_tool_schema(tool: &str, args: &Value) -> Result<(), String> {
                 .unwrap_or("")
                 .trim();
             if target.is_empty() {
-                return Err("switch_tab requires non-empty 'target'".into());
+                return Err(format!("{tool} requires non-empty 'target'"));
             }
         }
         "hotkey" => {

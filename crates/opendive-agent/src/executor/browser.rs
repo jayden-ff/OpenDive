@@ -161,7 +161,7 @@ pub(super) fn best_browser_window(windows: Vec<WindowInfo>) -> Option<WindowInfo
         };
         browser && w.hwnd != 0 && !title.is_empty()
             && !title.contains("drag destination") && !title.starts_with("devtools -")
-            && !title.contains("picture-in-picture")
+            && !opendive_uia::is_video_window(&title)
             && (w.is_minimized || (w.rect.width() >= 240 && w.rect.height() >= 160))
     }).max_by_key(|w| (w.is_foreground, !w.is_minimized,
         i64::from(w.rect.width()) * i64::from(w.rect.height())))

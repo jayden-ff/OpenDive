@@ -395,7 +395,7 @@ pub fn can_act_at_once(step: &PlannedStep, snap: Option<&UiSnapshot>) -> bool {
         "click" | "toggle" | "select" | "expand" => (id.is_some() || name.is_some()) && there(snap.find_node(id, name)),
         "type_text" if id.is_some() || name.is_some() => there(snap.find_field(id, name)),
         "type_text" => there(snap.nodes.iter().rfind(|n| n.has_focus && matches!(n.role.as_str(), "edit" | "doc" | "combo"))),
-        "hotkey" | "window_control" | "system" => true,
+        "hotkey" | "window_control" | "system" | "close_tab" => true,
         _ => false,
     }
 }
@@ -410,7 +410,7 @@ pub fn grows_with_the_sentence(step: &PlannedStep) -> bool {
 pub fn step_can_change_window(step: &PlannedStep) -> bool {
     match step.tool.as_str() {
         "open_app" | "open_url" | "open_path" | "focus_window" | "window_control"
-        | "switch_tab" => true,
+        | "switch_tab" | "close_tab" => true,
         "hotkey" | "press" | "key" => {
             let keys = step
                 .args

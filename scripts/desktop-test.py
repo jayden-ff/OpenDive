@@ -33,7 +33,8 @@ class Client:
     def __init__(self, exe):
         self.errors = open(os.path.join(OUT, "stderr.txt"), "w")
         self.process = subprocess.Popen([exe, "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                        stderr=self.errors, text=True, encoding="utf-8")
+                                        stderr=self.errors, text=True, encoding="utf-8",
+                                        env=dict(os.environ, RUST_LOG="warn,opendive_uia=debug"))
         self.last_id = self.shots = 0
         self.request("initialize", {})
 
@@ -82,6 +83,8 @@ class Pages(http.server.BaseHTTPRequestHandler):
         if url.path == "/order":
             ORDERS.append({k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()})
             page = f"<!doctype html><title>Done</title><h1>Request number {4100 + len(ORDERS)}</h1>"
+        elif url.path == "/page":
+            page = f"<!doctype html><title>{urllib.parse.unquote(url.query)}</title><h1>{urllib.parse.unquote(url.query)}</h1>"
         else:
             page = FORM
         self.send_response(200)
@@ -378,6 +381,29 @@ def closing(c):
     assert "is not open" in speak("Mach Paint zu"), windows()
 
 
+def tabs(c):
+    """The open tabs are read in Chrome and Edge, and all of one site are closed at once."""
+    for name, folder in (("chrome", "Google\\Chrome"), ("msedge", "Microsoft\\Edge")):
+        subprocess.run(["taskkill", "/F", "/IM", f"{name}.exe"], capture_output=True)
+        time.sleep(1)
+        exe = next(p for p in (os.path.join(os.environ[v], folder, "Application", f"{name}.exe") for v in ("ProgramFiles", "ProgramFiles(x86)")) if os.path.exists(p))
+        titles = ["Katzen - YouTube", "Wetter morgen", "Musik - YouTube", "Rezepte", "Hunde - YouTube"]
+        subprocess.Popen([exe, "--no-first-run", "--no-default-browser-check", f"--user-data-dir={WORK}\\{name}", "--start-maximized",
+                          *(f"http://127.0.0.1:8123/page?{urllib.parse.quote(t)}" for t in titles)])
+        time.sleep(5)
+        open_tabs = lambda title: re.findall(r"^TABS: (.*)$", c.look(title), re.M)
+        before = open_tabs(f"tabs-{name}")
+        say(*[line for line in read(os.path.join(OUT, "stderr.txt")).splitlines() if "browser tabs" in line][-2:])
+        assert before and all(t in before[0] for t in titles), (name, before)
+        out = speak("Schließ alle YouTube-Tabs")
+        after = open_tabs(f"tabs-{name}-closed")
+        assert after and "YouTube" not in after[0] and "Wetter" in after[0] and "Rezepte" in after[0], (name, after, out)
+        assert "Rezepte" in speak("Schließ den Tab mit Rezepte"), name
+        after = open_tabs(f"tabs-{name}-one")
+        assert "Rezepte" not in after[0] and "Wetter" in after[0], (name, after)
+        subprocess.run(["taskkill", "/F", "/IM", f"{name}.exe"], capture_output=True)
+
+
 def pauses(c):
     """Pauses and remarks in between do not make it wait."""
     out = with_stand_in("Such nach Infos zum Eiffelturm und mach einen Steckbrief | ja und öffne Paint | beide ja | und geh auf Wikipedia und ergänze den Steckbrief")
@@ -502,7 +528,7 @@ def heard_loose(c):
 # Three computers share these. Without a number, one does all of them.
 PARTS = (
     (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web, typed_in_app),
-    (ahead, loose, parts, free_words, pauses, closing, at_once, undone, everyday),
+    (ahead, loose, parts, free_words, pauses, closing, tabs, at_once, undone, everyday),
     (logo, *(heard_web, heard_sum, heard_loose) * 3),  # what is heard differs each time
 )
 

@@ -734,6 +734,8 @@ mod tests {
         assert!(prompt.contains("TABS: [\"WhatsApp\", \"*ACTIVE* (39) lofi music\"]"));
         assert!(crate::score_browser_tab_match("WhatsApp", &["whatsapp".into()]) >= 90);
         assert!(crate::score_browser_tab_match("(39) lofi music", &["lofi music".into()]) >= 70);
+        assert!(crate::is_empty_tab("Neuer Tab") && crate::is_empty_tab("New tab - Memory usage - 40 MB") && !crate::is_empty_tab("New tables"));
+        assert!(crate::is_video_window("Bild im Bild") && !crate::is_video_window("Was ist Bild im Bild?"));
         if cfg!(windows) {
             assert!(crate::is_browser_process("Dia.exe"));
             assert!(!crate::is_browser_process("msedgewebview2.exe"));
