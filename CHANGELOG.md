@@ -15,6 +15,7 @@
 - “What is this?” works while your mouse points at something: Claude now gets its position and what is under it.
 - If the page changes while Claude answers, its steps follow the control it meant instead of using another one.
 - Claude can no longer end a part of a sentence in the middle of a phrase.
+- A task typed into OpenDive's window now starts with Enter. Before, it could open the program while you were still typing, and the rest went there. "Live typing" in the settings brings the early start back.
 - An answer in plain words counts, also when it is not in the format OpenDive asked for.
 
 ## 0.6.0

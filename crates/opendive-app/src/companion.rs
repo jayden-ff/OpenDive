@@ -313,7 +313,8 @@ impl CompanionState {
             active_lens_label: None,
             speech_model: SpeechModel::from_path(&cfg.voice.stt_model_path),
             speech_installed: SpeechModel::from_path(&cfg.voice.stt_model_path).installed_path().is_some(),
-            live_word_steer: true,
+            // Off: an early start brings another window to the front, and the rest of the typing goes there.
+            live_word_steer: false,
             text_session: opendive_voice::next_session(),
             text_steerer: IncrementalWordSteerer::new(stride),
             details: false,
@@ -474,7 +475,8 @@ impl CompanionState {
             active_lens_label: None,
             speech_model: SpeechModel::Cohere2Nano,
             speech_installed: true,
-            live_word_steer: true,
+            // Off: an early start brings another window to the front, and the rest of the typing goes there.
+            live_word_steer: false,
             text_session: opendive_voice::next_session(),
             text_steerer: IncrementalWordSteerer::new(3),
             details: false,
