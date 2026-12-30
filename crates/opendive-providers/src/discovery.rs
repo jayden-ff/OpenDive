@@ -222,6 +222,7 @@ pub fn fallback_models(kind: &ProviderKind) -> Vec<ModelInfo> {
             ModelInfo { id: "gemini-3.5-flash-lite".into(), name: "Gemini 3.5 Flash-Lite".into(), description: "".into(), supported_efforts: effort_none() },
             ModelInfo { id: "gemini-helium".into(), name: "Gemini Helium".into(), description: "".into(), supported_efforts: effort_none() },
             ModelInfo { id: "gemini-3.8-flash".into(), name: "Gemini 3.8 Flash".into(), description: "".into(), supported_efforts: effort_none() },
+            ModelInfo { id: "gemini-4-live".into(), name: "Gemini 4 Live".into(), description: "Keeps one connection open".into(), supported_efforts: effort_none() },
             // Google has no free use for these two.
             ModelInfo { id: "gemini-4-neon".into(), name: "Gemini Neon (paid)".into(), description: "".into(), supported_efforts: effort_none() },
             ModelInfo { id: "gemini-4-carbon".into(), name: "Gemini Carbon (paid)".into(), description: "".into(), supported_efforts: effort_none() },

@@ -625,6 +625,12 @@ pub async fn test_byok_connection(
                 let count = json.get("models").and_then(|d| d.as_array()).map_or(0, |a| a.len());
                 // The list can include models that this key can't use, so ask the selected one.
                 let model = model.trim();
+                if crate::gemini_live::is_live_model(model) {
+                    let asked = Instant::now();
+                    crate::gemini_live::LiveSession::open(byok, model, ReasoningEffort::Low, "").await
+                        .with_context(|| format!("The key works, but {model} could not be reached"))?;
+                    return Ok(format!("Connected · {model} was ready in {}ms", asked.elapsed().as_millis()));
+                }
                 if !model.is_empty() {
                     let asked = Instant::now();
                     let resp = http

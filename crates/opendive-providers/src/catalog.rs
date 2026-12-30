@@ -34,14 +34,15 @@ pub(crate) fn read_list(kind: &ProviderKind, json: &Value) -> Vec<ModelInfo> {
     let mut found: Vec<(String, String, i64)> = list.iter().filter_map(|m| {
         let id = match kind {
             ProviderKind::GeminiByok => {
-                let can = m["supportedGenerationMethods"].as_array()?;
-                if !can.iter().any(|c| c == "generateContent") { return None; }
-                m["name"].as_str()?.trim_start_matches("models/")
+                let can = |what: &str| m["supportedGenerationMethods"].as_array().is_some_and(|all| all.iter().any(|c| c == what));
+                let id = m["name"].as_str()?.trim_start_matches("models/");
+                if !can("generateContent") && !(can("bidiGenerateContent") && crate::gemini_live::is_live_model(id)) { return None; }
+                id
             }
             _ => m["id"].as_str()?,
         };
         let name = m["displayName"].as_str().or(m["display_name"].as_str()).or(m["name"].as_str().filter(|n| !n.starts_with("models/"))).unwrap_or(id);
-        answers_in_text(id).then(|| (id.to_string(), name.to_string(), m["created"].as_i64().unwrap_or(0)))
+        (answers_in_text(id) || crate::gemini_live::is_live_model(id)).then(|| (id.to_string(), name.to_string(), m["created"].as_i64().unwrap_or(0)))
     }).collect();
     let ids: Vec<String> = found.iter().map(|f| f.0.clone()).collect();
     let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
@@ -105,7 +106,7 @@ mod tests {
             {"name": "models/gemini-3.8-live", "supportedGenerationMethods": ["bidiGenerateContent"]},
             {"name": "models/gemini-4-argon", "supportedGenerationMethods": ["generateContent"]},
             {"name": "models/gemini-embedding-2", "supportedGenerationMethods": ["embedContent"]}]});
-        assert_eq!(ids(ProviderKind::GeminiByok, gemini), ["gemini-4-argon", "gemini-3.5-flash-lite"]);
+        assert_eq!(ids(ProviderKind::GeminiByok, gemini), ["gemini-4-argon", "gemini-3.8-live", "gemini-3.5-flash-lite"]);
         let anthropic = json!({"data": [{"id": "claude-opus-5-6", "display_name": "Claude Opus 5.6"}]});
         assert_eq!(read_list(&ProviderKind::AnthropicByok, &anthropic)[0].name, "Claude Opus 5.6");
         assert_eq!(ids(ProviderKind::OpenAiByok, json!({"data": [{"id": "qwen3-vl:8b"}, {"id": "nomic-embed-text"}]})), ["qwen3-vl:8b"]);

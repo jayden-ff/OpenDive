@@ -118,6 +118,7 @@ pub struct ApiAhead {
     session: ByokSession,
     prompt: String,
     task: tokio::task::JoinHandle<Result<TurnResponse>>,
+    live: Arc<Mutex<Option<crate::gemini_live::LiveSession>>>,
 }
 
 impl Drop for ApiAhead {
@@ -138,6 +139,8 @@ pub struct WarmByokClient {
     /// Why another Gemini model took the last turn.
     handover: std::sync::Mutex<Option<String>>,
     gemini_patience: Duration,
+    /// The open connection to a Gemini Live model.
+    live: Mutex<Option<crate::gemini_live::LiveSession>>,
 }
 
 impl Default for WarmByokClient {
@@ -208,6 +211,7 @@ impl WarmByokClient {
             resting: Default::default(),
             handover: Default::default(),
             gemini_patience: GEMINI_PATIENCE,
+            live: Mutex::new(None),
         }
     }
 
@@ -277,9 +281,17 @@ impl WarmByokClient {
         };
         let prompt = req.prompt.clone();
         let (client, kind_, byok, id) = (Arc::clone(self), kind.clone(), byok.clone(), session.session_id.clone());
+        let live = Arc::new(Mutex::new(None));
+        let open = Arc::clone(&live);
         let task = tokio::spawn(async move {
             let started = Instant::now();
             let (raw_text, thoughts) = match kind_ {
+                ProviderKind::GeminiByok if crate::gemini_live::is_live_model(&req.model) => {
+                    // A connection of its own. It becomes the main one if the plan is used.
+                    let (session, reply) = crate::gemini_live::ask(None, &byok, &req, Some(&deltas)).await?;
+                    *open.lock().await = Some(session);
+                    (reply, String::new())
+                }
                 ProviderKind::OpenAiByok => client.send_openai(&byok, &req, &[], &id, Some(&deltas)).await?,
                 ProviderKind::AnthropicByok => client.send_anthropic(&byok, &req, &[], Some(&deltas)).await?,
                 ProviderKind::GeminiByok => client.send_gemini(&byok, &req, &[], Some(&deltas)).await?,
@@ -287,7 +299,7 @@ impl WarmByokClient {
             };
             Ok(TurnResponse { raw_text, thoughts, elapsed_ms: started.elapsed().as_millis() as u64 })
         });
-        ApiAhead { kind: kind.clone(), session, prompt, task }
+        ApiAhead { kind: kind.clone(), session, prompt, task, live }
     }
 
     /// Waits for a plan made ahead. The conversation goes on from it.
@@ -298,6 +310,10 @@ impl WarmByokClient {
             _ = cancelled => return Err(anyhow!("BYOK request cancelled")),
             response = &mut turn.task => response.map_err(|e| anyhow!("planning ahead stopped: {e}"))??,
         };
+        if let Some(open) = turn.live.lock().await.take() {
+            *self.live.lock().await = Some(open);
+            return Ok(response);
+        }
         let mut session = std::mem::take(&mut turn.session);
         session.turns.push((std::mem::take(&mut turn.prompt), response.raw_text.clone()));
         self.sessions.lock().await.insert(turn.kind.clone(), session);
@@ -326,6 +342,18 @@ impl WarmByokClient {
         delta_tx: Option<mpsc::UnboundedSender<TurnDelta>>,
     ) -> Result<TurnResponse> {
         let started = Instant::now();
+        if *kind == ProviderKind::GeminiByok && crate::gemini_live::is_live_model(&req.model) {
+            // Taken out, so a request that is stopped also ends its connection.
+            let last = self.live.lock().await.take();
+            let cancel = self.cancel_notify.notified();
+            let (session, raw_text) = tokio::select! {
+                biased;
+                _ = cancel => return Err(anyhow!("BYOK request cancelled")),
+                reply = crate::gemini_live::ask(last, byok, req, delta_tx.as_ref()) => reply?,
+            };
+            *self.live.lock().await = Some(session);
+            return Ok(TurnResponse { raw_text, thoughts: String::new(), elapsed_ms: started.elapsed().as_millis() as u64 });
+        }
         let (history, session_id) = {
             let mut guard = self.sessions.lock().await;
             let entry = guard.entry(kind.clone()).or_default();

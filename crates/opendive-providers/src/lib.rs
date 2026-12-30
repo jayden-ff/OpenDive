@@ -1,4 +1,5 @@
 pub mod catalog;
+pub mod gemini_live;
 pub mod acp;
 pub mod byok;
 pub mod claude_stream;
