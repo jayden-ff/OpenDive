@@ -1407,7 +1407,7 @@ fn welcome_marker() -> std::path::PathBuf {
 pub fn view(s: &CompanionState, cx: &mut Cx<CompanionState>) -> El {
     let k = companion_kit();
 
-    let layout = layout::Layout::new(cx.window_size());
+    let mut layout = layout::Layout::new(cx.window_size());
     let root = col().w_full().h_full();
     let insets = cx.chrome_insets();
     let leading = if layout.compact || s.setup_page.is_some() { insets.leading } else { 0. };
@@ -1428,9 +1428,11 @@ pub fn view(s: &CompanionState, cx: &mut Cx<CompanionState>) -> El {
     }
     if s.update_ready() {
         content = content.child(shell::update_notice(s, &k, layout.stack));
+        layout = layout.under(62.);
     }
     if let Some(banner) = welcome::speech_model_banner(s, &k) {
         content = content.child(banner);
+        layout = layout.under(66.);
     }
     // Keep the notification out of layout and above a docked command bar.
     let mut notice = s.cli_starting().then(|| welcome::startup_notice(&s.cfg_snapshot.provider, cx.window_size()));
@@ -1892,9 +1894,10 @@ pub fn render_headless_snap(out_path: &str, tab: ActiveTab, screen: &str) -> any
             state.model_edit = TextEdit::new("gpt-6-luna");
             state.cfg_snapshot.set_ultra_fast_mode(true);
         }
-        "update" => {
+        "update" | "update-small" => {
             state.runs.clear();
             state.preview_update = true;
+            if screen == "update-small" { state.speech_installed = false; }
         }
         "listening" => {
             state.runs.clear();
