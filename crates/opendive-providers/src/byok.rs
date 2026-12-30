@@ -439,12 +439,12 @@ impl WarmByokClient {
         if is_openai_reasoning_model(&req.model) {
             body["reasoning_effort"] = json!(openai_reasoning_effort(&req.model, req.effort));
             if req.effort == ReasoningEffort::None {
-                body["max_completion_tokens"] = json!(byok_max_output_tokens(&req.prompt));
+                body["max_completion_tokens"] = json!(MAX_OUTPUT_TOKENS);
             }
         } else {
             body["temperature"] = json!(0.1);
             if req.effort == ReasoningEffort::None {
-                body["max_tokens"] = json!(byok_max_output_tokens(&req.prompt));
+                body["max_tokens"] = json!(MAX_OUTPUT_TOKENS);
             }
         }
 
@@ -506,7 +506,7 @@ impl WarmByokClient {
 
         // Mark system prompt with Anthropic ephemeral prompt caching for ~90% TTFT/token savings!
         let max_tok = if req.effort == ReasoningEffort::None {
-            byok_max_output_tokens(&req.prompt)
+            MAX_OUTPUT_TOKENS
         } else {
             4096
         };
@@ -594,7 +594,7 @@ impl WarmByokClient {
                 body["generationConfig"]["responseMimeType"] = json!("application/json");
                 // Newer models may still think a little, which counts as output.
                 if !takes_thinking_level(&model) {
-                    body["generationConfig"]["maxOutputTokens"] = json!(byok_max_output_tokens(&req.prompt));
+                    body["generationConfig"]["maxOutputTokens"] = json!(MAX_OUTPUT_TOKENS);
                 }
             }
             let url = format!("{base}/v1beta/models/{model}:streamGenerateContent?alt=sse");
@@ -948,25 +948,15 @@ fn is_openai_reasoning_model(model: &str) -> bool {
         || m.starts_with("gpt-6")
 }
 
-fn byok_max_output_tokens(prompt: &str) -> u32 {
-    let low = prompt.to_ascii_lowercase();
-    if low.contains("draw_strokes")
-        || low.contains("mspaint")
-        || low.contains("blender")
-        || low.contains("excalidraw")
-        || low.contains("essay")
-        || low.contains("story")
-    {
-        2048
-    } else {
-        512
-    }
-}
+/// Enough for a whole whiteboard or a long text. It only keeps a model from going on forever.
+const MAX_OUTPUT_TOKENS: u32 = 4096;
 
 fn openai_reasoning_effort(model: &str, effort: ReasoningEffort) -> &'static str {
     if effort == ReasoningEffort::None {
         let m = model.trim().to_ascii_lowercase();
-        if m.starts_with("o1") || m.starts_with("o3") || m.starts_with("o4") {
+        // GPT-5, GPT-6 Sol and GPT-6 Luna can go without thinking. The later ones refuse the request.
+        let can_skip = m.starts_with("gpt-5") || m.starts_with("gpt-6-sol") || m.starts_with("gpt-6-luna");
+        if !can_skip {
             return "low";
         }
     }

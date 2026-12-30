@@ -1026,6 +1026,28 @@ impl CompanionState {
         });
     }
 
+    /// Replaces the built-in list with the models the chosen API offers right now.
+    fn load_api_models(&mut self) {
+        let (Some(deps), Some(handle)) = (self.deps.clone(), self.app_handle.clone()) else { return };
+        let kind = self.cfg_snapshot.provider.clone();
+        if !kind.is_byok() { return; }
+        let byok = self.cfg_snapshot.api().clone();
+        deps.runtime.spawn(async move {
+            match opendive_providers::catalog::list_models(&kind, &byok).await {
+                Ok(models) => handle.update(move |s, _| s.show_api_models(kind, models)),
+                Err(e) => tracing::info!("The model list of {kind:?} could not be read: {e:#}"),
+            }
+        });
+    }
+
+    fn show_api_models(&mut self, kind: ProviderKind, models: Vec<ModelInfo>) {
+        let Some(shown) = self.providers.iter_mut().find(|p| p.kind == kind) else { return };
+        // The presets come first if they still exist, because they suit OpenDive.
+        let (mut list, rest): (Vec<_>, Vec<_>) = models.into_iter().partition(|m| fallback_models(&kind).iter().any(|f| f.id == m.id));
+        list.extend(rest);
+        shown.models = list;
+    }
+
     fn test_current_byok(&mut self) {
         let (Some(deps), Some(handle)) = (self.deps.clone(), self.app_handle.clone()) else { return };
         if self.byok_testing { return; }
@@ -1042,6 +1064,7 @@ impl CompanionState {
                 match res {
                     Ok(msg) => {
                         s.byok_test_status = Some((true, msg.clone()));
+                        s.load_api_models();
                         s.toast = Some(msg);
                     }
                     Err(e) => {
@@ -1277,6 +1300,7 @@ impl CompanionState {
                 s.set_providers(list);
                 s.connection_note = None;
                 s.discovering_providers = false;
+                s.load_api_models();
                 if live {
                     s.toast = Some("Discovered live subscription models".into());
                 }
