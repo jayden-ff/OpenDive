@@ -915,3 +915,84 @@ async fn a_misheard_beginning_does_not_end_the_sentence() {
         assert_eq!(done, 2, "both parts must run once: {}", out.summary);
     }
 }
+
+/// A long session as it really happened: a drawing that fails, "try again", then something else, then a
+/// question about the result. Only the newest request counts, and the older ones never come back.
+#[cfg_attr(target_os = "linux", ignore = "Needs isolated display and session bus")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_long_session_leaves_old_tasks_behind() {
+    let _guard = desktop_guard().await;
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let prompts = Arc::new(parking_lot::Mutex::new(Vec::<String>::new()));
+    let seen = Arc::clone(&prompts);
+    let server = tokio::spawn(async move {
+        while let Ok((sock, _)) = listener.accept().await {
+            let mut reader = BufReader::new(sock);
+            let body: serde_json::Value = serde_json::from_str(&read_http_request(&mut reader).await).unwrap_or_default();
+            let message = body["messages"].as_array().and_then(|m| m.last()).cloned().unwrap_or_default();
+            let prompt = message["content"].as_str().or(message["content"][0]["text"].as_str()).unwrap_or("").to_string();
+            let goal = prompt.lines().find(|l| l.starts_with("USER GOAL: ") || l.starts_with("GOAL: ")).unwrap_or("").to_lowercase();
+            seen.lock().push(prompt);
+            let content = if goal.contains("heart") {
+                json!({"steps": [{"tool": "wait", "args": {"wait_for": "IMPOSSIBLE_TEST_MARKER", "ms": 20000}}]})
+            } else if goal.contains("complex") {
+                json!({"done": "Wrote y = x*sin(x)."})
+            } else {
+                json!({"done": "It has a zero at 0."})
+            };
+            let body = json!({"choices": [{"message": {"content": content.to_string()}}]}).to_string();
+            let mut sock = reader.into_inner();
+            let _ = sock.write_all(format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            ).as_bytes()).await;
+        }
+    });
+    let hub = SteeringHub::new();
+    let traces = TraceStore::new();
+    let mut trace_rx = traces.subscribe();
+    let providers = ProviderEngine::new();
+    let harness = AgentHarness::new(providers.clone(), ToolExecutor::new(shared_uia(), None, AppCatalog::new_indexed()), traces.clone(), hub.clone());
+    let mut cfg = AppConfig::default();
+    cfg.provider = ProviderKind::OpenAiByok;
+    cfg.model = "long-session".into();
+    cfg.byok.openai_base_url = format!("http://{addr}");
+    cfg.byok.openai_api_key = "test-key".into();
+    cfg.animate_cursor = false;
+    cfg.network_health_monitoring = false;
+    providers.for_account(cfg.account_id(&cfg.provider)).mark_ready(
+        &cfg.provider, cfg.api(), &cfg.model, cfg.reasoning_effort, cfg.codex_fast_enabled(), 60);
+    let say = |n: u64, text: &str| SteerEvent::voice_final(text, text.split_whitespace().count()).in_session(77).in_utterance(n);
+    let next = [say(2, "Mm, that didn't work. Try again."), say(3, "Write down a complex equation")];
+    let steer = hub.clone();
+    tokio::spawn(async move {
+        let mut next = next.into_iter();
+        while let Ok((_, ev)) = trace_rx.recv().await {
+            if ev.title == "Tool: wait" {
+                let Some(event) = next.next() else { break };
+                steer.send(event);
+            }
+        }
+    });
+    let mut rx = hub.subscribe();
+    let out = tokio::time::timeout(Duration::from_secs(40), harness.run_with_events(
+        say(1, "Draw me an equation that looks like a heart"), cfg.clone(), None, None, &mut rx)).await.expect("hangs").unwrap();
+    assert!(out.success && out.summary.contains("x*sin(x)"), "{}", out.summary);
+    let run = traces.get_run(&out.run_id).unwrap();
+    assert!(!run.events.iter().any(|e| e.title == "Resuming task"), "an old task came back");
+    {
+        let prompts = prompts.lock();
+        assert!(prompts.len() >= 3, "{prompts:#?}");
+        assert!(prompts[1].contains("GOAL: ") && prompts[1].contains("looks like a heart") && prompts[1].contains("Try again"), "{}", prompts[1]);
+        assert!(prompts[2].contains("USER GOAL: Write down a complex equation"), "{}", prompts[2]);
+        assert!(prompts[2].contains("looks like a heart") && prompts[2].contains("NOT FINISHED"), "{}", prompts[2]);
+    }
+    let out = harness.run_with_events(say(4, "Now analyse that equation for me"), cfg, None, Some(&out), &mut rx).await.unwrap();
+    assert!(out.success, "{}", out.summary);
+    let last = prompts.lock().last().cloned().unwrap();
+    assert!(last.contains("GOAL: Now analyse"), "{last}");
+    assert!(prompts.lock().iter().any(|p| p.contains("USER GOAL: Now analyse") && p.contains("Wrote y = x*sin(x).")), "it must know which equation");
+    assert_eq!(out.history.len(), 3, "each request counts once");
+    server.abort();
+}

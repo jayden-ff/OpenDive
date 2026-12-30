@@ -780,7 +780,8 @@ impl AgentHarness {
         // What the words themselves have done so far, before any model took over.
         let mut chain_done: Vec<crate::chain::Step> = Vec::new();
         let mut chain_log: Vec<String> = Vec::new();
-        let actions_before = total_actions_count;
+        let mut actions_before = total_actions_count;
+        let mut streamed_before = 0;
         // A plan that was made while the user was still speaking.
         let mut foreseen: Option<ReadyPlan> = None;
         let mut offline_attempts = 0u8;
@@ -877,13 +878,20 @@ impl AgentHarness {
                         } else if final_success {
                             prior_history.push(SessionTurn { goal: input.text.clone(), summary: final_summary.clone() });
                             total_history_turns += 1;
-                            self.executor.memory.append_session_turn(&input.text, &final_summary);
                             log("Interruption completed", &final_summary);
                             self.live_status.write().publish_reply(&final_summary);
                         } else {
                             log("Discarded current task", &input.text);
+                            remember_unfinished(&mut prior_history, &mut total_history_turns, &input.text, &recent_actions);
                         }
                         let mut next_restore = None;
+                        // Someone who asks for something new has moved on. Only a remark in between, or words
+                        // such as "and then go on", lead back to the interrupted task.
+                        if !silent && !agenda::goes_back_after(&input.text) {
+                            for old in pending.drain(..) {
+                                log("Left interrupted task", &old.input.text);
+                            }
+                        }
                         while let Some(old) = pending.pop() {
                             if agenda::retires_game(&old.input.text, &input.text) {
                                 log("Retired stopped game", &old.input.text);
@@ -921,9 +929,14 @@ impl AgentHarness {
                             }
                             break;
                         };
+                        if final_success && !silent {
+                            self.executor.memory.append_session_turn(&input.text, &final_summary);
+                        }
                         restore = Some(old);
                     }
                     Change::Interrupt(next) => {
+                        // What "it" and "try again" refer to, even though it never finished.
+                        remember_unfinished(&mut prior_history, &mut total_history_turns, &input.text, &recent_actions);
                         // D4.2: Never stash a destructive, completed, closed-app, or stale task onto the paused stack!
                         if agenda::clears_pending_on_replace(&next.text) {
                             for old in pending.drain(..) {
@@ -965,6 +978,9 @@ impl AgentHarness {
                         log("Replaced task", &input.text);
                         let is_consecutive_scroll = crate::local::is_scroll_command(&input.text)
                             && crate::local::is_scroll_command(&next.text);
+                        if !is_consecutive_scroll {
+                            remember_unfinished(&mut prior_history, &mut total_history_turns, &input.text, &recent_actions);
+                        }
                         if !is_consecutive_scroll {
                             if agenda::clears_pending_on_replace(&next.text) {
                                 for old in pending.drain(..) {
@@ -1047,6 +1063,16 @@ impl AgentHarness {
                     log("New active task", &input.text);
                     scouted.clear();
                     gave_up_at = None;
+                    foreseen = None;
+                    // The new task may run without a model and starts with the quick one, like any other.
+                    chain_done.clear();
+                    chain_log.clear();
+                    actions_before = total_actions_count;
+                    streamed_before = streamed_actions_count;
+                    if picked.is_some() {
+                        picked = Some(0);
+                        cfg.pick_model(0);
+                    }
                     round = 0;
                     task_actions_taken = 0;
                     non_nav_actions_executed = 0;
@@ -1245,12 +1271,12 @@ impl AgentHarness {
             // Also after the model was asked about words that were misheard at first and corrected since,
             // as long as nothing but this sentence has acted.
             let by_voice = matches!(input.source, SteerSource::VoiceFinal | SteerSource::VoicePartial);
-            let only_chain = streamed_actions_count == 0 && total_actions_count == actions_before + chain_done.len();
+            let only_chain = streamed_actions_count == streamed_before && total_actions_count == actions_before + chain_done.len();
             let starts = (round == 1 || by_voice) && only_chain && chain_done.is_empty() && last_action_report.is_empty()
                 && crate::chain::begins(&input.text, input.is_final, Some(&self.executor.apps));
             let resumes = by_voice && only_chain
                 && crate::chain::resumes(&input.text, input.is_final, &chain_done, Some(&self.executor.apps));
-            if (starts || resumes) && pinned_hwnd.is_none() && pending.is_empty() && !cfg.controller_observation_mode
+            if (starts || resumes) && pinned_hwnd.is_none() && !cfg.controller_observation_mode
             {
                 let before_end = !input.is_final;
                 if !model_ready && !crate::chain::is_complete(&input.text) {
@@ -1296,6 +1322,10 @@ impl AgentHarness {
                         };
                         self.traces.push_event(&run_id, TraceEvent::new(step, TraceEventKind::RunCompleted,
                             "Done", &final_summary).with_duration(started.elapsed().as_millis() as u64));
+                        if !pending.is_empty() {
+                            transition = Some(Change::Finished);
+                            continue 'planning;
+                        }
                         break 'planning;
                     }
                     ChainEnd::Planner => {
@@ -2737,7 +2767,7 @@ impl AgentHarness {
                 turn_prompt.push_str("[LOCATE] Point out the requested file, control or text with annotate_screen. Use a visible UIA id, or inspect a screenshot and box the exact region if needed. Do not open or activate the target unless asked. If ambiguous, ask which one. Never claim to have highlighted an unseen target.\n");
             }
             if !pending.is_empty() {
-                turn_prompt.push_str("[TASK STACK] Work only on the active goal. Earlier tasks are paused. Return done for this goal only and the runtime will resume them.\n");
+                turn_prompt.push_str("[ACTIVE GOAL ONLY] The user interrupted an earlier task with this goal. Do not go on with the earlier one. Return done for this goal alone.\n");
             }
             if needs_session && !strong_plan.is_empty() {
                 turn_prompt.push_str(&format!("[PLAN FROM A STRONGER MODEL]: {strong_plan}\n"));
@@ -6008,11 +6038,15 @@ impl AgentHarness {
             && !final_summary.trim().is_empty()
             && !is_placeholder_done(&final_summary)
         {
-            history.push(SessionTurn {
-                goal: input.text.clone(),
-                summary: final_summary.clone(),
-            });
-            total_history_turns += 1;
+            match history.last_mut().filter(|last| last.goal == input.text) {
+                // Said again, or already noted when the task before it was dropped.
+                Some(last) if final_success => last.summary = final_summary.clone(),
+                Some(_) => {}
+                None => {
+                    history.push(SessionTurn { goal: input.text.clone(), summary: final_summary.clone() });
+                    total_history_turns += 1;
+                }
+            }
             if history.len() > 14 {
                 let drop_n = history.len() - 14;
                 history.drain(0..drop_n);
@@ -7157,6 +7191,21 @@ fn build_precompaction_input(
     Some(out)
 }
 
+/// Keeps a task that was interrupted, replaced or dropped, so that later words can refer to it, without
+/// leaving it open.
+fn remember_unfinished(history: &mut Vec<SessionTurn>, total: &mut usize, goal: &str, actions: &[String]) {
+    if goal.trim().is_empty() { return; }
+    let done: Vec<String> = actions.iter().rev().take(3).rev().map(|a| a.chars().take(160).collect()).collect();
+    let done = if done.is_empty() { "nothing".to_string() } else { done.join("; ") };
+    history.push(SessionTurn {
+        goal: goal.trim().to_string(),
+        summary: format!("NOT FINISHED, the user moved on. Closed, do not continue it. Done until then: {done}"),
+    });
+    *total += 1;
+}
+
+const EARLIER: &str = "[EARLIER REQUESTS IN THIS SESSION, all closed. They only explain words like \"it\", \"that\" or \"try again\", which mean the LAST one that fits. Never continue, finish or repeat an earlier request unless the current goal asks for it. A goal that asks for something else or new gets different content than before.]\n";
+
 /// Formats session memory for Turn 1 or after a context rollover.
 /// When a watermarked `CompactedMemory` is present, emits the dense pre-compacted summary
 /// PLUS ONLY the verbatim delta turns & actions executed after the compaction watermark
@@ -7173,7 +7222,7 @@ fn format_session_memory_block(
     if let Some(comp) = compacted {
         if !comp.summary.trim().is_empty() {
             out.push_str(&format!(
-                "[PRE-COMPACTED SESSION SUMMARY (through turn {})]:\n{}\n",
+                "{EARLIER}[PRE-COMPACTED SESSION SUMMARY (through turn {})]:\n{}\n",
                 comp.covered_turns,
                 comp.summary.trim()
             ));
@@ -7209,7 +7258,7 @@ fn format_session_memory_block(
     }
 
     if !prior_history.is_empty() {
-        out.push_str("[PRIOR TURNS IN THIS SESSION]:\n");
+        out.push_str(EARLIER);
         for (i, h) in prior_history.iter().rev().take(6).rev().enumerate() {
             out.push_str(&format!(
                 "{}. User: \"{}\" -> {}\n",
@@ -7220,7 +7269,7 @@ fn format_session_memory_block(
         }
     }
     if include_recent_actions && !recent_actions.is_empty() {
-        out.push_str("[RECENT ACTIONS CARRIED OVER]:\n");
+        out.push_str("[RECENT ACTIONS, already done]:\n");
         for act in recent_actions.iter().rev().take(6).rev() {
             out.push_str(&format!("- {}\n", act));
         }

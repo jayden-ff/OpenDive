@@ -1,5 +1,5 @@
 use anyhow::{anyhow, Context, Result};
-use chrono::{Local, NaiveDateTime, TimeZone};
+use chrono::Local;
 use serde::{Deserialize, Serialize};
 use std::fs::{self, OpenOptions};
 use std::io::Write;
@@ -509,34 +509,7 @@ impl MemoryStore {
             out.push('\n');
         }
 
-        if let Ok(log) = fs::read_to_string(self.root.join("session-log.md")) {
-            let mut recent_turns: Vec<String> = log
-                .lines()
-                .rev()
-                .filter(|l| l.starts_with("- ["))
-                .filter_map(|line| {
-                    let age_secs = parse_session_log_age_secs(line, now)?;
-                    if age_secs > 30 * 60 {
-                        return None;
-                    }
-                    let rest = line.split_once("] ").map(|(_, r)| r).unwrap_or(line);
-                    let compact: String = rest
-                        .replace("**Goal**: ", "")
-                        .replace(" | **Result**: ", " -> ")
-                        .chars()
-                        .take(120)
-                        .collect();
-                    Some(format!("- [{}] {}", format_relative_age(age_secs), compact))
-                })
-                .take(5)
-                .collect();
-            recent_turns.reverse();
-            if !recent_turns.is_empty() {
-                out.push_str("[RECENT SESSION MEMORY (last 30m)]:\n");
-                out.push_str(&recent_turns.join("\n"));
-                out.push('\n');
-            }
-        }
+        // What was asked before is left out: in a session it is in the history, and a new session starts afresh.
 
         if out.chars().count() > max_chars {
             out.chars().take(max_chars).collect()
@@ -674,14 +647,6 @@ fn format_relative_age(secs: i64) -> String {
     }
 }
 
-fn parse_session_log_age_secs(line: &str, now_epoch: i64) -> Option<i64> {
-    let inner = line.strip_prefix("- [")?;
-    let (stamp, _) = inner.split_once(']')?;
-    let naive = NaiveDateTime::parse_from_str(stamp.trim(), "%Y-%m-%d %H:%M:%S").ok()?;
-    let dt = Local.from_local_datetime(&naive).single()?;
-    Some(now_epoch.saturating_sub(dt.timestamp()))
-}
-
 fn sanitize_slug(raw: &str) -> String {
     let slug: String = raw
         .chars()
@@ -816,7 +781,7 @@ mod tests {
         assert!(ctx.contains("Active Task"));
         assert!(ctx.contains("Message for Ahmad"));
         assert!(ctx.contains("8 PM sharp"));
-        assert!(ctx.contains("Open Gmail -> Summarized 4 emails"));
+        assert!(!ctx.contains("Open Gmail"), "earlier requests must not come back in a new session");
 
         // Verify recent-tabs working memory remembers URL -> non-brand tab titles!
         store.record_visit(

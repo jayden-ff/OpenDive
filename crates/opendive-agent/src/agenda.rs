@@ -109,6 +109,27 @@ pub(crate) fn is_ephemeral_paused_goal(goal: &str) -> bool {
     .any(|p| low == p.trim() || low.starts_with(p) || low.contains(p))
 }
 
+/// Whether the interrupted task goes on once `detour` is done: after a remark or a quick setting in
+/// between, or when the words say so. Anything else means that the user has moved on.
+pub(crate) fn goes_back_after(detour: &str) -> bool {
+    let words: Vec<String> = detour.split_whitespace().map(crate::chain::word).filter(|w| !w.is_empty()).collect();
+    let text = format!(" {} ", words.join(" "));
+    if ["go on", "keep going", "carry on", "continue", "resume", "go back to what you", "zwischendurch", "nebenbei", "in the meantime", "meanwhile",
+        "mach weiter", "danach weiter", "dann weiter", "mach dann weiter", "weitermachen"].iter().any(|p| text.contains(&format!(" {p} ")))
+        || matches!(words.first().map(String::as_str), Some("also" | "auserdem" | "ausserdem"))
+    {
+        return true;
+    }
+    let only_a_setting = |(tool, args): (&str, serde_json::Value)| match tool {
+        "answer" => true,
+        "system" => args["action"] != "lock",
+        "hotkey" => args["keys"].as_str().is_some_and(|k| k.starts_with("volume") || k.starts_with("media")),
+        _ => false,
+    };
+    crate::loose::action(detour, true, None).or_else(|| crate::everyday::action(detour)).is_some_and(only_a_setting)
+        || matches!(crate::local::launch(detour), Some(("hotkey", args)) if args["keys"].as_str().is_some_and(|k| k.starts_with("volume") || k.starts_with("media")))
+}
+
 /// True when a replacement command explicitly pivots away from the prior workflow
 /// so any older paused tasks on the stack should also be retired instead of resurrecting later.
 pub(crate) fn clears_pending_on_replace(raw_text: &str) -> bool {
@@ -260,6 +281,14 @@ fn german_follow_up(raw_text: &str) -> bool {
     let words = german_core(raw_text);
     let Some(first) = words.first() else { return true };
     if ["und", "dann", "danach", "aber", "oder", "sondern", "ausserdem", "auserdem", "sowie", "damit", "dazu"].contains(&first.as_str()) {
+        return true;
+    }
+    // "Hat nicht geklappt, versuch's nochmal"
+    let text = format!(" {} ", words.join(" "));
+    if ["nochmal", "noch mal", "noch einmal", "nicht geklappt", "nicht funktioniert", "funktioniert nicht", "klappt nicht", "geht nicht",
+        "das ist falsch", "das war falsch", "stimmt nicht"].iter().any(|p| text.contains(&format!(" {p} ")))
+        && !["offne", "such", "suche", "spiel", "spiele"].iter().any(|v| text.contains(&format!(" {v} ")))
+    {
         return true;
     }
     // A short remark without a verb asks for nothing new.
@@ -682,6 +711,15 @@ fn is_dependent_continuation(active_text: &str, raw_incoming: &str, normalized_i
         "put it back",
         "undo that",
         "i want to win",
+        "try again",
+        "try it again",
+        "do it again",
+        "one more time",
+        "didn't work",
+        "did not work",
+        "doesn't work",
+        "that's wrong",
+        "that is wrong",
     ]
     .iter()
     .any(|p| normalized_incoming.starts_with(p) || normalized_incoming.contains(p))
@@ -1087,6 +1125,26 @@ mod tests {
         SteerEvent::voice_final(s, s.split_whitespace().count())
             .in_session(8)
             .in_utterance(id)
+    }
+
+    #[test]
+    fn only_remarks_in_between_lead_back_to_the_interrupted_task() {
+        for text in ["Mach mal lauter", "pause the music", "Wie spät ist es?", "Check the second item, then go on", "Zeig mir kurz das Wetter und mach dann weiter"] {
+            assert!(goes_back_after(text), "{text}");
+        }
+        for text in ["Write down a complex equation", "Okay egal, mach irgendeine komplexe Funktion", "Remove that equation", "Öffne den Rechner",
+            "Close the calculator and the arithmetic game.", "Now do an analysis on that equation in Excalidraw"] {
+            assert!(!goes_back_after(text), "{text}");
+        }
+    }
+
+    #[test]
+    fn another_try_belongs_to_the_task_at_hand() {
+        let active = voice(1, "Draw me an equation that looks like a heart");
+        for text in ["Mm, that didn't work. Try again.", "Hat nicht geklappt, versuch es nochmal", "Das ist falsch"] {
+            assert!(route(&active, &voice(2, text)).is_none(), "{text}");
+        }
+        assert!(matches!(route(&active, &voice(2, "Write down a complex equation")), Some(Change::Interrupt(_) | Change::Replace(_))));
     }
 
     #[cfg(target_os = "linux")]

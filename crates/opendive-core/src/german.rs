@@ -120,6 +120,10 @@ const TARGETS: &[(&str, &[&str])] = &[
     ("instagram", &["instagram"]),
     ("netflix", &["netflix"]),
     ("chatgpt", &["chatgpt", "chat gpt"]),
+    ("geogebra", &["geogebra", "geo gebra"]),
+    ("excalidraw", &["excalidraw", "excali draw"]),
+    ("desmos", &["desmos"]),
+    ("zetamac", &["zetamac", "zeta mac"]),
 ];
 
 /// Openings that decide how the rest of the sentence relates to the running task. Longer ones first.

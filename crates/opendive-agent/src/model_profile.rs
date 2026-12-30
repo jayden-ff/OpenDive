@@ -104,7 +104,7 @@ pub fn demand(goal: &str) -> usize {
     // People say a lot of small words. A long sentence alone is no harder.
     const LONG: usize = 45;
     const DEMANDING: &[&str] = &[
-        "vergleich", "zusammenfass", "analys", "auswert", "tabelle", "excel", "sortier", "organisier", "recherchier", "zeichn",
+        "vergleich", "zusammenfass", "analys", "auswert", "tabelle", "excel", "sortier", "organisier", "recherchier", "zeichn", "kurvendisk", "herleit", "beweis",
         "compar", "summar", "analyz", "spreadsheet", "organiz", "organis", "research", "draw",
     ];
     const CREATING: &[&str] = &[

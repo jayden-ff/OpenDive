@@ -112,8 +112,11 @@ fn known_site_url(name: &str) -> Option<&'static str> {
         "gemini" => Some("https://gemini.google.com/"),
         "github" | "git hub" => Some("https://github.com/"),
         "google" => Some("https://www.google.com/"),
-        "excalidraw" | "xcalidraw" | "xkly draw" | "x carry draw" | "x-carry draw"
+        "excalidraw" | "xcalidraw" | "excalibur" | "xcalid" | "excalid" | "xkly draw" | "x carry draw" | "x-carry draw"
         | "excaliber draw" | "excalibur draw" => Some("https://excalidraw.com/"),
+        "geogebra" | "geo gebra" => Some("https://www.geogebra.org/calculator"),
+        "desmos" => Some("https://www.desmos.com/calculator"),
+        "zetamac" | "zeta mac" => Some("https://arithmetic.zetamac.com/"),
         "figma" => Some("https://www.figma.com/"),
         "krea" | "krea ai" => Some("https://www.krea.ai/"),
         "reddit" => Some("https://www.reddit.com/"),
@@ -418,6 +421,7 @@ pub fn launch_with_catalog_state(
         | "excaliber draw" | "excalibur draw" => {
             Some(("open_url", json!({"url":"https://excalidraw.com/"})))
         }
+        "geogebra" | "geo gebra" | "desmos" | "zetamac" | "zeta mac" => known_site_url(name).map(|url| ("open_url", json!({"url": url}))),
         "figma" => Some(("open_url", json!({"url":"https://www.figma.com/"}))),
         "krea" | "krea ai" => Some(("open_url", json!({"url":"https://www.krea.ai/"}))),
         "reddit" => Some(("open_url", json!({"url":"https://www.reddit.com/"}))),
@@ -488,6 +492,8 @@ pub fn launch_with_catalog_state(
                 && !name.contains('.')
                 && !name.starts_with("my ")
                 && !name.starts_with("the ")
+                // "Start the game" means the one on the screen, not the "Game Bar".
+                && !matches!(name, "game" | "games" | "spiel" | "spiele" | "round" | "runde" | "test" | "quiz" | "video" | "music" | "musik" | "again" | "over")
             {
                 if let Some(catalog) = apps {
                     if let Some(best) = catalog.search(Some(name), 1).into_iter().next() {

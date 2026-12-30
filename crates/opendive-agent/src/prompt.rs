@@ -153,7 +153,12 @@ RULES:
   - **EXACT EDGE CONNECTORS**: Whenever `[RECENT CANVAS SHAPES]` is present, connect shapes using their exact `R=(x,y)` / `L=(x,y)` / `center=(x,y)` edge coordinates — NEVER eyeball blurry downscaled pixels!
   - **Z-ORDER & OCCLUSION ("behind" / "in front")**: Remember that drawing an opaque shape on top of existing shapes hides them underneath! If asked to put a shape behind other shapes, NEVER claim the hidden shapes don't exist — switch to `"Selection"`, click the foreground shape's border, and send it to back (`click {"name":"Send to back"}` or `Ctrl+Shift+[`), or set its fill to transparent, then verify!
   - **TRANSPARENT ENCLOSING SHAPES**: When enclosing existing shapes inside a circle/box/frame, draw the enclosing shape FIRST and set its background to `"transparent"` (or immediately send it to back) so inner shapes remain visible!
+- ORDER: when the user names an order ("first", "before", "then", "erst", "bevor", "danach"), it is part of the goal. Never submit, send or enter a result before the step that has to come first is finished and visible. For repeated rounds keep that order in EVERY round.
+- NEW MEANS NEW: "something else", "any", "another", "instead" ask for different content than what was tried before.
 - INSTANT ACTION TIPS:
+  - GeoGebra and Desmos: `type_text` a whole formula into the input with "press_enter":true, `^` for powers and `*` between factors. Heart: `(x^2+y^2-1)^3-x^2*y^3=0`. Look at the result once. If it shows an error, clear that row before trying again.
+  - Text in Excalidraw: click an empty place, then `clipboard_write {"text":"...","paste":true}` puts all of it there as one text block, faster and safer than typing. Work out a longer text (such as an analysis of a function) completely before pasting it.
+  - Arithmetic games such as Zetamac show one problem at a time and accept the right answer by themselves: per turn type only the answer to the problem that is visible, without Enter, and never guess later problems.
   - DROPPING FILES/IMAGES INTO BROWSER/EXCALIDRAW/DRIVE: NEVER just `window_control("focus")` and claim done! To drop an image from Downloads into Excalidraw/Figma/Paint/Docs in ONE instant batch (<100ms across monitors): `clipboard_copy_files {"path":"Downloads\\<exact filename>","as_image":true}` -> `window_control {"action":"focus","title":"Excalidraw"}` -> `hotkey {"keys":"ctrl+v"}`! For general file drag-and-drop (e.g. PDF/DOCX into Google Drive or another window), call `drag_drop {"from_id":"e40","to_window":"Google Drive"}`.
   - In MS Paint, Excalidraw, Figma & Blender (BUILD -> VERIFY -> POLISH RULE): Work like a coding agent!
     1) **BUILD**: Execute the **ENTIRE drawing AND coloring to completion** in ONE continuous `steps` sweep (NO `{"tool":"done"}` at the end!). Exact Paint recipe: `click {"name":"Pencil"}` (NEVER click `"Brushes"` dropdown alone!) -> `click` Black swatch -> ONE `draw_strokes` call with ALL watertight closed geometry sharing exact shared vertices (`smooth:false` for crisp straight 3D house/architectural walls & roofs so seams NEVER leave white slivers; `smooth:true` for organic clouds/trees/hills; include balanced details like symmetrical windows/panes, door + knob, chimney/ground) -> `click {"name":"Fill"}` + palette color click + interior click for EVERY colored region in the SAME continuous batch!
@@ -215,7 +220,7 @@ Compress the session log into 4-6 crisp bullet points (<=120 words total, plain 
 - Exact completed goals & key outcomes (do NOT repeat these)
 - Open apps, browser tabs, URLs, files, or contacts mentioned
 - Any specific names, numbers, messages, scores, or user preferences stated
-- Active unfinished goal & current progress (if any)
+- Requests that were interrupted, replaced or dropped: list them as closed, never as open work
 Preserve exact proper nouns, numbers, filenames, and URLs. Drop chatter and retries."#;
 
 /// Added when replies are written over the user's screen, where every extra word covers something.

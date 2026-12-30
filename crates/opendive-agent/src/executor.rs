@@ -1433,10 +1433,18 @@ impl ToolExecutor {
                     if !value_set && !text.is_empty() {
                         #[cfg(target_os = "linux")]
                         check_cancel()?;
-                        type_unicode_text(text)?;
+                        let formula = last_snap.is_some_and(|s| formula_editor(s)) && text.contains(['^', '/', '_', '(']);
+                        if formula {
+                            // Typed one by one, "^" and "/" open a box of their own, and the rest lands inside it.
+                            clipboard_write_text(text)?;
+                            send_hotkey(PASTE)?;
+                            tokio::time::sleep(Duration::from_millis(150)).await;
+                        } else {
+                            type_unicode_text(text)?;
+                        }
                         // Browsers handle keys late. Without this the next step could move the focus
                         // while the last characters are still on their way.
-                        if cfg!(windows) && matched_node.is_some() && !text.contains(['\n', '\t'])
+                        if cfg!(windows) && !formula && matched_node.is_some() && !text.contains(['\n', '\t'])
                             && last_snap.is_some_and(|s| is_chromium_or_browser(&s.window.process_name))
                         {
                             self.wait_for_typed(text).await;
@@ -3587,6 +3595,13 @@ fn best_browser_window(windows: Vec<WindowInfo>) -> Option<WindowInfo> {
 /// Matches a window query against a live `WindowInfo`, handling both plain titles/process names
 /// AND the `"Title (process)"` format printed in the compact DOM's `OPEN:` list
 /// (e.g. `"Untitled - Paint (mspaint)"`, `"Remote Desktop Connection (mstsc)"`).
+/// GeoGebra and Desmos turn typed text into a formula while it is being typed.
+fn formula_editor(snap: &UiSnapshot) -> bool {
+    let title = snap.window.title.to_lowercase();
+    let page = snap.nodes.iter().find(|n| n.role == "doc").and_then(|n| n.value.as_deref()).unwrap_or("").to_lowercase();
+    ["geogebra", "desmos"].iter().any(|name| title.contains(name) || page.contains(name))
+}
+
 fn window_matches_query(w: &WindowInfo, query_low: &str) -> bool {
     let q = query_low.trim();
     if q.is_empty() {

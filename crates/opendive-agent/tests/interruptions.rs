@@ -153,7 +153,7 @@ async fn exercise_interrupt(hwnd: isize, scenario: Scenario) {
                 1 => {
                     assert!(prompt.contains("USER GOAL: Check the second item"));
                     match scenario {
-                        Scenario::Nested => hub.send(event(3, "Check the third item")),
+                        Scenario::Nested => hub.send(event(3, "Check the third item, then go on")),
                         Scenario::Discard => hub.send(event(3, "Scratch that")),
                         Scenario::Stop => hub.request_cancel(),
                         _ => unreachable!(),
@@ -199,7 +199,7 @@ async fn exercise_interrupt(hwnd: isize, scenario: Scenario) {
             if n == 0 && !matches!(scenario, Scenario::Quota | Scenario::Malformed) {
                 while let Ok((_, e)) = trace.recv().await {
                     if e.title == "Tool: wait" {
-                        hub.send(event(2, "Check the second item"));
+                        hub.send(event(2, "Check the second item, then go on"));
                         break;
                     }
                 }
