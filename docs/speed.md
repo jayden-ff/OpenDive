@@ -23,9 +23,15 @@ Measured on a Windows desktop at GitHub with a simulated voice (150 words per mi
 
 “Go to Chrome, look for facts about the Eiffel Tower and open Paint, draw it and write a profile” opens Chrome, the search and Paint while you are still speaking. Programs, sites and searches are picked out of the sentence wherever they are, with filler words, pauses and German word order (“kannst du mir mal YouTube aufmachen”). No part waits for another one, and the drawing and writing go to the model.
 
+## Claude works while you speak
+
+A part is over once you begin the next instruction. With “draw it **and write** a …”, “draw it” is complete, so Claude draws while you go on speaking. OpenDive keeps what you say meanwhile and gives it to Claude when the drawing is done. “No”, “wait” or “stop” reach the current task at once. The last part begins after the short pause that tells OpenDive you have finished.
+
+Measured on Linux with a simulated voice (150 words per minute) and a stand-in for Claude: in “Geh auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint, male ihn · und mache einen Steckbrief im Editor von ihm · und geh dann auf Wikipedia · und such nach Paris” the drawing began after 7.2 s, 0.3 s after “und mache einen” was recognized. The sentence took 12 s. Before, it waited for the end.
+
 ## Claude plans while you speak
 
-For everything else, OpenDive asks Claude for a complete plan each time a few more words arrive, up to two at a time. Claude marks the steps that stay right however the sentence goes on. Harmless ones, such as opening a page, run at once. Steps that type, change or send something wait until you have finished. The plan for the whole sentence is often on its way before OpenDive is sure that you have stopped. When the words change, only the reply is interrupted, so Claude keeps running. Hooks and `CLAUDE.md` files of your Claude Code are left out here, because they would run with every request.
+For everything else, OpenDive asks Claude for a complete plan each time a few more words arrive, up to two at a time. Claude marks the steps that stay right however the sentence goes on. Harmless ones, such as opening a page, run at once. Steps that type, click or draw wait until their part of the sentence is over (see below). The plan for the whole sentence is often on its way before OpenDive is sure that you have stopped. When the words change, only the reply is interrupted, so Claude keeps running. Hooks and `CLAUDE.md` files of your Claude Code are left out here, because they would run with every request.
 
 Measured on Linux with a simulated voice (150 words per minute) and a stand-in for Claude that starts its reply after 0.9 s. A real reply took 0.6 to 1.8 s to start on one Windows laptop:
 

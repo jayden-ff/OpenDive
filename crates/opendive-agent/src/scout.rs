@@ -15,6 +15,8 @@ const FILLERS: &[&str] = &[
     "schon", "gerne", "gern", "eben", "ja", "ok", "okay", "also", "erstmal", "erst", "noch", "gleich", "direkt", "schnell", "dir",
     "mir", "uns", "dich", "du", "kannst", "konntest", "zuerst", "nun", "please", "just", "now", "can", "could", "you", "me", "hey",
 ];
+/// "Geh dann auf Wikipedia", "öffne danach noch Paint".
+pub(crate) const AFTERWARDS: &[&str] = &["dann", "danach", "anschliesend", "anschliessend", "noch", "auch", "then", "also"];
 const ARTICLES: &[&str] = &[
     "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "meinen", "meine", "mein", "meinem", "the", "a", "an", "my",
     "app", "programm", "seite", "website",
@@ -198,7 +200,7 @@ fn opening(words: &[Word], at: usize, is_final: bool, apps: Option<&AppCatalog>)
     let goes = has(GOES, &words[at]);
     let turns_on = matches!(words[at].fold.as_str(), "mach" | "mache" | "ruf" | "rufe");
     if !goes && !turns_on && !has(OPENS, &words[at]) { return None; }
-    let mut name = skip(words, at + 1, &[FILLERS]);
+    let mut name = skip(words, at + 1, &[FILLERS, AFTERWARDS]);
     if goes {
         if !matches!(words.get(name)?.fold.as_str(), "auf" | "zu" | "zum" | "zur" | "in" | "ins" | "to" | "on" | "onto") { return None; }
         name += 1;
@@ -233,7 +235,7 @@ fn lookup(words: &[Word], at: usize, is_final: bool, before: &[PlannedStep]) -> 
     let googles = has(GOOGLES, &words[at]);
     let informs = matches!(words[at].fold.as_str(), "informier" | "informiere");
     if !googles && !informs && !has(LOOKS, &words[at]) { return None; }
-    let mut i = skip(words, at + 1, &[FILLERS]);
+    let mut i = skip(words, at + 1, &[FILLERS, AFTERWARDS]);
     let mut site = None;
     // Whether the web is meant for sure. "Such nach Schuhen" may be about the page in front.
     let mut web = googles || informs;

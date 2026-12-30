@@ -51,6 +51,10 @@ pub(crate) const VERBS: &[&str] = &[
     "open", "start", "launch", "search", "type", "write", "click", "press", "close", "go", "play", "calculate", "read",
     "show", "send", "save", "delete", "copy", "paste", "switch", "minimize", "maximize", "make", "create", "draw", "tell",
     "select", "pick", "reply", "find", "download", "put",
+    "finde", "recherchier", "recherchiere", "vergleich", "vergleiche", "erklar", "erklare", "beschreib", "beschreibe", "analysier", "analysiere",
+    "programmier", "programmiere", "bestell", "bestelle", "beantworte", "bearbeite", "korrigier", "korrigiere", "sortier", "sortiere", "formatier",
+    "formatiere", "skizzier", "skizziere", "entwirf", "gestalte", "verfass", "verfasse", "ersetz", "ersetze", "entfern", "entferne",
+    "explain", "describe", "compare", "summarize", "analyze", "paint", "sketch", "add", "remove", "replace",
 ];
 
 pub(crate) const NEGATIONS: &[&str] = &["nicht", "kein", "keine", "keinen", "nie", "not", "don't", "dont", "never", "no", "nein"];
@@ -77,7 +81,7 @@ fn words(text: &str) -> Vec<(usize, usize)> {
         .collect()
 }
 
-fn dictates(clause: &str) -> bool {
+pub(crate) fn dictates(clause: &str) -> bool {
     clause.split_whitespace().map(word).find(|w| w != "bitte")
         .is_some_and(|w| matches!(w.as_str(), "schreib" | "schreibe" | "tippe" | "tipp" | "type" | "write"))
 }
@@ -85,6 +89,83 @@ fn dictates(clause: &str) -> bool {
 fn searches(clause: &str) -> bool {
     clause.split_whitespace().map(word).find(|w| w != "bitte")
         .is_some_and(|w| matches!(w.as_str(), "such" | "suche" | "search" | "google" | "googel" | "googele"))
+}
+
+/// Goes on with the text that is being written: "schreib Oma und sag ihr, dass …".
+const RETELLS: &[&str] = &["sag", "sage", "tell", "erklar", "erklare", "explain", "beschreib", "beschreibe", "describe"];
+
+/// Leads somewhere or looks something up. That is planned for all parts at once while the user speaks, so nobody
+/// has to wait for the end of a part.
+const LOOKS: &[&str] = &[
+    "offne", "starte", "such", "suche", "google", "googel", "googele", "geh", "gehe", "zeig", "zeige", "lies", "sag", "sage", "finde",
+    "recherchier", "recherchiere", "vergleich", "vergleiche", "erklar", "erklare", "beschreib", "beschreibe", "navigier", "navigiere", "wechsel", "wechsle",
+    "open", "start", "launch", "search", "go", "show", "find", "read", "tell", "switch", "navigate", "explain", "describe", "compare", "take", "nimm",
+];
+
+/// Work that is said at the end: "kannst du ihn malen", "dass du ihn malst".
+const MAKES_LAST: &[&str] = &[
+    "malen", "malst", "zeichnen", "zeichnest", "schreiben", "schreibst", "machen", "machst", "erstellen", "erstellst", "berechnen", "rechnen", "ausrechnen",
+    "ausfullen", "eintragen", "speichern", "speicherst", "abspeichern", "bauen", "programmieren", "losen", "hinzufugen", "einfugen", "eintippen", "tippen",
+    "klicken", "anklicken", "loschen", "kopieren", "bearbeiten", "formatieren", "sortieren", "zusammenfassen", "ubersetzen",
+];
+
+/// The verb an instruction begins with, also in "und dann malst du ihn".
+fn leading_verb(first: &str, next: Option<&str>) -> Option<String> {
+    let stem = first.strip_suffix("st").filter(|_| next == Some("du")).unwrap_or(first);
+    VERBS.contains(&stem).then(|| stem.to_string())
+}
+
+/// The parts the user has finished, and the words of the one they are at. `None` unless a finished part
+/// needs the model for more than opening something.
+pub fn finished_part<'a>(text: &'a str, apps: Option<&AppCatalog>) -> Option<(&'a str, &'a str)> {
+    let at = words(text);
+    let folded: Vec<String> = at.iter().map(|&(a, b)| word(&text[a..b])).collect();
+    let mut cut = None;
+    let mut part = 0;
+    let mut i = 1;
+    while i < at.len() {
+        let marked = text[..at[i - 1].1].ends_with([',', ';', '.', '!', '?', ':']);
+        let mut next = i;
+        let mut linked = false;
+        while folded.get(next).is_some_and(|w| LINKS.contains(&w.as_str()) || (linked || marked) && crate::loose::is_idle(w)) {
+            linked |= LINKS.contains(&folded[next].as_str());
+            next += 1;
+        }
+        // One word alone is often a wrong first guess.
+        if !(linked || marked) || next + 1 >= at.len() { i += 1; continue; }
+        let verb = leading_verb(&folded[next], folded.get(next + 1).map(String::as_str));
+        let said = &text[at[part].0..at[i - 1].1];
+        let begins = match verb {
+            Some(verb) => !(RETELLS.contains(&verb.as_str()) && writes(said)),
+            None => linked && i - part >= 2 && MAKES_LAST.contains(&folded[i - 1].as_str()),
+        };
+        if begins {
+            cut = Some((at[i - 1].1, at[next].0));
+            part = next;
+        }
+        i = next.max(i) + 1;
+    }
+    let (end, begin) = cut?;
+    let done = text[..end].trim();
+    let mut previous: Option<Step> = None;
+    let mut asks_model = false;
+    for c in split(done, true) {
+        match compile(c.text, true, true, previous.as_ref(), apps) {
+            Some(step) => previous = Some(step),
+            None => {
+                let said: Vec<String> = c.text.split_whitespace().map(word).collect();
+                asks_model |= !crate::scout::scout(c.text, true, apps).complete && said.iter().enumerate().any(|(n, w)| {
+                    MAKES_LAST.contains(&w.as_str()) || leading_verb(w, said.get(n + 1).map(String::as_str)).is_some_and(|v| !LOOKS.contains(&v.as_str()))
+                });
+            }
+        }
+    }
+    asks_model.then(|| (done, text[begin..].trim()))
+}
+
+fn writes(clause: &str) -> bool {
+    clause.split_whitespace().map(word).any(|w| matches!(w.as_str(),
+        "schreib" | "schreibe" | "tippe" | "tipp" | "type" | "write" | "antworte" | "reply" | "schick" | "schicke" | "sende" | "send" | "verfass" | "verfasse" | "ruf" | "rufe"))
 }
 
 /// How many instructions the sentence holds so far.
@@ -332,6 +413,12 @@ fn is_app(step: Option<&Step>, names: &[&str]) -> bool {
 
 /// `ended` when no more words can be added to the clause.
 fn compile(clause: &str, ended: bool, is_final: bool, previous: Option<&Step>, apps: Option<&AppCatalog>) -> Option<Step> {
+    let said: Vec<&str> = clause.split_whitespace().collect();
+    let late = said.iter().skip(1).take_while(|w| crate::scout::AFTERWARDS.contains(&word(w).as_str())).count();
+    if late > 0 && VERBS.contains(&word(said[0]).as_str()) {
+        let direct = [&said[..1], &said[1 + late..]].concat().join(" ");
+        return compile(&direct, ended, is_final, previous, apps).map(|step| Step { clause: plain(clause), ..step });
+    }
     if clause.split_whitespace().any(|w| NEGATIONS.contains(&word(w).as_str())) {
         return None;
     }
@@ -490,6 +577,36 @@ pub fn is_complete(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn afterwards_may_come_after_the_verb() {
+        let step = |text: &str| match next(text, true, &[], None) { Next::Run(step) => step.args["url"].as_str().unwrap_or("").to_string(), other => format!("{other:?}") };
+        assert_eq!(step("Geh dann auf Wikipedia"), "https://www.wikipedia.org/");
+        assert_eq!(step("Öffne danach noch YouTube"), step("Öffne YouTube"));
+    }
+
+    #[test]
+    fn a_part_for_the_model_is_finished_once_the_next_one_begins() {
+        let done = |text| finished_part(text, None).map(|(done, _)| done.to_string());
+        assert_eq!(done("geh auf chrome suche nach infos zum eiffelturm und öffne paint, male ihn und mache einen").as_deref(),
+            Some("geh auf chrome suche nach infos zum eiffelturm und öffne paint, male ihn"));
+        assert_eq!(done("draw a house and then write a").as_deref(), Some("draw a house"));
+        assert_eq!(done("öffne Paint und dann malst du ihn und machst du mir").as_deref(), Some("öffne Paint und dann malst du ihn"));
+        assert_eq!(done("kannst du Paint öffnen und ihn malen und einen Steckbrief").as_deref(), Some("kannst du Paint öffnen und ihn malen"));
+        assert_eq!(done("male einen Hund und äh dann bitte schreib was").as_deref(), Some("male einen Hund"));
+        for going_on in [
+            "male ihn", "male ihn und", "male ihn und mache", "male einen Hund und eine Katze", "male einen Hund und seine kleine Hütte",
+            // Nothing here needs a model.
+            "öffne YouTube und such nach Katzen und", "öffne YouTube und geh auf Wikipedia",
+            // Planned together, because it only opens pages.
+            "finde heraus wie hoch der Eiffelturm ist und zeig mir dann Hotels",
+            // Only a remark so far.
+            "okay also ich hab überlegt, mach mal den",
+            "schreib Oma eine Nachricht und sag ihr dass",
+        ] {
+            assert_eq!(done(going_on), None, "{going_on}");
+        }
+    }
 
     /// Speaks `text` word by word and returns each action with the number of words heard by then.
     fn speak(text: &str) -> (Vec<(usize, String)>, Next) {

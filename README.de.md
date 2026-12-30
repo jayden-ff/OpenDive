@@ -12,7 +12,7 @@ Eine kostenlose Open-Source-Alternative zu OpenAI Skydive, die mit der KI arbeit
 <img src="assets/home.png" width="760" alt="Das OpenDive-Fenster mit Textfeld und Einstellungen">
 </div>
 
-„Geh auf Chrome, such nach Infos zum Eiffelturm und öffne Paint, mal ihn und mach einen Steckbrief.“ Bevor der Satz zu Ende ist, sind Chrome, die Suche und Paint offen. Das Malen und Schreiben übernimmt Claude.
+„Geh auf Chrome, such nach Infos zum Eiffelturm und öffne Paint, mal ihn und mach einen Steckbrief.“ Chrome, die Suche und Paint öffnen sich, während du das sagst. Claude malt los, sobald du „und mach“ sagst, und schreibt, wenn das Bild fertig ist.
 
 ## Loslegen
 

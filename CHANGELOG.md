@@ -1,5 +1,11 @@
 # Changes
 
+## 0.6.0
+
+- Claude works on each part of a long sentence as soon as you begin the next one. It types, clicks and draws while you are still speaking, no longer only after the end.
+- What you say meanwhile is kept and done afterwards, in order. “No”, “wait” and “stop” reach the current task at once.
+- “Then go to Wikipedia” and “öffne danach noch YouTube” work without a model in German word order, too.
+
 ## 0.5.3
 
 - A task typed into OpenDive's own window, such as “Open the calculator and calculate 128 times 46”, now brings the program to the front. Before, it could stay behind OpenDive and the typing gave up.

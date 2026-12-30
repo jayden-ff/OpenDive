@@ -1115,12 +1115,14 @@ async fn speak(text: String, wav: Option<String>, words_per_minute: u64, provide
     println!("Speech ended after {} ms", speech_end.as_millis());
     let origin = chrono::Utc::now() - chrono::Duration::from_std(started.elapsed()).unwrap_or_default();
     let mut shown: Vec<&str> = Vec::new();
+    // Everything that happened, not only what was done.
+    let all = std::env::var_os("OPENDIVE_SPEAK_ALL").is_some();
     for done in &runs {
         // A run that is continued keeps its id.
         if shown.contains(&done.run_id.as_str()) { continue; }
         shown.push(&done.run_id);
         let Some(run) = traces.get_run(&done.run_id) else { continue };
-        for event in run.events.iter().filter(|e| matches!(e.kind, opendive_core::TraceEventKind::ToolCall | opendive_core::TraceEventKind::ToolResult | opendive_core::TraceEventKind::Error)) {
+        for event in run.events.iter().filter(|e| all || matches!(e.kind, opendive_core::TraceEventKind::ToolCall | opendive_core::TraceEventKind::ToolResult | opendive_core::TraceEventKind::Error)) {
             println!("{:>6} ms  {}  {}", (event.timestamp - origin).num_milliseconds(), event.title,
                 event.tool_args.as_ref().map(|a| a.to_string()).unwrap_or_default());
         }

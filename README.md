@@ -12,9 +12,9 @@ A free, open-source alternative to OpenAI Skydive that works with the AI you alr
 <img src="assets/home.png" width="760" alt="The OpenDive window with the words Say what you want done, a text field and the settings on the left">
 </div>
 
-“Go to Chrome, look for facts about the Eiffel Tower and open Paint, draw it and write a profile.” Before you have finished that sentence, Chrome, the search and Paint are open. Claude does the drawing and the writing.
+“Go to Chrome, look for facts about the Eiffel Tower and open Paint, draw it and write a profile.” Chrome, the search and Paint open while you say it. Claude starts to draw as soon as you say “and write”, and writes when the drawing is done.
 
-- **It does not wait for you to finish.** Each part of a sentence starts as soon as it is clear, with filler words, pauses and German word order. [How that works, with measured times](docs/speed.md)
+- **It does not wait for you to finish.** Each part of a sentence starts as soon as it is clear, with or without Claude, with filler words, pauses and German word order. [How that works, with measured times](docs/speed.md)
 - **Everyday requests need no model.** Opening, closing, searching, sound, windows, timers and music run directly on your computer.
 - **Claude without an API key.** It uses the Claude Code you are signed in to. Or choose OpenAI, Gemini, a local model or any compatible address.
 - **You can always step in.** Speak again to correct it, say “undo that”, or press **Esc**.

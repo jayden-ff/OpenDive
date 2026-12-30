@@ -37,6 +37,7 @@ pub mod prompt;
 pub mod reflex_guard;
 pub mod sandbox;
 pub mod settle;
+pub(crate) mod speech;
 pub mod system;
 pub mod task_record;
 pub mod thought_spec;

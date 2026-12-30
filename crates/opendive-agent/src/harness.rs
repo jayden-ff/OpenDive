@@ -4,6 +4,7 @@ use crate::executor::ToolExecutor;
 use crate::gate::{ActionKey, DispatchCheck, ExecutionGate, GateVerdict, WindowBinding};
 use crate::lens_flow::resolve_lens_selection;
 use crate::prepare::SessionPreparer;
+use crate::speech::Speech;
 use crate::task_record::{SendAuthVerdict, TaskRecord};
 use crate::verify::VerificationTracker;
 use anyhow::Result;
@@ -178,6 +179,8 @@ pub struct AgentRunOutcome {
     cancel_epoch: u64,
     pub task_record: Option<TaskRecord>,
     pub total_ms: u64,
+    /// Which parts of the last sentence are done.
+    heard: crate::speech::Progress,
 }
 
 #[derive(Clone)]
@@ -350,9 +353,34 @@ impl AgentHarness {
         self.run_with_events(initial, cfg, pinned_hwnd, None, &mut events).await
     }
 
+    /// Carries out what the user says. A part of a long sentence is worked on as soon as the next one begins.
     pub async fn run_with_events(
-        &self, mut input: SteerEvent, cfg: AppConfig, pinned_hwnd: Option<isize>,
+        &self, input: SteerEvent, cfg: AppConfig, pinned_hwnd: Option<isize>,
         resume: Option<&AgentRunOutcome>, steer_rx: &mut tokio::sync::broadcast::Receiver<SteerEvent>,
+    ) -> Result<AgentRunOutcome> {
+        let mut speech = Speech::new(steer_rx, resume.map(|r| r.heard.clone()).unwrap_or_default());
+        let Some(mut input) = speech.trim(input) else {
+            // All of it has been done already.
+            return resume.cloned().ok_or_else(|| anyhow::anyhow!("nothing was said"));
+        };
+        let mut before: Option<AgentRunOutcome> = None;
+        loop {
+            let epoch = self.hub.cancel_epoch();
+            let mut outcome = self.run_part(input, cfg.clone(), pinned_hwnd, before.as_ref().or(resume), before.is_some(), &mut speech).await?;
+            outcome.heard = speech.progress();
+            match speech.next_part() {
+                Some(next) if !self.hub.is_cancelled() && self.hub.cancel_epoch() == epoch => {
+                    input = next;
+                    before = Some(outcome);
+                }
+                _ => return Ok(outcome),
+            }
+        }
+    }
+
+    async fn run_part(
+        &self, mut input: SteerEvent, cfg: AppConfig, pinned_hwnd: Option<isize>,
+        resume: Option<&AgentRunOutcome>, same_sentence: bool, steer_rx: &mut Speech<'_>,
     ) -> Result<AgentRunOutcome> {
         let started = Instant::now();
         input.text = input.text.trim().to_string();
@@ -435,7 +463,8 @@ impl AgentHarness {
             &input.text, cfg.provider.id(), &cfg.model, cfg.reasoning_effort.as_str(),
         )), 0));
         *guard_run_id.write() = Some(run_id.clone());
-        self.executor.undo_log.begin();
+        // "Undo that" means the whole sentence.
+        if !same_sentence { self.executor.undo_log.begin(); }
         let attempt_id = self.traces.start_attempt(
             &run_id,
             CorrelationIds {
@@ -2417,6 +2446,14 @@ impl AgentHarness {
                 }
                 round = round.saturating_sub(1);
                 continue 'planning;
+            }
+
+            // The user is at the next part, so the ones before it can be done now.
+            if by_voice && stream_early && pinned_hwnd.is_none() && !continuous_mode
+                && steer_rx.take_finished_part(&mut input, Some(&self.executor.apps))
+            {
+                steer_notes.retain(|note| !note.starts_with("[LIVE USER STEER]"));
+                self.note_part(&run_id, step, &input);
             }
 
             // Claude plans while the user goes on speaking.
@@ -6071,6 +6108,7 @@ impl AgentHarness {
             pending_tasks: if self.hub.is_cancelled() { Vec::new() } else { pending },
             task_record: if self.hub.is_cancelled() { None } else { Some(task_record) },
             total_ms,
+            heard: Default::default(),
         })
     }
 
@@ -6177,6 +6215,13 @@ impl AgentHarness {
                 }
             }
         }
+    }
+
+    fn note_part(&self, run_id: &str, step: usize, part: &SteerEvent) {
+        self.traces.update_goal(run_id, &part.text);
+        self.live_status.write().goal = part.text.clone();
+        self.traces.push_event(run_id, TraceEvent::new(step, TraceEventKind::WordSteer,
+            "Working on this part while the user goes on", &part.text));
     }
 
     fn apply_steer_event(
@@ -6294,7 +6339,7 @@ impl AgentHarness {
     async fn run_chain(
         &self, run_id: &str, step: usize, cfg: &AppConfig, cancel_epoch: u64, exec_gate: &mut ExecutionGate,
         done: &mut Vec<crate::chain::Step>, input: &mut SteerEvent, committed_prefix: &mut String, notes: &mut Vec<String>,
-        steer_rx: &mut tokio::sync::broadcast::Receiver<SteerEvent>,
+        steer_rx: &mut Speech<'_>,
     ) -> ChainRun {
         use crate::chain::{self, Next};
         let mut run = ChainRun { log: Vec::new(), action_ms: 0, first_dispatch: None, end: ChainEnd::Planner };
@@ -6381,7 +6426,7 @@ impl AgentHarness {
     async fn think_ahead(
         &self, run_id: &str, step: usize, cfg: &AppConfig, providers: &ProviderEngine, cancel_epoch: u64, exec_gate: &mut ExecutionGate,
         input: &mut SteerEvent, committed_prefix: &mut String, notes: &mut Vec<String>,
-        steer_rx: &mut tokio::sync::broadcast::Receiver<SteerEvent>, context: &str, done_before: &str, snap: &mut Option<UiSnapshot>,
+        steer_rx: &mut Speech<'_>, context: &str, done_before: &str, snap: &mut Option<UiSnapshot>,
         picked: Option<usize>, drafts: bool, scouted: &mut Vec<opendive_providers::PlannedStep>,
     ) -> ThinkAhead {
         use crate::foresight::{Draft, Foresight, Move, same_step};
@@ -6534,6 +6579,11 @@ impl AgentHarness {
                 }
                 let before = crate::foresight::words(&input.text);
                 self.apply_steer_event(run_id, step, &ev, input, committed_prefix, notes);
+                // The user is at the next part. A plan for the ones before it may be ready.
+                if steer_rx.take_finished_part(input, Some(&self.executor.apps)) {
+                    notes.retain(|note| !note.starts_with("[LIVE USER STEER]"));
+                    self.note_part(run_id, step, input);
+                }
                 if crate::foresight::words(&input.text) != before {
                     plans.changed = Instant::now();
                     // The words may turn out to need no model at all.
@@ -6809,7 +6859,7 @@ enum PendingSpeechWake {
 }
 
 async fn await_pending_speech_or_cancel(
-    rx: &mut tokio::sync::broadcast::Receiver<SteerEvent>,
+    rx: &mut Speech<'_>,
     input: &SteerEvent,
     hub: &SteeringHub,
     timeout: Duration,
@@ -6850,7 +6900,7 @@ fn consume_unchanged_end(input: &mut SteerEvent, ev: &SteerEvent) -> bool {
 }
 
 async fn next_user_intent(
-    rx: &mut tokio::sync::broadcast::Receiver<SteerEvent>,
+    rx: &mut Speech<'_>,
     input: &SteerEvent,
 ) -> Option<SteerEvent> {
     loop {

@@ -341,6 +341,16 @@ def loose(c):
     c.look("loose")
 
 
+def parts(c):
+    """The model works on each part of a long sentence as soon as the next one begins."""
+    out = with_stand_in("Geh auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint, male ihn und mache einen Steckbrief im Editor von ihm "
+                        "und geh dann auf Wikipedia und such nach Paris")
+    c.look("parts")
+    end = starts(out)[0]
+    at = {tool: int(ms) for ms, tool in re.findall(r"^ *(\d+) ms .*?(draw_strokes|type_text|wikipedia)", out, re.M)}
+    assert at.get("draw_strokes", end) < end and at.get("type_text", end) < end and "wikipedia" in at, (end, at, out)
+
+
 def closing(c):
     """Windows are closed by loose words and without a model, the first one while the sentence goes on."""
     def there(name):
@@ -483,7 +493,7 @@ def heard_loose(c):
 # Three computers share these. Without a number, one does all of them.
 PARTS = (
     (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web, typed_in_app),
-    (ahead, loose, pauses, closing, at_once, undone, everyday),
+    (ahead, loose, parts, pauses, closing, at_once, undone, everyday),
     (logo, *(heard_web, heard_sum, heard_loose) * 3),  # what is heard differs each time
 )
 

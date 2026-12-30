@@ -37,6 +37,18 @@ def plan(text):
         steps.append(GREETING)
     if "hotels" in goal and HOTELS not in done:
         steps.append(open_url(HOTELS))
+    # The first part of a long sentence is drawn while the rest is still being spoken.
+    if "male ihn" in goal and "visual verif" in text.lower():
+        return json.dumps(dict(done="Der Eiffelturm ist gemalt."))
+    if "male ihn" in goal:
+        if not re.search(r"draw_strokes \{|Drew |Drawn|Executed \d+ draw|stroke\(s\)", done):
+            tower = [[[430, 600], [480, 430], [500, 280], [520, 430], [570, 600]], [[455, 520], [545, 520]], [[480, 430], [520, 430]]]
+            steps.append(dict(tool="draw_strokes", args=dict(strokes=[dict(points=p) for p in tower])))
+        elif not steps:
+            return json.dumps(dict(done="Der Eiffelturm ist gemalt."))
+    if "steckbrief im editor" in goal and "Höhe" not in done and "Typed" not in done:
+        steps += [dict(tool="open_app", args=dict(app="notepad")), dict(tool="hotkey", args=dict(keys="ctrl+n")),
+                  dict(tool="type_text", args=dict(text="Eiffelturm\nHöhe: 330 m\nOrt: Paris"))]
     if steps:
         plan = dict(sure=len(steps)) if "[DRAFT]" in text else {}
         return json.dumps(dict(plan, steps=steps))

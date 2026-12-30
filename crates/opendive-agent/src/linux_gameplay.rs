@@ -129,7 +129,7 @@ pub fn track_origin(
 }
 
 pub async fn next_instruction(
-    rx: &mut tokio::sync::broadcast::Receiver<SteerEvent>,
+    rx: &mut crate::speech::Speech<'_>,
 ) -> Option<SteerEvent> {
     use opendive_core::SteerSignal;
     loop {
