@@ -127,7 +127,7 @@ for i in range(60):
     if window: break
     time.sleep(0.1)
 print("found after", i / 10, "s, screen", WIDTH, user.GetSystemMetrics(1), flush=True)
-for i in range(400):
+for i in range(250):
     if "first frame took" in open(log.name, encoding="utf-8", errors="replace").read(): break
     time.sleep(0.1)
 print("first picture after", i / 10, "s, visible", user.IsWindowVisible(window), "minimized", user.IsIconic(window), flush=True)
@@ -137,6 +137,9 @@ user.ShowWindow(window, 9)
 user.SetForegroundWindow(window)
 time.sleep(1)
 shot("2-setup")
+user.SetWindowPos(window, 0, 0, 40, 1020, 700, 0)
+time.sleep(2)
+shot("2-setup-small")
 rect = Rect()
 user.GetWindowRect(window, ctypes.byref(rect))
 scale = user.GetDpiForWindow(window) / 96

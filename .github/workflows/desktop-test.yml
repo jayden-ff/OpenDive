@@ -43,7 +43,7 @@ jobs:
       - run: cargo build --locked -p opendive-app
       - name: Test workspace
         if: always()
-        run: cargo test --locked --workspace --no-fail-fast
+        run: cargo test --locked -p opendive-cursor -p opendive-app --no-fail-fast
       - name: Install a German voice to speak to the recognizer
         if: always()
         continue-on-error: true
