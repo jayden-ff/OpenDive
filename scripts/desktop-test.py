@@ -380,13 +380,22 @@ def heard_sum(c):
     assert re.search(r"5[.,\s]?888", text), text[:900]
 
 
+# Three computers share these. Without a number, one does all of them.
+PARTS = (
+    (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web),
+    (ahead, at_once, undone, everyday),
+    (logo, *(heard_web, heard_sum) * 3),  # what is heard differs each time
+)
+
+
 def main():
+    tests = PARTS[int(sys.argv[3]) - 1] if len(sys.argv) > 3 else sum(PARTS, ())
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 8123), Pages)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     c = Client(sys.argv[1])
     c.look("start")
     results = []
-    for test in (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web, ahead, at_once, undone, everyday, logo, *(heard_web, heard_sum) * 3):  # what is heard differs each time
+    for test in tests:
         start = time.time()
         try:
             test(c)

@@ -13,7 +13,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The workspace tests and three parts of the desktop test, all at the same time.
   desktop:
+    name: desktop (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [workspace, 1, 2, 3]
     runs-on: windows-latest
     timeout-minutes: 40
     # Runs on the work branch are experiments. Their result is in the log and on `desktop-results`,
@@ -31,18 +37,24 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: desktop-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
-          restore-keys: desktop-${{ hashFiles('Cargo.lock') }}-
+          key: desktop-${{ matrix.part == 'workspace' && 'tests' || 'app' }}-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
+          # A new version number or one more dependency leaves most of it usable.
+          restore-keys: |
+            desktop-${{ matrix.part == 'workspace' && 'tests' || 'app' }}-${{ hashFiles('Cargo.lock') }}-
+            desktop-${{ matrix.part == 'workspace' && 'tests' || 'app' }}-
+            desktop-
       - uses: actions/cache@v4
+        if: matrix.part != 'workspace'
         with:
           path: ~/AppData/Local/OpenDive
           key: speech-pack-1
-      - run: cargo build --locked -p opendive-app
+      - if: matrix.part != 'workspace'
+        run: cargo build --locked -p opendive-app
       - name: Test workspace
-        if: always()
+        if: matrix.part == 'workspace'
         run: cargo test --locked --workspace --no-fail-fast
       - name: Install a German voice to speak to the recognizer
-        if: always()
+        if: matrix.part == 3
         continue-on-error: true
         shell: pwsh
         run: |
@@ -51,18 +63,18 @@ jobs:
           python -m piper.download_voices de_DE-thorsten-medium --data-dir voices
           "PIPER_VOICES=$pwd\voices" >> $env:GITHUB_ENV
       - name: Use real programs
-        if: always()
+        if: matrix.part != 'workspace'
         shell: pwsh
         run: |
           # Without this, Edge starts with its first-run setup.
           New-Item -Force HKLM:\SOFTWARE\Policies\Microsoft\Edge | Out-Null
           Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Edge HideFirstRunExperience 1
           pip install -q pillow
-          python scripts/desktop-test.py target/debug/opendive.exe results
+          python scripts/desktop-test.py target/debug/opendive.exe results ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && matrix.part != 'workspace'
         with:
-          name: desktop
+          name: desktop-${{ matrix.part }}
           path: results
   pictures:
     # The newest screenshots, so a failed step can be looked at in the repository.
@@ -74,7 +86,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: desktop
+          pattern: desktop-*
           path: results
       - env:
           GH_TOKEN: ${{ github.token }}
