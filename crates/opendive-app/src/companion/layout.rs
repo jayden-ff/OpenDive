@@ -24,6 +24,11 @@ impl Layout {
         }
     }
 
+    /// What is left below a notice, so the words and the mark don't run into each other.
+    pub fn under(self, notice: f32) -> Self {
+        Self { height: (self.height - notice).max(0.), ..self }
+    }
+
     pub fn home(self, s: &CompanionState, k: &Kit, motion: bool, composer: El) -> El {
         let pane = col().key("home").grow(1.).shrink().min_h(0.).min_w(0.).w_full().clip_rounded(0.);
         // Too low for a heading. Leave the lower edge clear for provider notices.
