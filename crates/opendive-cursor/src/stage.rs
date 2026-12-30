@@ -71,26 +71,21 @@ impl Crew {
 
     /// Moves on by `dt`. Returns true when the arrows have just become one again.
     fn step(&mut self, now: Instant, dt: f32, work: Option<(usize, usize)>) -> bool {
-        match work {
-            Some((planned, actions)) => {
-                if actions < self.seen { self.seen = 0; }
-                for _ in self.seen..actions.min(self.seen + CREW) {
-                    if self.ahead.take().is_none_or(|t| now.saturating_duration_since(t) > PATIENCE) {
-                        self.due.push(now + PATIENCE);
-                    }
-                }
-                self.seen = actions;
-                if planned >= 2 {
-                    while self.members.len() < planned.min(CREW) {
-                        // It divides: a new arrow starts as a copy of its neighbour.
-                        let arrow = self.members.last().map_or(DOCK, |m| m.arrow);
-                        self.members.push(Member { task: Task::Waiting, arrow, push: 0. });
-                    }
+        // A command that is done at once ends before its action is due. It still gets its flight.
+        if let Some((planned, actions)) = work {
+            self.seen = self.seen.min(actions);
+            for _ in self.seen..actions.min(self.seen + CREW) {
+                if self.ahead.take().is_none_or(|t| now.saturating_duration_since(t) > PATIENCE) {
+                    self.due.push(now + PATIENCE);
                 }
             }
-            None => {
-                self.seen = 0;
-                self.due.clear();
+            self.seen = actions;
+            if planned >= 2 {
+                while self.members.len() < planned.min(CREW) {
+                    // It divides: a new arrow starts as a copy of its neighbour.
+                    let arrow = self.members.last().map_or(DOCK, |m| m.arrow);
+                    self.members.push(Member { task: Task::Waiting, arrow, push: 0. });
+                }
             }
         }
         if self.members.is_empty() { return false; }
@@ -293,7 +288,7 @@ impl Stage {
         let work = if let Mood::Working { planned, actions } = self.mood { Some((planned, actions)) } else { None };
         if self.crew.step(now, dt, work) { self.hover.catch((0., 0.)); }
         // The ring waits for its arrows before it leaves.
-        let busy = self.is_apart() || !self.crew.members.is_empty();
+        let busy = self.is_apart() || !self.crew.due.is_empty() || !self.crew.members.is_empty();
         let mood = if self.mood == Mood::Away && busy { Mood::Listening(0.) } else { self.mood };
         let monitor = self.monitor;
         // It comes out of the notch at the top of the screen.
@@ -454,6 +449,26 @@ mod tests {
         s.mood = Mood::Working { planned: 1, actions: 2 };
         run(&mut s, start, 1200, 1400);
         assert!(s.is_due(at(1400)));
+    }
+
+    #[test]
+    fn a_command_that_is_done_at_once_still_gets_its_flight() {
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let mut s = stage();
+        for (n, ms) in [(1, 800), (2, 3000)] {
+            s.mood = Mood::Listening(0.3);
+            run(&mut s, start, ms - 800, ms);
+            s.mood = Mood::Working { planned: 1, actions: n };
+            run(&mut s, start, ms, ms + 32);
+            s.mood = Mood::Listening(0.);
+            run(&mut s, start, ms + 32, ms + 160);
+            assert!(s.is_due(at(ms + 160)), "command {n}");
+            s.show_action(at(ms + 160), Some((200., 200.)));
+            assert!(s.is_apart());
+            run(&mut s, start, ms + 160, ms + 1300);
+            assert!(!s.is_apart());
+        }
     }
 
     #[test]

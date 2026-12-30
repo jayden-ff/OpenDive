@@ -47,8 +47,9 @@ pub struct LiveStatus {
     pub running: bool,
     pub offline_retry: Option<String>,
     pub step: usize,
-    /// Actions started for this goal, for the arrows that show them.
+    /// Actions started since the program runs, for the arrows that show them.
     pub actions: usize,
+    pub acted_at: Option<Instant>,
     pub goal: String,
     pub status_text: String,
     pub last_run_id: Option<String>,
@@ -102,7 +103,10 @@ impl LiveStatus {
             "inspect" | "screenshot" | "snippet" => Activity::Reading,
             _ => Activity::Acting,
         };
-        self.actions += usize::from(self.activity == Activity::Acting);
+        if self.activity == Activity::Acting {
+            self.actions += 1;
+            self.acted_at = Some(Instant::now());
+        }
         let label = crate::executor::action_caption(tool, args);
         let now = Instant::now();
         self.tool_caption = Some((self.activity, now, label.clone()));
@@ -460,7 +464,6 @@ impl AgentHarness {
             let mut st = self.live_status.write();
             st.running = true;
             st.step = 0;
-            st.actions = 0;
             st.goal = input.text.clone();
             st.status_text = format!("Starting: {}", input.text);
             st.thinking_text.clear();
