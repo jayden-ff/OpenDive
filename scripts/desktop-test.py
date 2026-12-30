@@ -387,12 +387,12 @@ def pauses(c):
 
 
 def at_once(c):
-    """Typing waits for the end of the sentence, unless the user has turned that off."""
+    """Typing waits until its part of the sentence is over, unless the user has turned that off."""
     says = "Fass dich kurz und begrüß die Welt im Editor und zeig mir dann Hotels in der Nähe"
     for more in ((), ("--at-once",)):
         c.run(("open_app", {"app": "notepad"}), ("hotkey", {"keys": "ctrl+n"}), title="at-once-start")
         out = with_stand_in(says, *more)
-        assert "Hallo Welt" in out and "hotels+eiffelturm" in out, out
+        assert "Hallo Welt" in out and "www.google.com/ma" in out, out
         assert ("chars, while speaking" in out) == bool(more), out
 
 

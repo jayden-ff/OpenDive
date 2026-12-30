@@ -189,6 +189,8 @@ fn needs_model(done: &str, apps: Option<&AppCatalog>, unknown: bool) -> bool {
                 let said: Vec<String> = c.text.split_whitespace().map(word).collect();
                 let mut verbs = said.iter().enumerate().filter_map(|(n, w)| {
                     if MAKES_LAST.contains(&w.as_str()) { return Some(w.clone()); }
+                    // "Dass du mir mal YouTube aufmachst" has nothing to do with painting.
+                    if w == "mal" && !said[..n].iter().all(|w| crate::loose::is_idle(w)) { return None; }
                     leading_verb(w, said.get(n + 1).map(String::as_str))
                 }).peekable();
                 asks_model |= if verbs.peek().is_none() { unknown } else { verbs.any(|v| !LOOKS.contains(&v.as_str())) };
@@ -671,6 +673,7 @@ mod tests {
         assert_eq!(named_part(text, "Mal den Turm", None), None);
         assert_eq!(named_part(text, text, None), None);
         assert_eq!(named_part("Finde heraus wie hoch er ist und dann hätte ich gern Hotels", "Finde heraus wie hoch er ist", None), None);
+        assert_eq!(finished_part("Ja also ich hätte gern dass du mir erst mal YouTube aufmachst und danach suchst du bitte", None), None);
         assert!(!may_hold_parts("Male einen großen roten Hund"));
         assert!(finished_part("Male einen Hund und kannst du", None).is_some());
         assert!(finished_part("Schreib Oma dass ich komme und dann will ich schlafen", None).is_none());

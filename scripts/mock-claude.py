@@ -56,6 +56,8 @@ def plan(text):
     if steps:
         plan = dict(sure=len(steps)) if "[DRAFT]" in text else {}
         return json.dumps(dict(plan, steps=steps))
+    if "begrüß die welt" in goal and "hotels" not in goal and "[DRAFT]" not in text:
+        return json.dumps(dict(done="Die Welt ist begrüßt."))
     if "hotels" in goal:
         return json.dumps(dict(done="Hotels sind auf der Karte." if "welt" in goal else "Der Eiffelturm ist 330 m hoch. Hotels sind auf der Karte."))
     # Long loose sentences: everything that can be opened is opened from the words alone.
