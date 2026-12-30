@@ -1,3 +1,5 @@
+//! Marks drawn on the screen.
+
 mod ink;
 pub use ink::Ink;
 use anyhow::{anyhow, Result};

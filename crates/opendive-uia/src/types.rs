@@ -1,3 +1,5 @@
+//! Controls and snapshots of a window, and their short text for the model.
+
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 

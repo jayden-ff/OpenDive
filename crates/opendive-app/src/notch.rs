@@ -1,3 +1,5 @@
+//! The small panel on top of the screen and the tray icon.
+
 use anyhow::{anyhow, Result};
 use opendive_agent::{AgentHarness, harness::{Activity, LiveStatus}};
 use opendive_core::{AppConfig, NotchMode, SteeringHub};

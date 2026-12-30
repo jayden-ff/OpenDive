@@ -1,3 +1,5 @@
+//! Bindings to the speech recognition library.
+
 use anyhow::{anyhow, Context, Result};
 use libloading::Library;
 use std::ffi::{c_char, c_int, c_void, CStr, CString};

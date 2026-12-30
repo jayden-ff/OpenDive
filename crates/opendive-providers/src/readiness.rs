@@ -1,3 +1,5 @@
+//! Remembers which model answered lately, so it is not tested again.
+
 use opendive_core::{ByokConfig, ProviderKind, ReasoningEffort};
 use parking_lot::Mutex;
 use std::collections::HashMap;

@@ -1,3 +1,5 @@
+//! All settings, how they are stored and moved from older versions.
+
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;

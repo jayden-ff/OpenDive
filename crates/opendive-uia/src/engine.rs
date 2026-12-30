@@ -1,3 +1,5 @@
+//! Reads and operates controls. The code for each system is in `engine/`.
+
 use crate::types::{BrowserTab, Rect, TargetVerification, UiNode, UiSnapshot, WindowInfo};
 use anyhow::{anyhow, Result};
 use std::collections::HashMap;

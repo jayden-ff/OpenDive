@@ -1,3 +1,5 @@
+//! Finds and starts programs.
+
 use anyhow::{anyhow, Context, Result};
 use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};

@@ -1,3 +1,5 @@
+//! What the user wants remembered, as files.
+
 use anyhow::{anyhow, Context, Result};
 use chrono::Local;
 use serde::{Deserialize, Serialize};

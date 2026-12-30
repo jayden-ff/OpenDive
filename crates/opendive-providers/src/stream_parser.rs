@@ -1,3 +1,5 @@
+//! Finds finished steps in a reply that is still arriving.
+
 use crate::decision::PlannedStep;
 use serde_json::{Map, Value};
 

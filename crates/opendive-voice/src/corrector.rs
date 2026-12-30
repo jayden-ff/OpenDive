@@ -1,3 +1,5 @@
+//! Corrects heard words by what is on the screen.
+
 use parking_lot::RwLock;
 use std::sync::Arc;
 

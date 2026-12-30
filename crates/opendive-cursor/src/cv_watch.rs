@@ -1,3 +1,5 @@
+//! Sees whether the picture changed, without a model.
+
 use crate::screenshot::{capture_scaled_bgra, foreground_hwnd, primary_screen, window_rect};
 use anyhow::{anyhow, Result};
 use std::time::{Duration, Instant};

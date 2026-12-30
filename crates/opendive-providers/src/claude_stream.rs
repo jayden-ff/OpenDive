@@ -1,3 +1,5 @@
+//! Warm Claude Code processes: one conversation, and spare ones that plan ahead.
+
 use crate::discovery::{account_env, command_for_provider, resolve_executable, spawn_cli_command};
 use crate::types::{ChatImage, TurnDelta, TurnRequest, TurnResponse};
 use anyhow::{anyhow, Context, Result};

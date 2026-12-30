@@ -1,3 +1,5 @@
+//! The app window: its state, layout and headless pictures of it. Pages are in `companion/`.
+
 mod accounts;
 mod layout;
 mod providers;

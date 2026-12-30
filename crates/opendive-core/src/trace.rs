@@ -1,3 +1,5 @@
+//! The record of a task: events and timings.
+
 use chrono::{DateTime, Utc};
 use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};

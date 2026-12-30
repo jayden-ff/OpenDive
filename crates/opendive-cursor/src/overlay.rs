@@ -1,3 +1,5 @@
+//! The arrow that shows where OpenDive acts.
+
 use crate::annotate::Ink;
 use crate::panel::{escape_down, pump_messages, Panel};
 use anyhow::Result;

@@ -1,3 +1,5 @@
+//! Whether the network works.
+
 use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};

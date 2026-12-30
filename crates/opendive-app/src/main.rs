@@ -1,3 +1,5 @@
+//! Command line, start of all parts, and `opendive speak`.
+
 mod app_control;
 mod dependencies;
 mod updates;

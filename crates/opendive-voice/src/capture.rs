@@ -1,3 +1,5 @@
+//! Microphone, recognition and the events they lead to.
+
 use crate::corrector::ContextSpeechCorrector;
 use crate::ffi::TranscribeEngine;
 use crate::resampler::Resampler16k;

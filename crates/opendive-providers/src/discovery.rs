@@ -1,3 +1,5 @@
+//! Finds installed command line programs, their models and accounts.
+
 use crate::cli_version::{CliVersion, OutdatedCli, check_version};
 use crate::types::{ModelInfo, ProviderStatus};
 use opendive_core::ProviderKind;

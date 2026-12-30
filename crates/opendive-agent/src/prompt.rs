@@ -1,3 +1,5 @@
+//! The instructions for the model, and extra ones for the program in front.
+
 use std::sync::LazyLock;
 
 /// Small control-only plan for native forms with exposed UI Automation targets.

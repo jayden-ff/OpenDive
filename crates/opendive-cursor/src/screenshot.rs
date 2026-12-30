@@ -1,3 +1,5 @@
+//! Takes, crops and scales screenshots.
+
 use anyhow::{anyhow, Context, Result};
 use base64::Engine;
 use image::{ImageBuffer, Rgb, Rgba};

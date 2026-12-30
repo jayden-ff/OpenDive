@@ -1,3 +1,5 @@
+//! One entrance to all providers.
+
 use crate::acp::WarmAcpClient;
 use crate::byok::WarmByokClient;
 use crate::claude_stream::{AheadTurn, WarmClaudeClient};

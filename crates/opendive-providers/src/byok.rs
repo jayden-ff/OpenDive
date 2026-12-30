@@ -1,3 +1,5 @@
+//! Models with the user's own API key.
+
 use crate::types::{TurnDelta, TurnRequest, TurnResponse};
 use anyhow::{anyhow, Result};
 use opendive_core::{ByokConfig, ProviderKind, ReasoningEffort};

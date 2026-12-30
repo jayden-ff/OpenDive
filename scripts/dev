@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Short commands for working on OpenDive. They print only what matters; full logs stay in /tmp/opendive.
+
+  setup                 packages for building, testing and checking Windows code on Ubuntu
+  map [FILE] [WORDS]    the parts of a file with their lines, also inside very long functions
+  test [FILTER]         tests of the agent, only failures are shown (--all: every crate)
+  windows               does it compile for Windows?
+  say "SENTENCE"        simulated speech with a stand-in for Claude, and what happened when
+  linux                 the full Linux test
+  push                  commit is tested on Windows and the installer is built (next, desktop-test, release-candidate)
+  ci [--wait]           results of both runs for this commit, with the reasons for failures
+  release               publish this commit, only if both runs were good
+"""
+import json, os, re, shutil, subprocess, sys, time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LOGS = "/tmp/opendive"
+REPO = "repos/jayden-ff/OpenDive"
+TARGET = os.environ.get("CARGO_TARGET_DIR", os.path.join(ROOT, "target"))
+os.makedirs(LOGS, exist_ok=True)
+ENV = dict(os.environ, CARGO_PROFILE_DEV_DEBUG="0", CARGO_INCREMENTAL="0", CARGO_TARGET_DIR=TARGET)
+
+
+def run(name, args, **more):
+    """Runs quietly. Returns the exit code and the output."""
+    path = os.path.join(LOGS, name + ".log")
+    with open(path, "w") as log:
+        code = subprocess.run(args, cwd=ROOT, env=more.get("env", ENV), stdout=log, stderr=subprocess.STDOUT).returncode
+    return code, re.sub(r"\x1b\[[0-9;]*m", "", open(path, errors="replace").read())
+
+
+def rust_problems(text):
+    """Errors, panics and the totals from cargo's output."""
+    out, keep = [], 0
+    for line in text.splitlines():
+        if re.match(r"error|---- .* stdout|thread .* panicked", line):
+            keep = 12 if line.startswith("error") else 6
+        if keep > 0 and line.strip():
+            out.append(line[:300])
+        keep = keep - 1 if line.strip() else min(keep, 1)
+    ok = [list(map(int, r)) for r in re.findall(r"test result: \w+\. (\d+) passed; (\d+) failed", text)]
+    if ok:
+        out.append(f"{sum(p for p, _ in ok)} passed, {sum(f for _, f in ok)} failed")
+    return "\n".join(out[:80])
+
+
+def gh(path, *more):
+    out = subprocess.run(["gh", "api", *more, path], capture_output=True, text=True)
+    if out.returncode:
+        sys.exit(out.stderr.strip()[:500])
+    return out.stdout
+
+
+def head():
+    return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+
+
+def setup():
+    packages = "xvfb at-spi2-core python3-gi gir1.2-gtk-3.0 gir1.2-atspi-2.0 dbus-x11 gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64"
+    os.system(f"apt-get update -qq; apt-get install -y -qq {packages} | tail -1; rustup target add x86_64-pc-windows-gnu")
+
+
+ITEM = re.compile(r"^(?:    )?(?:pub(?:\([^)]*\))? )?(?:async |unsafe |const )*(fn|struct|enum|trait|impl|mod|macro_rules!)\b(.*)")
+
+
+def file_map(name="", *words):
+    if not name:
+        for path in subprocess.check_output(["git", "ls-files", "crates/*.rs"], cwd=ROOT, text=True).split():
+            lines = open(os.path.join(ROOT, path)).read().splitlines()
+            about = lines[0][4:] if lines and lines[0].startswith("//! ") else ""
+            print(f"{path.removeprefix('crates/opendive-')} {len(lines)} {about[:110]}")
+        return
+    found = [p for p in subprocess.check_output(["git", "ls-files", "crates/*.rs"], cwd=ROOT, text=True).split() if p.endswith(name)]
+    for path in found:
+        lines = open(os.path.join(ROOT, path)).read().splitlines()
+        items = [i for i, line in enumerate(lines) if ITEM.match(line) and not line.startswith("    mod")]
+        print(f"{path} ({len(lines)} lines)")
+        for at, i in enumerate(items):
+            end = items[at + 1] if at + 1 < len(items) else len(lines)
+            entry = f"{i + 1} {lines[i].rstrip(' {')[:100]}"
+            if not words or any(w.lower() in entry.lower() for w in words):
+                print(entry)
+            if end - i < 300:
+                continue
+            # A very long function: its comments say what each part is for.
+            for n in range(i + 1, end):
+                comment = re.match(r"( {8,16})// (.+)", lines[n])
+                arm = re.match(r' {8,16}("[\w" |]+) (?:if .*)?=>', lines[n])
+                part = comment[2] if comment and not lines[n - 1].strip().startswith("//") else arm and arm[1]
+                if part and (not words or any(w.lower() in part.lower() for w in words)):
+                    print(f"  {n + 1} {part[:90]}")
+
+
+def test(*args):
+    where = ["--workspace"] if "--all" in args else ["-p", "opendive-agent", "--lib"]
+    code, text = run("test", ["cargo", "test", *where, *[a for a in args if a != "--all"]])
+    print(rust_problems(text))
+    return code
+
+
+def windows():
+    code, text = run("windows", ["cargo", "check", "--workspace", "--tests", "--target", "x86_64-pc-windows-gnu"])
+    print(rust_problems(text) or "compiles for Windows")
+    return code
+
+
+def say(sentence, *args):
+    code, text = run("build", ["cargo", "build", "-p", "opendive-app"])
+    if code:
+        print(rust_problems(text))
+        return code
+    # A home of its own, so nothing here reaches a real account or real settings.
+    home = os.path.join(LOGS, "home")
+    shutil.rmtree(home, ignore_errors=True)
+    os.makedirs(home + "/bin")
+    for name, command in (("claude", f'exec "{sys.executable}" -u "{ROOT}/scripts/mock-claude.py"'),
+                          *((n, 'echo "$1" >> "$HOME/opened"') for n in ("xdg-open", "chromium", "google-chrome"))):
+        with open(f"{home}/bin/{name}", "w") as f:
+            f.write(f"#!/bin/sh\n{command}\n")
+        os.chmod(f"{home}/bin/{name}", 0o755)
+    env = {k: v for k, v in ENV.items() if not re.match(r"(?i)claude|anthropic|wayland", k)}
+    env.update(HOME=home, XDG_CONFIG_HOME=home + "/config", APPDATA=home + "/config", XDG_SESSION_TYPE="x11", GDK_BACKEND="x11",
+               PATH=home + "/bin:" + env["PATH"], OPENDIVE_SPEAK_ALL="1")
+    speed = [] if "--words-per-minute" in args else ["--words-per-minute", "150"]
+    code, text = run("say", ["dbus-run-session", "--", "xvfb-run", "-a", "timeout", "90", f"{TARGET}/debug/opendive", "speak", sentence,
+                             *speed, "--provider", "claude", "--model", "auto", *args], env=env)
+    for line in text.splitlines():
+        if re.match(r" +\d+ ms  |Speech|Finished|Error", line) and "Live 3-Word Steer" not in line:
+            print(line[:170])
+    return code
+
+
+def linux():
+    code, text = run("linux", ["dbus-run-session", "--", "xvfb-run", "-a", "bash", "scripts/test-linux.sh"])
+    print("Linux test passed" if not code else rust_problems(text) + "\n" + "\n".join(text.splitlines()[-15:]))
+    return code
+
+
+def push():
+    if subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip():
+        sys.exit("Commit first.")
+    branches = ["HEAD:refs/heads/" + b for b in ("next", "desktop-test", "release-candidate")]
+    code, text = run("push", ["git", "push", "origin", *branches])
+    print(text[-500:] if code else "pushed " + head()[:7])
+    return code
+
+
+def runs():
+    """The newest desktop test and installer build of this commit."""
+    listed = json.loads(gh(f"{REPO}/actions/runs?head_sha={head()}&per_page=30"))["workflow_runs"]
+    return {name: next((r for r in listed if r["path"].endswith(name) and r["head_branch"] == branch), None)
+            for name, branch in (("desktop-test.yml", "desktop-test"), ("windows-release.yml", "release-candidate"))}
+
+
+def ci(*args):
+    # At most nine minutes, because a command here may run for ten.
+    until = time.time() + (540 if "--wait" in args else 0)
+    while True:
+        found = runs()
+        busy = [n for n, r in found.items() if not r or r["status"] != "completed"]
+        if not busy or time.time() > until:
+            break
+        time.sleep(20)
+    good = not busy
+    for name, r in found.items():
+        for job in json.loads(gh(f"{REPO}/actions/runs/{r['id']}/jobs"))["jobs"] if r else []:
+            state = job["conclusion"] or job["status"]
+            if job["name"] in ("publish", "pictures"):
+                continue
+            good &= state == "success"
+            print(f"{name.split('.')[0]} · {job['name']}: {state}")
+            if state != "failure":
+                continue
+            log = re.sub(r"(?m)^\S+Z |\x1b\[[0-9;]*m", "", gh(f"{REPO}/actions/jobs/{job['id']}/logs"))
+            with open(f"{LOGS}/job-{job['id']}.log", "w") as f:
+                f.write(log)
+            print("\n".join(line[:300] for line in re.findall(r"(?m)^\w+: FAIL.*", log)) or rust_problems(log)[:2500])
+            print(f"  whole log: {LOGS}/job-{job['id']}.log")
+    print("all good" if good else "still running: " + ", ".join(busy) if busy else "NOT GOOD")
+    return not good
+
+
+def release():
+    if ci():
+        sys.exit("Not published.")
+    candidate = runs()["windows-release.yml"]["id"]
+    code, text = run("push", ["git", "push", "origin", "HEAD:refs/heads/main"])
+    if code:
+        sys.exit(text[-500:])
+    gh(f"{REPO}/actions/workflows/windows-release.yml/dispatches", "-X", "POST", "-f", "ref=main", "-f", f"inputs[candidate]={candidate}")
+    version = re.search(r'(?m)^version = "(.+)"', open(os.path.join(ROOT, "Cargo.toml")).read())[1]
+    for _ in range(20):
+        time.sleep(10)
+        latest = json.loads(gh(f"{REPO}/releases/latest"))
+        if latest["tag_name"] == "v" + version:
+            print("published", latest["html_url"])
+            return 0
+    print("not published yet, look at the run of windows-release.yml on main")
+    return 1
+
+
+COMMANDS = dict(setup=setup, map=file_map, test=test, windows=windows, say=say, linux=linux, push=push, ci=ci, release=release)
+if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS:
+    sys.exit(__doc__)
+sys.exit(COMMANDS[sys.argv[1]](*sys.argv[2:]))

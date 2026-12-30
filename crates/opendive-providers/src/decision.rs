@@ -1,3 +1,5 @@
+//! Reads the model's answer: steps, done, or something else.
+
 use anyhow::{anyhow, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

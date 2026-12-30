@@ -1,3 +1,5 @@
+//! Mouse and keyboard. The code for each system is in `input/`.
+
 use anyhow::{anyhow, Result};
 use parking_lot::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};

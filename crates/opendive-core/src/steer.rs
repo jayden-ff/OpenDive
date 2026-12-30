@@ -1,3 +1,5 @@
+//! Speech and text events, and the hub that hands them out and cancels.
+
 use crate::AppCommand;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};

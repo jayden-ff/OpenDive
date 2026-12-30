@@ -1,3 +1,5 @@
+//! The user points at something on the screen and asks about it.
+
 use crate::annotate::{clear_screen_annotations, show_screen_annotations, AnnotationItem};
 use crate::screenshot::{capture_screenshot, ScreenResolution, ScreenshotResult, ScreenshotScope};
 use anyhow::{anyhow, Result};

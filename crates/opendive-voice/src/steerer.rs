@@ -1,3 +1,5 @@
+//! Turns growing transcripts into events for the agent, and says when speech is over.
+
 use opendive_core::SteerSignal;
 use std::sync::atomic::{AtomicU64, Ordering};
 
