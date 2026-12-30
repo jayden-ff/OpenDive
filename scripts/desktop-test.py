@@ -230,6 +230,47 @@ def spoken_sum(c):
     assert re.search(r"5[.,\s]?888", text), text[:900]
 
 
+def typed_in_app(c):
+    """A task typed into OpenDive's own window. That window is in front, so the calculator has to be brought there."""
+    user = ctypes.windll.user32
+    user.SetProcessDPIAware()
+
+    def click(x, y):
+        user.SetCursorPos(x, y)
+        time.sleep(0.1)
+        user.mouse_event(2, 0, 0, 0, 0)
+        user.mouse_event(4, 0, 0, 0, 0)
+
+    def keys(*codes):
+        for k in codes:
+            user.keybd_event(k, 0, 0, 0)
+        for k in reversed(codes):
+            user.keybd_event(k, 0, 2, 0)
+
+    app = subprocess.Popen([sys.argv[1]], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        time.sleep(12)
+        window = user.FindWindowW(None, "OpenDive")
+        assert window, windows()
+        user.SetWindowPos(window, 0, 0, 40, 1020, 670, 0)
+        user.SetForegroundWindow(window)
+        time.sleep(2)
+        click(920, 676)  # Skip setup
+        time.sleep(2.5)
+        subprocess.run(["powershell", "-NoProfile", "-Command", "Set-Clipboard -Value 'Open the calculator and calculate 128 times 46'"])
+        user.SetForegroundWindow(window)
+        click(500, 577)
+        time.sleep(0.4)
+        keys(0x11, 0x56)
+        time.sleep(0.4)
+        keys(0x0D)
+        time.sleep(7)
+        text = c.look("typed-in-app")
+        assert re.search(r"5[.,\s]?888", text), text[:900]
+    finally:
+        app.kill()
+
+
 def spoken_note(c):
     """Dictate into Notepad. The document that is already open must stay as it is."""
     path = os.path.join(WORK, "private.txt")
@@ -441,7 +482,7 @@ def heard_loose(c):
 
 # Three computers share these. Without a number, one does all of them.
 PARTS = (
-    (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web),
+    (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web, typed_in_app),
     (ahead, loose, pauses, closing, at_once, undone, everyday),
     (logo, *(heard_web, heard_sum, heard_loose) * 3),  # what is heard differs each time
 )

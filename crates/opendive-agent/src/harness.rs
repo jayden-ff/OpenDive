@@ -6752,6 +6752,7 @@ impl AgentHarness {
         let mut guard = crate::guard::DocumentGuard::default();
         let type_args = serde_json::json!({"text": "a"});
         let mut asked = false;
+        let mut brought = 0;
         loop {
             if let Ok(snap) = self.executor.uia.snapshot_foreground(90).await {
                 if belongs(&snap.window) {
@@ -6783,6 +6784,16 @@ impl AgentHarness {
                             }
                         }
                     }
+                }
+            }
+            // A task typed into OpenDive's own window leaves that in front, and Windows lets the program only blink.
+            if since.elapsed() > Duration::from_millis(500) * (brought + 1) {
+                brought += 1;
+                let open = self.executor.uia.list_windows().await.unwrap_or_default();
+                if open.iter().find(|w| w.is_foreground).is_none_or(opendive_uia::is_self_window)
+                    && let Some(window) = open.iter().find(|w| belongs(w))
+                {
+                    let _ = opendive_cursor::manage_window_hwnd(window.hwnd, opendive_cursor::WindowAction::Focus);
                 }
             }
             anyhow::ensure!(since.elapsed() < Duration::from_secs(6), "the program did not get ready for typing");
