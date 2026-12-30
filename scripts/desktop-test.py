@@ -36,13 +36,17 @@ class Client:
                                         stderr=self.errors, text=True, encoding="utf-8",
                                         env=dict(os.environ, RUST_LOG="warn,opendive_uia=debug"))
         self.last_id = self.shots = 0
+        self.notes = []
         self.request("initialize", {})
 
     def request(self, method, params):
         self.last_id += 1
         self.process.stdin.write(json.dumps(dict(jsonrpc="2.0", id=self.last_id, method=method, params=params)) + "\n")
         self.process.stdin.flush()
-        return json.loads(self.process.stdout.readline())["result"]
+        while not (line := self.process.stdout.readline()).startswith("{"):
+            assert line, "OpenDive has ended"
+            self.notes.append(line.strip())
+        return json.loads(line)["result"]
 
     def call(self, name, args, title=""):
         start = time.perf_counter()
@@ -393,7 +397,7 @@ def tabs(c):
         time.sleep(5)
         open_tabs = lambda title: re.findall(r"^TABS: (.*)$", c.look(title), re.M)
         before = open_tabs(f"tabs-{name}")
-        say(*[line for line in read(os.path.join(OUT, "stderr.txt")).splitlines() if "browser tabs" in line][-2:])
+        say(*[line for line in c.notes if "browser tabs" in line][-2:])
         assert before and all(t in before[0] for t in titles), (name, before)
         out = speak("Schließ alle YouTube-Tabs")
         after = open_tabs(f"tabs-{name}-closed")

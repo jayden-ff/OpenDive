@@ -1,5 +1,14 @@
 use super::*;
 #[test]
+fn an_answer_in_plain_words_counts() {
+    assert!(plain_answer("What is this? Look at my cursor", "That is the weather widget of Windows.").is_some());
+    for raw in ["", "Let me open the page first.", "{\"steps\":[", "Sure!", "I'll click it now for you"] {
+        assert!(plain_answer("what is this", raw).is_none(), "{raw}");
+    }
+    assert!(plain_answer("open Paint", "That is a drawing program.").is_none());
+}
+
+#[test]
 fn readiness_and_status_are_distinct() {
     assert!(super::ready_reply(r#"{"done":"READY"}"#));
     assert!(!super::ready_reply(r#"{"tool":"click","args":{}}"#));

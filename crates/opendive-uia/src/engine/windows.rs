@@ -6,14 +6,14 @@ use super::{
 };
 use crate::chromium::wake_chromium_accessibility;
 use crate::types::{
-    verify_live_target, BrowserTab, Rect, TargetVerification, UiAction, UiLayer, UiNode,
+    verify_live_target, BrowserTab, Pointer, Rect, TargetVerification, UiAction, UiLayer, UiNode,
     UiSnapshot, WindowInfo,
 };
 use anyhow::{anyhow, Context, Result};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 use windows::core::{BSTR, Interface, PWSTR};
-use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT, WPARAM};
+use windows::Win32::Foundation::{BOOL, HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_INPROC_SERVER,
     COINIT_MULTITHREADED,
@@ -51,7 +51,7 @@ use windows::Win32::UI::Accessibility::{
     UIA_WindowControlTypeId,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetClassNameW, GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId,
+    EnumWindows, GetClassNameW, GetCursorPos, GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId,
     IsIconic, IsWindowVisible, IsZoomed, SendMessageTimeoutW, SMTO_ABORTIFHUNG, WM_GETTEXT,
 };
 
@@ -419,6 +419,7 @@ fn capture_window_snapshot(
 
     let interactive_count = nodes.iter().filter(|n| n.is_interactive()).count();
     Ok(UiSnapshot {
+        pointer: under_the_mouse(automation, cache_req),
         window: win_info,
         open_windows,
         browser_tabs,
@@ -427,6 +428,24 @@ fn capture_window_snapshot(
         is_sparse: interactive_count < 3,
         ..Default::default()
     })
+}
+
+/// Where the user's mouse is and what is under it.
+fn under_the_mouse(automation: &IUIAutomation, cache_req: &IUIAutomationCacheRequest) -> Option<Pointer> {
+    let mut at = POINT::default();
+    unsafe { GetCursorPos(&mut at).ok()?; }
+    let mut pointer = Pointer { x: at.x, y: at.y, ..Default::default() };
+    if let Ok(element) = unsafe { automation.ElementFromPointBuildCache(at, cache_req) }
+        && !get_cached_bool(&element, UIA_IsPasswordPropertyId)
+    {
+        let kind = unsafe { element.CachedControlType().map(|c| c.0).unwrap_or(0) };
+        // A whole page or window is not what the user points at.
+        if ![UIA_DocumentControlTypeId.0, UIA_WindowControlTypeId.0, UIA_PaneControlTypeId.0].contains(&kind) {
+            pointer.role = control_type_to_short_role(kind).to_string();
+            pointer.name = unsafe { element.CachedName().map(|n| n.to_string().trim().to_string()).unwrap_or_default() };
+        }
+    }
+    Some(pointer)
 }
 
 fn extract_node(elem: &IUIAutomationElement, idx: usize, win_rect: &Rect) -> Option<(UiNode, Rect)> {

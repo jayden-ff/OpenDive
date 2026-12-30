@@ -382,6 +382,32 @@ pub fn is_safe_early_stream_action(step: &PlannedStep, snap: Option<&UiSnapshot>
     false
 }
 
+/// Finds the control a step means, after the screen has changed since the model saw it. Ids are only numbers
+/// in the order of the screen, so the same id can belong to another control by now.
+pub fn follow_control(step: &mut PlannedStep, seen: Option<&UiSnapshot>, now: Option<&UiSnapshot>) {
+    let (Some(seen), Some(now)) = (seen, now) else { return };
+    for key in ["id", "from_id", "to_id"] {
+        let Some(id) = step.args[key].as_str() else { continue };
+        let Some(meant) = seen.nodes.iter().find(|n| n.id.eq_ignore_ascii_case(id)) else { continue };
+        let same = |n: &&opendive_uia::UiNode| n.role == meant.role && n.name == meant.name;
+        if now.nodes.iter().find(|n| n.id == meant.id).is_some_and(|n| same(&n) && (n.rect == meant.rect || !meant.name.is_empty())) { continue; }
+        let (x, y) = meant.center();
+        let nearest = now.nodes.iter().filter(same).min_by_key(|n| {
+            let (a, b) = n.center();
+            (a - x).abs() + (b - y).abs()
+        });
+        match nearest {
+            Some(node) => step.args[key] = node.id.clone().into(),
+            // It is gone. By its name it can still turn up, and nothing else gets the click.
+            None if key == "id" && !meant.name.is_empty() => {
+                step.args["name"] = meant.name.clone().into();
+                step.args.as_object_mut().map(|args| args.remove("id"));
+            }
+            None => {}
+        }
+    }
+}
+
 /// The same without the wait for the end of the sentence, once the user has turned the questions off.
 /// The target must still be on the screen, because a step that misses costs more time than it saves.
 pub fn can_act_at_once(step: &PlannedStep, snap: Option<&UiSnapshot>) -> bool {
@@ -764,6 +790,25 @@ mod tests {
             layer,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn ids_follow_their_control_when_the_screen_changes() {
+        let node = |id: &str, role: &str, name: &str, top: i32| opendive_uia::UiNode {
+            id: id.into(), role: role.into(), name: name.into(), is_enabled: true,
+            rect: opendive_uia::Rect { left: 0, top, right: 100, bottom: top + 20 }, ..Default::default()
+        };
+        let seen = UiSnapshot { nodes: vec![node("e1", "edit", "Search", 0), node("e2", "btn", "Go", 30)], ..Default::default() };
+        let now = UiSnapshot { nodes: vec![node("e1", "btn", "Accept", 0), node("e2", "edit", "Search", 40)], ..Default::default() };
+        let mut step = PlannedStep { tool: "type_text".into(), args: json!({"id": "e1", "text": "cats"}) };
+        follow_control(&mut step, Some(&seen), Some(&now));
+        assert_eq!(step.args["id"], "e2");
+        let mut step = PlannedStep { tool: "click".into(), args: json!({"id": "e2"}) };
+        follow_control(&mut step, Some(&seen), Some(&now));
+        assert_eq!(step.args, json!({"name": "Go"}), "nothing else is clicked");
+        let mut step = PlannedStep { tool: "click".into(), args: json!({"id": "e2"}) };
+        follow_control(&mut step, Some(&seen), Some(&seen));
+        assert_eq!(step.args["id"], "e2");
     }
 
     #[test]

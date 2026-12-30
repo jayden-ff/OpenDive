@@ -241,6 +241,20 @@ pub(super) fn should_reject_nav_only_done(goal: &str, summary: &str) -> bool {
     goal_requires_post_nav_action(goal)
 }
 
+/// An answer in plain words instead of JSON: "That is the weather widget of Windows."
+/// Only for a question, and not if it announces what it is going to do.
+pub(super) fn plain_answer(goal: &str, raw: &str) -> Option<String> {
+    const ASKS: &[&str] = &["what", "what's", "whats", "who", "where", "when", "why", "how", "which", "explain", "was", "wer", "wo", "wann", "warum",
+        "wieso", "wie", "welche", "welcher", "welches", "erklar", "erklare"];
+    const ANNOUNCES: &[&str] = &["i'll ", "i will ", "i'm going to", "let me ", "ich werde ", "ich öffne ", "opening ", "first,", "sure"];
+    let text = raw.trim();
+    let low = text.to_lowercase();
+    let asked = goal.contains('?') || goal.split_whitespace()
+        .any(|w| ASKS.contains(&opendive_core::german::fold(w.trim_matches(|c: char| !c.is_alphanumeric())).as_str()));
+    let plain = asked && !text.contains(['{', '}', '`']) && text.split_whitespace().count() >= 3 && text.chars().count() <= 1200;
+    (plain && !ANNOUNCES.iter().any(|a| low.starts_with(a))).then(|| text.to_string())
+}
+
 /// Strips a premature inline `{"tool":"done"}` at the end of a `steps` batch when:
 /// 1. The batch ran an observation tool (`screenshot`/`inspect`/`list_files`/`read_file`/etc.)
 ///    whose output the model hasn't even seen yet, OR

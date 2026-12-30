@@ -28,6 +28,8 @@ pub(super) struct ReadyPlan {
     pub(super) words: String,
     pub(super) turn: opendive_providers::AheadTurn,
     pub(super) rest: String,
+    /// The screen it was made for.
+    pub(super) screen: Option<UiSnapshot>,
 }
 
 pub(super) fn done_while_speaking(log: &[String]) -> String {
@@ -231,13 +233,15 @@ impl AgentHarness {
                 };
                 let (tx, deltas) = mpsc::unbounded_channel();
                 match providers.think_ahead(&cfg.provider, request, tx).await {
-                    Ok(turn) => plans.add(Draft::new(part, done.len(), turn, deltas)),
+                    Ok(turn) => plans.add(Draft::new(part, done.len(), turn, deltas, snap.clone())),
                     Err(_) => break ChainEnd::Planner,
                 }
             }
             let ripe = if input.is_final { plans.next_step(&done) } else { plans.agreed(&input.text, &done) };
             if let Some(ripe) = ripe.filter(|s| !held.iter().any(|h| same_step(h, s))) {
                 let began = Instant::now();
+                let mut now = ripe.clone();
+                crate::plan_guard::follow_control(&mut now, plans.screen_for(&ripe), snap.as_ref());
                 let result = tokio::select! {
                     biased;
                     _ = self.hub.cancelled() => {
@@ -245,7 +249,7 @@ impl AgentHarness {
                         exec_gate.on_cancel();
                         break ChainEnd::Cancelled;
                     }
-                    result = self.foreseen_step(run_id, step, cfg, cancel_epoch, exec_gate, &ripe, &input.text, seen.as_ref(), snap) => result,
+                    result = self.foreseen_step(run_id, step, cfg, cancel_epoch, exec_gate, &now, &input.text, seen.as_ref(), snap) => result,
                 };
                 match result {
                     Ok(Some(summary)) => {
@@ -333,7 +337,7 @@ impl AgentHarness {
         if matches!(run.end, ChainEnd::Planner) && input.is_final && plans.finished() {
             if let Some(plan) = plans.take() {
                 match plan.rest(&done) {
-                    Some(rest) => run.draft = Some(ReadyPlan { words: plan.words.clone(), rest, turn: plan.into_turn() }),
+                    Some(rest) => run.draft = Some(ReadyPlan { words: plan.words.clone(), rest, screen: plan.screen.clone(), turn: plan.into_turn() }),
                     // Everything in it is done. The model only has to look at the result.
                     None => { let _ = providers.adopt(plan.into_turn()).await; run.adopted = true; }
                 }
@@ -353,7 +357,7 @@ impl AgentHarness {
             prompt.push_str("This is live microphone speech. Only for clear background conversation or speech to someone else, return exactly {\"ignore\":true}.\n");
         }
         prompt.push_str(&format!("USER GOAL: {}\n", text));
-        prompt.push_str("[DRAFT]: The user may still be speaking. Plan the words above as a complete request, all steps in order. If they are not a request yet, reply {\"steps\":[]}. Begin a plan with \"sure\": how many of its first steps stay exactly right no matter how the sentence goes on, 0 if more words could still change the first one. Example: {\"sure\":1,\"steps\":[...]}.\n");
+        prompt.push_str("[DRAFT]: The user may still be speaking. Plan the words above as a complete request, all steps in order. If they are not a request yet, reply {\"steps\":[]}. Begin a plan with \"sure\": how many of its first steps stay exactly right no matter how the sentence goes on, 0 if more words could still change the first one. Example: {\"sure\":1,\"steps\":[...]}. If the steps complete the request, the last one is done.\n");
         if crate::chain::may_hold_parts(text) {
             prompt.push_str(FINISHED_PART);
         }
@@ -375,7 +379,7 @@ impl AgentHarness {
             prompt.push_str("\nCURRENT SCREEN UIA DOM:\n");
             prompt.push_str(&snap.to_compact_prompt(90));
         }
-        prompt.push_str("\nReply with ONE JSON object for the next action (or {\"done\":\"<verified summary>\"} only after the action actually succeeded):");
+        prompt.push_str(REPLY_NOW);
         let (process, title) = snap.map_or(("", ""), |s| (s.window.process_name.as_str(), s.window.title.as_str()));
         let addendum = crate::prompt::lazy_app_addendum(process, title, text);
         if !addendum.is_empty() {
@@ -622,7 +626,7 @@ pub(super) async fn next_user_intent(
 }
 
 /// Lets the model hear where one instruction ends and the next begins. No list of verbs covers how people speak.
-pub(super) const FINISHED_PART: &str = "First check: do the words hold a complete instruction to make, write, draw, fill in or change something, and has the user already gone on to a separate request, in whatever wording (\"and then I'd also like\", \"ach und so nen\")? Then don't plan. Reply only {\"finished\":\"<the words up to the end of the last complete instruction, copied exactly from the first word>\"}. It is not separate if it adds a detail, a correction, another item of the same list or more of the text to be written or sent. Instructions that only open, search or look something up don't count.\n";
+pub(super) const FINISHED_PART: &str = "First check: do the words hold a complete instruction to make, write, draw, fill in or change something, and has the user already gone on to a separate request with words of its own that you can see here, in whatever wording (\"and then I'd also like\", \"ach und so nen\")? Then don't plan. Reply only {\"finished\":\"<the words up to the end of the last complete instruction, copied exactly from the first word>\"}. It is not separate if it adds a detail, a correction, another item of the same list or more of the text to be written or sent. Never end it in the middle of a phrase, and never repeat all the words. Instructions that only open, search or look something up don't count.\n";
 
 /// Asks nothing but that, where a plan would first need a picture of the screen.
 pub(super) fn parts_request(cfg: &AppConfig, text: &str) -> TurnRequest {

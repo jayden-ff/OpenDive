@@ -25,6 +25,17 @@ pub(super) fn channel_loading(snap: &UiSnapshot) -> bool {
     is_channel(snap) && first_video(snap).is_none()
 }
 
+/// A page that has begun to load and shows almost nothing yet.
+pub(super) fn page_is_empty(snap: &UiSnapshot) -> bool {
+    if !opendive_uia::is_browser_process(&snap.window.process_name) { return false; }
+    let Some(page) = snap.nodes.iter().filter(|n| n.role == "doc").max_by_key(|n| n.rect.area()) else { return false };
+    page.value.as_deref().is_some_and(|url| url.starts_with("http"))
+        && snap.nodes.iter().filter(|n| n.id != page.id && {
+            let (x, y) = n.center();
+            page.rect.contains_point(x, y)
+        }).count() < 3
+}
+
 pub(crate) fn is_reuse_window_app(app_low: &str) -> bool {
     [
         "blender", "spotify", "discord", "slack", "obsidian", "notion", "figma", "dia", "chrome",

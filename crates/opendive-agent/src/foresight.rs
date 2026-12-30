@@ -37,13 +37,15 @@ pub fn complete_part(text: &str) -> &str {
     part
 }
 
+/// After these the sentence always goes on.
+const LEADS_ON: &[&str] = &[
+    "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "und", "oder", "aber", "dann",
+    "nach", "von", "vom", "zum", "zur", "im", "ins", "am", "bei", "für", "über", "wie", "was", "wo",
+    "the", "a", "and", "or", "then", "of", "for", "from", "with", "how", "what", "where",
+];
+
 /// Whether there is enough to plan with.
 pub fn worth_planning(text: &str) -> bool {
-    const LEADS_ON: &[&str] = &[
-        "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "und", "oder", "aber", "dann",
-        "nach", "von", "vom", "zum", "zur", "im", "ins", "am", "bei", "für", "über", "wie", "was", "wo",
-        "the", "a", "and", "or", "then", "of", "for", "from", "with", "how", "what", "where",
-    ];
     let words = words(text);
     words.split(' ').count() >= 3 && words.rsplit(' ').next().is_some_and(|last| !LEADS_ON.contains(&last))
 }
@@ -132,6 +134,16 @@ fn finished_words(text: &str) -> Option<String> {
     (!words.trim().is_empty()).then_some(words)
 }
 
+/// Whether the model has seen the next instruction begin after the words it calls finished. Now and then it
+/// names everything it was given, although the user is in the middle of a phrase.
+fn goes_on_after(seen: &str, named: &str) -> bool {
+    const HESITATES: &[&str] = &["um", "uh", "uhm", "äh", "ähm", "hm", "so", "that", "this", "with", "to", "in", "on", "mit", "dass", "zu", "auf"];
+    let named = words(named);
+    let more = seen.strip_prefix(&named).filter(|rest| rest.starts_with(' ')).map_or(0, |rest| rest.split_whitespace()
+        .filter(|w| !JOINTS.contains(w) && !HESITATES.contains(w)).count());
+    more >= 1 && named.rsplit(' ').next().is_some_and(|last| !LEADS_ON.contains(&last) && !JOINTS.contains(&last) && !HESITATES.contains(&last))
+}
+
 pub struct Draft {
     pub words: String,
     turn: AheadTurn,
@@ -144,13 +156,15 @@ pub struct Draft {
     knows: usize,
     finished: bool,
     asked: Instant,
+    /// The screen the plan was made for. Its ids belong to that one.
+    pub screen: Option<opendive_uia::UiSnapshot>,
 }
 
 impl Draft {
-    pub fn new(text: &str, knows: usize, turn: AheadTurn, deltas: mpsc::UnboundedReceiver<TurnDelta>) -> Self {
+    pub fn new(text: &str, knows: usize, turn: AheadTurn, deltas: mpsc::UnboundedReceiver<TurnDelta>, screen: Option<opendive_uia::UiSnapshot>) -> Self {
         Self {
             words: words(text), knows, turn, deltas, text: String::new(), read_to: 0, parser: StreamingActionParser::steps_first(),
-            steps: Vec::new(), finished: false, asked: Instant::now(),
+            steps: Vec::new(), finished: false, asked: Instant::now(), screen,
         }
     }
 
@@ -294,7 +308,12 @@ impl Foresight {
 
     /// The part of the sentence the newest answer calls finished.
     pub fn finished_part(&self) -> Option<String> {
-        self.drafts.iter().rev().find_map(|d| finished_words(&d.text))
+        self.drafts.iter().rev().find_map(|d| finished_words(&d.text).filter(|named| goes_on_after(&d.words, named)))
+    }
+
+    /// The screen of the plan this step is from.
+    pub fn screen_for(&self, step: &PlannedStep) -> Option<&opendive_uia::UiSnapshot> {
+        self.drafts.iter().rev().find(|d| d.steps.contains(step))?.screen.as_ref()
     }
 
     /// The words of the newest plan that has steps.
@@ -357,6 +376,16 @@ mod tests {
 
     fn open(url: &str) -> PlannedStep {
         serde_json::from_value(json!({"tool": "open_url", "args": {"url": url}})).unwrap()
+    }
+
+    #[test]
+    fn a_part_is_finished_only_once_the_next_one_begins() {
+        let seen = words("search for a video that, um, explains cats");
+        assert!(!goes_on_after(&seen, "search for a video that, um, explains cats"));
+        assert!(!goes_on_after(&seen, "search for a video that, um"));
+        assert!(!goes_on_after(&words("write a letter um"), "write a letter"));
+        assert!(goes_on_after(&words("write a letter and I'd also like a poem"), "Write a letter"));
+        assert!(goes_on_after(&words("male ihn ach und so nen Steckbrief"), "male ihn"));
     }
 
     #[test]

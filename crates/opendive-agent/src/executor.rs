@@ -2997,6 +2997,8 @@ impl ToolExecutor {
                 "open_url" if is_new_google_doc => 2800,
                 "open_url" if is_youtube_results => 2200,
                 "open_app" => 3200,
+                // One more look at a page that is still empty costs less than another question to the model.
+                "open_url" | "open_path" | "switch_tab" | "click" | "type_text" | "hotkey" if fresh.as_ref().is_some_and(page_is_empty) => 1900,
                 "open_url" | "open_path" if cv_already_settled => 350,
                 "open_url" | "open_path" => 1100,
                 "click" | "select" if is_yt_sort_tab => 700,
@@ -3054,7 +3056,7 @@ impl ToolExecutor {
                     });
                 let yt_results_loading =
                     (is_youtube_results || is_youtube_search(now)) && first_video(now).is_none();
-                let pending = if still_self || doc_still_loading || yt_results_loading || !app_ready {
+                let pending = if still_self || doc_still_loading || yt_results_loading || !app_ready || page_is_empty(now) {
                     true
                 } else if let Some(prev) = last_snap {
                     match tool {

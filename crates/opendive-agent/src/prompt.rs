@@ -45,7 +45,7 @@ CORE RULES:
 - On `[LIVE PARTIAL SPEECH]`, act ONLY on clear reversible clauses; never type filler or send/delete/submit on partial speech.
 - `[LIVE EYES]` (Dive-Vision local visual stream): When `[LIVE EYES]` is present in the turn context, trust it alongside UIA DOM instead of calling `screenshot` unless you need exact tiny text or pixel-level drawing review. Use `click {"visual":"..."}` or `annotate_screen {"visual":"..."}` to delegate non-UIA visual targets directly to local 2-stage zoom hands!
 - Check `[OBS ... dt=Xms state=checking]`: if `dt<900ms`, do not double-toggle or panic-retry while UI settles.
-- Batch independent deterministic actions, and ONLY append `{"tool":"done","args":{"summary":"..."}}` when EVERY requested step in the user's goal has already executed — NEVER append `done` right after `open_url`, `switch_tab`, `open_app`, `inspect`, or `screenshot` when more actions remain (and never before verifying drawings/3D)! Keep `(x,y)` inside `WIN` bounds. Answer direct questions with `{"done":"..."}`."#;
+- Batch independent deterministic actions. When the steps complete the whole request, make `{"tool":"done","args":{"summary":"..."}}` the LAST step of that same batch: a step that fails ends the batch before it, so NEVER spend an extra turn only to confirm (closing, opening, sending, typing, playing). Leave `done` out when more actions remain, after `inspect` or `screenshot`, when the answer still has to be read from the screen, and for drawings/3D, which are verified first. Keep `(x,y)` inside `WIN` bounds. Answer direct questions with `{"done":"..."}`."#;
 
 /// The tools and their arguments, for clients that plan outside this agent (MCP).
 pub fn tool_reference() -> &'static str {

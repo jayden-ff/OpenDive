@@ -255,6 +255,17 @@ pub struct UiSnapshot {
     /// True when the foreground window matched `[privacy] excluded_apps` and was withheld.
     #[serde(default)]
     pub is_excluded_window: bool,
+    /// The user's mouse and what is under it, for "what is this?".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pointer: Option<Pointer>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Pointer {
+    pub x: i32,
+    pub y: i32,
+    pub role: String,
+    pub name: String,
 }
 
 impl UiSnapshot {
@@ -320,6 +331,18 @@ impl UiSnapshot {
                 })
                 .collect();
             out.push_str(&format!("TABS: [{}]\n", tab_labels.join(", ")));
+        }
+
+        if let Some(at) = &self.pointer {
+            // Unnamed parts say little, the smallest named one around them says more.
+            let around = self.nodes.iter().filter(|n| !n.name.is_empty() && !n.is_protected && n.rect.contains_point(at.x, at.y))
+                .min_by_key(|n| n.rect.area());
+            let under = match around {
+                _ if !at.name.is_empty() => format!(" over {} \"{}\"", at.role, truncate_str(&at.name, 80)),
+                Some(n) => format!(" over {} {} \"{}\"", n.id, n.role, truncate_str(&n.name, 80)),
+                None => String::new(),
+            };
+            out.push_str(&format!("USER'S MOUSE: ({},{}){under} (what \"this\" or \"here\" means)\n", at.x, at.y));
         }
 
         let interactive_count = self.nodes.iter().filter(|n| n.is_interactive()).count();
@@ -774,6 +797,15 @@ mod tests {
             verify_live_target("edit", "Password", r, "edit", "Password", r, true, false, true),
             TargetVerification::ProtectedField { .. }
         ));
+    }
+
+    #[test]
+    fn the_prompt_says_what_the_mouse_points_at() {
+        let node = UiNode { id: "e4".into(), role: "link".into(), name: "Cat video".into(), rect: Rect { left: 0, top: 0, right: 90, bottom: 90 }, ..Default::default() };
+        let mut snap = UiSnapshot { nodes: vec![node], pointer: Some(Pointer { x: 10, y: 10, ..Default::default() }), ..Default::default() };
+        assert!(snap.to_compact_prompt(9).contains("USER'S MOUSE: (10,10) over e4 link \"Cat video\""));
+        snap.pointer = Some(Pointer { x: 500, y: 10, role: "btn".into(), name: "Weather".into() });
+        assert!(snap.to_compact_prompt(9).contains("(500,10) over btn \"Weather\""));
     }
 
     #[test]

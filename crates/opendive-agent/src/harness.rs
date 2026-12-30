@@ -2894,7 +2894,7 @@ impl AgentHarness {
                 turn_prompt.push_str("\nCURRENT SCREEN UIA DOM:\n");
                 turn_prompt.push_str(&snap.to_compact_prompt(90));
             }
-            turn_prompt.push_str("\nReply with ONE JSON object for the next action (or {\"done\":\"<verified summary>\"} only after the action actually succeeded):");
+            turn_prompt.push_str(REPLY_NOW);
 
             // Dive 5 Phase D5.2b — Tier 0.5 Local Sub-1B CPU Reflex Bridge (`Dive-Reflex-0.6B`).
             // Strictly gated by `reflex_guard`: pre-bypasses complex/conversational/self-window
@@ -3600,6 +3600,7 @@ impl AgentHarness {
             let first_press_prefetch = last_snap
                 .as_ref()
                 .and_then(|s| crate::plan_guard::guess_first_press(&input.text, s));
+            let asked_on = foreseen.as_ref().and_then(|plan| plan.screen.clone()).or_else(|| last_snap.clone());
             let turn_future = async {
                 match foreseen {
                     Some(plan) => {
@@ -3662,7 +3663,8 @@ impl AgentHarness {
                         break None;
                     }
                     res = &mut turn_future => break Some(res),
-                    Some(s_act) = stream_act_rx.recv(), if stream_enabled && pinned_hwnd.is_none() => {
+                    Some(mut s_act) = stream_act_rx.recv(), if stream_enabled && pinned_hwnd.is_none() => {
+                        crate::plan_guard::follow_control(&mut s_act.step, asked_on.as_ref(), last_snap.as_ref());
                         #[cfg(target_os = "linux")]
                         if !early.accepts(s_act.seq) || dom_changed_mid_turn || plan_revised {
                             continue;
@@ -4157,7 +4159,11 @@ impl AgentHarness {
                 );
             }
 
-            let decision = match extract_decision(&resp.raw_text) {
+            let decision = match extract_decision(&resp.raw_text)
+                .or_else(|e| plain_answer(&input.text, &resp.raw_text).filter(|_| streamed_batch_reports.is_empty()
+                    && provider_limit(&resp.raw_text, cfg.provider.display_name()).is_none())
+                    .map(|summary| AgentDecision::Done { thought: None, summary, quiet: false }).ok_or(e))
+            {
                 Ok(d) => {
                     model_ready = true;
                     providers.mark_ready(
@@ -5235,22 +5241,8 @@ impl AgentHarness {
                             break;
                         }
 
-                        // If this is step 2+ of a batch and references an ID from pre_batch_snap,
-                        // enrich with its exact element name so re-lookup survives DOM shifts!
-                        if idx > 0 {
-                            if let (Some(pre), Some(obj)) = (&pre_batch_snap, planned.args.as_object_mut()) {
-                                if !obj.contains_key("name") {
-                                    if let Some(id_str) = obj.get("id").and_then(|v| v.as_str()).map(|s| s.to_string()) {
-                                        if let Some(orig) = pre.find_node(Some(&id_str), None) {
-                                            if !orig.name.is_empty() {
-                                                obj.insert("name".into(), serde_json::Value::String(orig.name.clone()));
-                                                obj.remove("id");
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        // The ids are those of the screen the model saw. By now they may belong to others.
+                        crate::plan_guard::follow_control(&mut planned, asked_on.as_ref(), last_snap.as_ref());
 
                         // Block accidental click on highlight-only / "not click" goals (e.g. clicking
                         // "Unstar" when the user asked "highlight how many stars it has").
@@ -6394,6 +6386,9 @@ mod linux_progress_tests {
 pub fn standby_system_prompt(cfg: &AppConfig) -> String {
     build_turn_system_prompt(cfg, &cfg.model, cfg.reasoning_effort)
 }
+
+/// The end of every request.
+const REPLY_NOW: &str = "\nReply with ONE JSON object. If your steps complete the request, the last of them is {\"tool\":\"done\",\"args\":{\"summary\":\"...\"}}. If the result above already shows it is complete, reply {\"done\":\"<summary>\"}:";
 
 fn build_turn_system_prompt(cfg: &AppConfig, model: &str, effort: opendive_core::ReasoningEffort) -> String {
     // The same text as for the model it starts with, so Claude can be given it ahead.
