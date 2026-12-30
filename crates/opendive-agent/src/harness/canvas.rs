@@ -11,6 +11,10 @@ pub(super) fn is_visual_creation_batch(
     in_canvas_app: bool,
     goal: &str,
 ) -> bool {
+    if steps.iter().any(|s| matches!(s.tool.as_str(), "whiteboard" | "picture")) {
+        // Laid out by OpenDive, there is nothing to correct.
+        return false;
+    }
     if steps.iter().any(|s| s.tool == "draw_strokes") {
         return true;
     }

@@ -301,6 +301,8 @@ struct Spare {
     new: bool,
     /// It worked on an earlier task. One that has not is better.
     used: bool,
+    /// It carried out the task before this one, so it knows best what the user is talking about.
+    last: bool,
     model: String,
 }
 
@@ -334,7 +336,7 @@ impl Drop for Lease {
 
 const NEW_DRAFT: &str = "[NEW DRAFT]: None of your earlier drafts here was carried out. Plan this request again from its beginning.\n";
 /// For a process that already worked on another task.
-const NEW_TASK: &str = "[NEW TASK]: Everything above belongs to earlier tasks and is over. Do not go on with it, repeat it or use its element ids.\n";
+const NEW_TASK: &str = "[NEXT MESSAGE]: The steps above are over, their element ids and drafts no longer count. What you read and found out there still does. Answer only what follows, in the usual form.\n";
 
 /// A plan made before the user has finished speaking. Dropping it stops Claude.
 pub struct AheadTurn {
@@ -351,7 +353,7 @@ impl AheadTurn {
     /// Lets the next plan have the process of this one, if it has finished. The plan itself stays usable.
     pub fn lend(&self) {
         if let (Some(process), Ok(runtime)) = (self.ready.lock().take(), tokio::runtime::Handle::try_current()) {
-            self.spares.lock().push(Spare { process: runtime.spawn(async move { Some(process) }), new: false, used: false, model: self.model.clone() });
+            self.spares.lock().push(Spare { process: runtime.spawn(async move { Some(process) }), new: false, used: false, last: false, model: self.model.clone() });
         }
     }
 }
@@ -371,7 +373,7 @@ impl Drop for AheadTurn {
                 _ => None,
             }
         });
-        self.spares.lock().push(Spare { process, new: false, used: false, model: self.model.clone() });
+        self.spares.lock().push(Spare { process, new: false, used: false, last: false, model: self.model.clone() });
     }
 }
 
@@ -471,7 +473,7 @@ impl WarmClaudeClient {
             }
             Some(fresh)
         });
-        Spare { process, new: true, used: false, model: name }
+        Spare { process, new: true, used: false, last: false, model: name }
     }
 
     pub async fn send_turn(
@@ -592,6 +594,12 @@ impl WarmClaudeClient {
         self.spares.lock().clear();
     }
 
+    /// The task is over. The next one goes on in the same conversation, also when it is planned ahead.
+    pub async fn rest(&self) {
+        let old = self.active.lock().await.take();
+        self.keep_for_later(old);
+    }
+
     /// A process for planning ahead. When it was the last one, another gets ready in the background.
     async fn lane(self: &Arc<Self>, model: &str, effort: ReasoningEffort, system_prompt: &str) -> Result<LiveClaudeProcess> {
         let ready = self.take_spare(model, effort).await;
@@ -613,15 +621,17 @@ impl WarmClaudeClient {
 
     /// The process of a task that is over stays as a spare. Starting a new one takes seconds.
     fn keep_for_later(&self, old: Option<LiveClaudeProcess>) {
-        let old = old.map(|process| (process.model.clone(), tokio::spawn(async move { Some(process) })));
+        let old = old.map(|process| (process.model.clone(), tokio::spawn(async move { Some(process) }), true));
         let mut spares = self.spares.lock();
-        for (model, process) in std::mem::take(&mut *self.returning.lock()).into_iter().chain(old) {
+        if old.is_some() { spares.iter_mut().for_each(|s| s.last = false); }
+        let returning = std::mem::take(&mut *self.returning.lock());
+        for (model, process, last) in returning.into_iter().map(|(model, process)| (model, process, false)).chain(old) {
             let process = tokio::spawn(async move {
                 let mut process = process.await.ok().flatten()?;
                 process.before = Some(NEW_TASK);
                 Some(process)
             });
-            spares.push(Spare { process, new: false, used: true, model });
+            spares.push(Spare { process, new: false, used: true, last, model });
         }
         // Each one needs memory.
         while spares.len() > MAX_SPARES && let Some(at) = spares.iter().position(|s| s.used) {
@@ -644,7 +654,7 @@ impl WarmClaudeClient {
                 let mut spares = self.spares.lock();
                 // One that is still being stopped takes a moment, one that has just been started takes seconds.
                 let at = (0..spares.len()).filter(|&at| spares[at].model == model)
-                    .min_by_key(|&at| (!spares[at].process.is_finished(), spares[at].new, spares[at].used))?;
+                    .min_by_key(|&at| (!spares[at].last, !spares[at].process.is_finished(), spares[at].new, !spares[at].used, std::cmp::Reverse(at)))?;
                 spares.remove(at)
             };
             let Ok(Some(proc)) = next.process.await else { continue };
@@ -1135,8 +1145,8 @@ for line in sys.stdin:
             let reply = client.send_turn(&request, None).await.unwrap();
             assert!(reply.elapsed_ms < 700, "task {task} took {} ms", reply.elapsed_ms);
             assert!(!reply.raw_text.contains("SYS"), "{}", reply.raw_text);
-            let used = reply.raw_text.contains("NEW TASK");
-            assert_eq!(used, task > 1, "clean ones come first: {}", reply.raw_text);
+            let used = reply.raw_text.contains("NEXT MESSAGE");
+            assert_eq!(used, task > 0, "the last one goes on: {}", reply.raw_text);
             assert!(client.spares.lock().len() <= MAX_SPARES);
         }
         client.shutdown().await;

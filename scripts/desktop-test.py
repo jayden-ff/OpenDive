@@ -221,6 +221,27 @@ def paint(c):
     c.look("paint-drawn")
 
 
+PICTURE = """<svg viewBox="0 0 1152 648"><rect width="1152" height="648" fill="#eaf4ff"/><circle cx="950" cy="120" r="60" fill="#ffd43b"/>
+<rect y="480" width="1152" height="168" fill="#8ce99a"/><rect x="380" y="280" width="320" height="220" fill="#ffc078" stroke="#000" stroke-width="4"/>
+<path d="M350 290 540 150 730 290z" fill="#e03131" stroke="#000" stroke-width="4"/><text x="420" y="600" font-size="48">Our house</text></svg>"""
+
+
+def finished_content(c):
+    """A picture in Paint and a whiteboard in Excalidraw go in with one step each. Look at the screenshots."""
+    c.run(("open_app", {"app": "paint"}), title="picture-open")
+    time.sleep(3)
+    for name in ("picture", "picture-again"):
+        c.run(("picture", {"svg": PICTURE, "clear": name != "picture"}), title=name)
+        c.look(name)
+    c.run(("open_url", {"url": "https://excalidraw.com/"}), title="board-open")
+    time.sleep(8)
+    cards = [{"heading": str(1931 + 20 * i), "text": "Die Schule bekommt ein neues Haus mit Bibliothek. " * (i % 3 + 1)} for i in range(5)]
+    for layout in ("timeline", "mindmap"):
+        c.run(("whiteboard", {"title": "100 Jahre Schule", "layout": layout, "cards": cards, "clear": True}), title=f"board-{layout}")
+        time.sleep(1)
+        c.look(f"board-{layout}")
+
+
 def speak(sentence, *extra):
     done = subprocess.run([sys.argv[1], "speak", sentence, *extra], capture_output=True, text=True, encoding="utf-8", timeout=400)
     say(f"--- speak: {sentence}\n{done.stdout}\n{done.stderr[-600:]}")
@@ -537,7 +558,7 @@ def heard_loose(c):
 
 # Three computers share these. Without a number, one does all of them.
 PARTS = (
-    (notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web, typed_in_app),
+    (finished_content, notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web, typed_in_app),
     (ahead, loose, parts, free_words, pauses, closing, tabs, at_once, undone, everyday),
     (logo, *(heard_web, heard_sum, heard_loose) * 3),  # what is heard differs each time
 )

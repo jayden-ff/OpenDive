@@ -72,6 +72,7 @@ impl Did {
             // What was sent with Enter does not come back by editing the field.
             "type_text" if self.args["press_enter"] == true => Back::Nothing,
             "type_text" => Back::Text(self.control.as_ref().and_then(|(_, value)| value.clone())),
+            "whiteboard" | "picture" => Back::Keys("ctrl+z"),
             "clipboard_write" | "clipboard_copy_files" if self.args["paste"] == true => Back::Keys("ctrl+z"),
             "toggle" => {
                 let mut args = self.args.clone();

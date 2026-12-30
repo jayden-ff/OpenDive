@@ -13,6 +13,7 @@ opendive-uia.workspace = true
 opendive-voice.workspace = true
 chrono.workspace = true
 cozy-chess = "0.3.4"
+resvg = { version = "0.51", default-features = false, features = ["text", "system-fonts"] }
 parking_lot.workspace = true
 serde.workspace = true
 serde_json.workspace = true

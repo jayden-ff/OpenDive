@@ -26,6 +26,7 @@ fn has_target(args: &Value) -> bool {
 pub fn types_blindly(tool: &str, args: &Value) -> bool {
     match tool {
         "type_text" => !has_target(args),
+        "whiteboard" | "picture" => true,
         "clipboard_write" | "clipboard_copy_files" => args["paste"] == true,
         "hold_key" => true,
         _ => keys(tool, args).is_some_and(|k| !switches_window(tool, args) && k != "escape"),
@@ -77,6 +78,18 @@ pub struct DocumentGuard {
     opened: bool,
 }
 
+/// The title of the page in front if the keyboard belongs to the page itself or to a link in it. Words typed
+/// there are lost or trigger its shortcuts. Drawing boards and online editors take keys anywhere.
+fn page_without_field(now: &UiSnapshot) -> Option<&str> {
+    const TAKES_KEYS: &[&str] = &["excalidraw", "docs.google", "figma", "canva", "miro", "tldraw", "office", "sharepoint", "onedrive", "notion", "draw.io", "diagrams.net",
+        "monkeytype", "github.dev", "vscode", "overleaf"];
+    let page = now.nodes.iter().find(|n| n.role == "doc")?;
+    let place = format!("{} {}", now.window.title, page.value.as_deref().unwrap_or("")).to_lowercase();
+    let focus = now.nodes.iter().rfind(|n| n.has_focus)?;
+    let on_page = focus.role == "link" || focus.role == "doc" && focus.value.as_deref().is_some_and(|v| v.starts_with("http"));
+    (on_page && !TAKES_KEYS.iter().any(|t| place.contains(t))).then_some(now.window.title.as_str())
+}
+
 impl DocumentGuard {
     /// `seen` is the screen the batch was planned on, `now` the current one.
     pub fn check(&mut self, seen: Option<&UiSnapshot>, now: &UiSnapshot, tool: &str, args: &Value) -> Result<(), String> {
@@ -105,12 +118,21 @@ impl DocumentGuard {
         }
         let edits = matches!(tool, "type_text") || (tool == "clipboard_write" && args["paste"] == true)
             || (tool == "clipboard_copy_files" && args["paste"] == true)
-            || pressed.is_some_and(|k| {
+            || pressed.as_ref().is_some_and(|k| {
                 let key = k.rsplit('+').next().unwrap_or("");
                 matches!(key, "delete" | "del" | "backspace" | "enter" | "return")
                     || matches!(k.as_str(), "ctrl+x" | "ctrl+v" | "ctrl+z" | "ctrl+y" | "ctrl+s")
             });
-        if !edits || self.cleared.contains(&now.window.hwnd) || crate::executor::is_chromium_or_browser(&now.window.process_name) {
+        if !edits {
+            return Ok(());
+        }
+        if crate::executor::is_chromium_or_browser(&now.window.process_name) {
+            return match page_without_field(now).filter(|_| !has_target(args) && !matches!(pressed.as_deref(), Some("enter" | "return" | "ctrl+s"))) {
+                Some(page) => Err(format!("The page \"{page}\" is in front and none of its text fields is active, so nothing was typed. Switch to the right tab first, or click the field")),
+                None => Ok(()),
+            };
+        }
+        if self.cleared.contains(&now.window.hwnd) {
             return Ok(());
         }
         let title = |s: &UiSnapshot| s.window.title.trim_start_matches(['*', '●', '•', ' ']).to_string();
@@ -156,6 +178,23 @@ mod tests {
             }],
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn text_never_goes_to_a_page_without_an_active_field() {
+        let mut page = editor(5, "Our history - Google Chrome", Some("https://school.example/history"), 700);
+        page.window.process_name = "chrome.exe".into();
+        let text = json!({"text": "1931"});
+        let check = |s: &UiSnapshot, args: &Value| DocumentGuard::default().check(Some(s), s, "type_text", args);
+        assert!(check(&page, &text).is_err());
+        assert!(check(&page, &json!({"text": "1931", "id": "e9"})).is_ok());
+        assert!(DocumentGuard::default().check(None, &page, "switch_tab", &json!({"target": "Excalidraw"})).is_ok());
+        let mut board = page.clone();
+        board.nodes[0].value = Some("https://excalidraw.com/".into());
+        assert!(check(&board, &text).is_ok());
+        // An editor inside the page has no address of its own.
+        page.nodes[0].value = Some("Dear".into());
+        assert!(check(&page, &text).is_ok());
     }
 
     #[test]

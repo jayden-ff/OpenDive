@@ -611,6 +611,9 @@ impl AgentHarness {
         let mut non_nav_actions_executed = 0usize;
         let mut annotation_succeeded = false;
         let mut unexecuted_done_rejects = 0usize;
+        // How often the model was sent back to work after it had given up.
+        let mut sent_back = 0usize;
+        let mut answered_for_draft = false;
         let mut premature_done_rejects = 0usize;
         let mut missing_visual_checks = 0usize;
         let mut saw_visual_on_last_turn: bool;
@@ -754,6 +757,7 @@ impl AgentHarness {
                 && p.provider_turns_in_session < MAX_ACP_TURNS_BEFORE_ROLLOVER
         });
         let mut needs_session = !same_acp_context;
+        if needs_session && cfg.provider == opendive_core::ProviderKind::Claude { providers.rest().await; }
         let mut used_provider = same_acp_context;
         let mut provider_turns_in_session = if same_acp_context {
             resume.map_or(0, |p| p.provider_turns_in_session)
@@ -1161,7 +1165,7 @@ impl AgentHarness {
                 };
                 if self.hub.is_cancelled() { continue; }
             }
-            let demand = crate::model_profile::demand(&input.text);
+            let demand = crate::model_profile::demand_in(&input.text, &prior_history.iter().map(|t| t.goal.clone()).collect::<Vec<_>>());
             if picked.is_some_and(|now| demand > now) {
                 picked = Some(demand);
                 cfg.pick_model(demand);
@@ -4188,6 +4192,12 @@ impl AgentHarness {
                         final_summary = msg;
                         break;
                     }
+                    // The question about finished parts belonged to a plan made while the user was speaking.
+                    if resp.raw_text.trim_start().starts_with("{\"finished\"") && !resp.raw_text.contains("\"steps\"") && streamed_batch_reports.is_empty() && !answered_for_draft {
+                        answered_for_draft = true;
+                        recovery_note = "The question about finished parts is over. The user has finished speaking. Now carry out the goal with {\"steps\":[...]}.".into();
+                        continue;
+                    }
                     parse_failures += 1;
                     escalation.record_stuck(strong_model);
                     if parse_failures >= 2 {
@@ -4501,6 +4511,12 @@ impl AgentHarness {
                             );
                             continue;
                         }
+                    }
+                    if input.is_final && sent_back < 2 && !self.hub.is_cancelled() && gives_up(&input.text, &summary) {
+                        sent_back += 1;
+                        recovery_note = GO_ON.into();
+                        self.traces.push_event(&run_id, TraceEvent::new(step, TraceEventKind::LocalDecision, "Not finished, going on", &summary));
+                        continue;
                     }
                     if model_executed_actions == 0
                         && unexecuted_done_rejects == 0
@@ -5199,6 +5215,12 @@ impl AgentHarness {
                             // Reject hallucinated 0-action `done` on cheap low-reasoning models when
                             // the user explicitly asked for interactive UI actions (click/scroll/type/
                             // draw/paste/copy) and the model has executed ZERO desktop actions yet.
+                            if input.is_final && sent_back < 2 && !self.hub.is_cancelled() && gives_up(&input.text, &final_summary) {
+                                sent_back += 1;
+                                recovery_note = GO_ON.into();
+                                self.traces.push_event(&run_id, TraceEvent::new(step, TraceEventKind::LocalDecision, "Not finished, going on", &final_summary));
+                                break;
+                            }
                             if model_executed_actions == 0
                                 && unexecuted_done_rejects == 0
                                 && !self.hub.is_cancelled()
@@ -5496,9 +5518,15 @@ impl AgentHarness {
                         let is_watch_tool = matches!(planned.tool.as_str(), "wait" | "watch_dom");
                         let action_started = Instant::now();
                         let exec_res = {
-                            let unseen = last_snap.as_ref().and_then(|now| {
+                            let mut unseen = last_snap.as_ref().and_then(|now| {
                                 document_guard.check(pre_batch_snap.as_ref(), now, &planned.tool, &planned.args).err()
                             });
+                            // A click just before may have put the cursor into a field since.
+                            if unseen.is_some() && idx > 0 && last_snap.as_ref().is_some_and(|s| crate::executor::is_chromium_or_browser(&s.window.process_name))
+                                && let Ok(now) = self.executor.uia.snapshot_foreground(90).await
+                            {
+                                unseen = document_guard.check(pre_batch_snap.as_ref(), &now, &planned.tool, &planned.args).err();
+                            }
                             let exec_fut = async {
                                 if let Some(reason) = unseen {
                                     anyhow::bail!(reason);

@@ -128,6 +128,23 @@ pub(super) fn is_clarification_or_incomplete(summary: &str) -> bool {
         || low.contains("nothing was drawn")
 }
 
+/// Whether the model stops although nothing keeps it from doing the work: it reports what is still missing, or
+/// asks for details it could choose itself.
+pub(super) fn gives_up(goal: &str, summary: &str) -> bool {
+    let goal = goal.trim().to_lowercase();
+    if goal.ends_with('?') || goal.split_whitespace().count() < 2 { return false; }
+    let low = summary.to_lowercase().replace('’', "'");
+    const NEEDS_USER: &[&str] = &["password", "passwort", "protected", "sign in", "log in", "anmelden", "captcha", "permission", "blocked",
+        "administrator", "are you sure", "confirm", "bestätig", "two-factor", "did not send", "didn't send"];
+    if NEEDS_USER.iter().any(|w| low.contains(w)) { return false; }
+    const UNDONE: &[&str] = &["not been", "hasn't", "haven't", "have not", "has not", "not yet", "isn't done", "is not done", "still needs", "needs the content",
+        "not fully", "only partly", "only have fragments", "tell me", "i can open", "i can write", "i don't have a", "i still don't have", "what should i", "what do you want",
+        "which one", "noch nicht", "sag mir", "was soll ich", "nicht vollständig"];
+    UNDONE.iter().any(|w| low.contains(w))
+}
+
+pub(super) const GO_ON: &str = "[NOT FINISHED]: You stopped although nothing keeps you from doing it. The words were heard by a speech recognizer, so read them by sound and by the conversation so far. Do the work now with real steps. Choose missing details yourself, look facts up if they are needed, and write good content. Report back only when it is visibly done, or when only the user can go on (a password, a choice that can't be undone).";
+
 pub(super) fn is_mutating_desktop_tool(tool: &str) -> bool {
     !matches!(
         tool,
@@ -158,6 +175,8 @@ pub(super) fn is_non_nav_interaction_tool(tool: &str) -> bool {
             | "drag"
             | "drag_drop"
             | "draw_strokes"
+            | "whiteboard"
+            | "picture"
             | "hotkey"
             | "annotate_screen"
             | "toggle"

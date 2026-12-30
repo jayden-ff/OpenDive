@@ -742,6 +742,8 @@ fn run_continuous_listening(
     let mut quiet_frames = 0usize;
     let mut exit_reason = ListenExit::Muted;
     let silence_limit = vad.silence_limit_frames();
+    // Whether the last sentence was in Latin letters.
+    let mut latin_speaker = false;
     let fuzzy_names = stt.allows_fuzzy_names();
     let mut missed = 0;
     #[cfg(target_os = "macos")]
@@ -878,7 +880,7 @@ fn run_continuous_listening(
             if let Ok(text) = stt.feed_voiced(&frame, voiced) {
                 // D4.1 §2: Preserve trailing decoder boundary information BEFORE trimming!
                 let had_trailing_ws = text.ends_with(char::is_whitespace);
-                let trimmed = text.trim();
+                let trimmed = crate::steerer::without_stray_script(text.trim(), latin_speaker);
                 // "Öffne den Rechner" heard twice in a row is complete, even without a pause after it.
                 let confirmed = !cfg!(target_os = "linux") && !partial_confirmed && !trimmed.is_empty() && trimmed == last_partial
                     && (stt.heard_to_the_end() || stt.decodes().map_or(quiet_frames == 8, |n| n > partial_decode));
@@ -1063,6 +1065,8 @@ fn run_continuous_listening(
                 } else {
                     final_text.trim().to_string()
                 };
+                let chosen_raw = crate::steerer::without_stray_script(&chosen_raw, latin_speaker).to_string();
+                if chosen_raw.split_whitespace().count() >= 3 { latin_speaker = chosen_raw.is_ascii() || !chosen_raw.chars().any(|c| c as u32 >= 0x0370 && c.is_alphabetic()); }
 
                 // A task can end while the final decode is still running.
                 // An aside heard during that task must not become a new goal.

@@ -135,7 +135,7 @@ pub(crate) fn tool_cue(tool: &str) -> ToolCue {
         "hotkey" | "hold_key" | "escape" | "press" | "press_key" | "keypress" | "key"
         | "type_text" => ToolCue::Keyboard,
         "click" | "click_number" | "toggle" | "select" | "expand" | "scroll"
-        | "drag" | "drag_drop" | "draw_strokes" | "highlight" | "annotate_screen" => ToolCue::Spatial,
+        | "drag" | "drag_drop" | "draw_strokes" | "whiteboard" | "picture" | "highlight" | "annotate_screen" => ToolCue::Spatial,
         "inspect" | "screenshot" | "snippet" | "wait" | "watch_dom" | "list_windows"
         | "list_apps" | "list_files" | "read_file" | "memory_search" | "memory_read"
         | "clipboard_read" => ToolCue::Passive,
@@ -171,7 +171,8 @@ pub(crate) fn action_label(tool: &str) -> &'static str {
         "clipboard_copy_files" => "Copying files",
         "clipboard_read" => "Reading clipboard",
         "clipboard_write" => "Copying to clipboard",
-        "draw_strokes" => "Drawing",
+        "draw_strokes" | "picture" => "Drawing",
+        "whiteboard" => "Building the whiteboard",
         "snippet" => "Capturing region",
         "screenshot" => "Capturing screen",
         "annotate_screen" | "highlight" => "Highlighting",
@@ -2041,6 +2042,59 @@ impl ToolExecutor {
                         names.join(", ")
                     );
                 }
+            }
+
+            "whiteboard" | "picture" => {
+                // The whole content goes in with one paste, laid out by OpenDive.
+                let snap = last_snap.ok_or_else(|| anyhow!("no window to paste into"))?;
+                let page = snap.nodes.iter().filter(|n| n.role == "doc").max_by_key(|n| n.rect.width() as i64 * n.rect.height() as i64);
+                let clear = args["clear"] == true;
+                let board = tool == "whiteboard";
+                if board {
+                    let address = page.and_then(|n| n.value.as_deref()).unwrap_or("");
+                    anyhow::ensure!(snap.window.title.to_lowercase().contains("excalidraw") || address.contains("excalidraw.com"),
+                        "\"{}\" is in front, not Excalidraw. Call switch_tab {{\"target\":\"excalidraw\",\"fallback_url\":\"https://excalidraw.com/\"}} first", snap.window.title);
+                }
+                let paint = snap.window.process_name.to_lowercase().contains("mspaint");
+                if board {
+                    clipboard_write_text(&crate::board::whiteboard(args)?)?;
+                    summary = "Building the whiteboard".into();
+                } else {
+                    // Paint shows the size of its paper, "1152 × 648px".
+                    let paper = snap.nodes.iter().filter(|_| paint).find_map(|n| crate::board::paper_size(&n.name)
+                        .or_else(|| n.value.as_deref().and_then(crate::board::paper_size)));
+                    let (w, h, pixels) = crate::board::picture(args["svg"].as_str().unwrap_or(""), paper.unwrap_or((1100, 620)))?;
+                    opendive_cursor::clipboard_write_image_rgba(w as usize, h as usize, pixels)?;
+                    summary = "Drawing the picture".into();
+                }
+                focus_for_keys(window)?;
+                let stopped = || cancel_hub.as_ref().is_some_and(|hub| hub.is_cancelled());
+                let pause = |ms| tokio::time::sleep(Duration::from_millis(ms));
+                if let Some(rect) = page.map(|n| n.rect).filter(|_| board) {
+                    // The keys belong to the board, not to the address bar or a text that is still open.
+                    send_hotkey("escape")?;
+                    mouse_click(window, (rect.left + rect.right) / 2, rect.bottom - 12, false, false)?;
+                    send_hotkey("1")?;
+                    pause(40).await;
+                }
+                anyhow::ensure!(!stopped(), "Stopped");
+                if clear && (board || paint) {
+                    send_hotkey("ctrl+a")?;
+                    pause(60).await;
+                    send_hotkey("delete")?;
+                    pause(80).await;
+                }
+                send_hotkey(PASTE)?;
+                pause(if board { 250 } else { 350 }).await;
+                if board {
+                    // Everything fits on the screen.
+                    send_hotkey("shift+1")?;
+                    pause(150).await;
+                }
+                if board || paint { send_hotkey("escape")?; }
+                output = if board { "The whiteboard is on the page, laid out and fitted to the screen.".into() } else { "The picture is pasted.".into() };
+                need_dom_refresh = true;
+                settle_ms = 60;
             }
 
             "draw_strokes" => {

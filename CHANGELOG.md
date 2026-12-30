@@ -1,5 +1,22 @@
 # Changes
 
+## 0.8.0
+
+### Understands you better
+- One continuous conversation: "no, with real information", "make it look good" or "go work on that" goes on with the work before. Until now every pause began a new task that knew little about the last one.
+- Claude no longer stops with "this is not finished yet". It is sent back to work, chooses missing details itself and looks facts up.
+- Misheard words are read by their sound, the conversation and the screen, such as "Schulpartei" next to a bookmark "Schulportal".
+- Noise no longer turns into words of a language you don't speak.
+
+### Finished whiteboards and pictures
+- Whiteboards in Excalidraw appear in one step, with title, cards, colors and arrows. Before, Claude drew and labelled every box by hand.
+- Pictures appear in Paint in one step, in color and with text. A second attempt replaces the first one instead of covering it.
+
+### More reliable
+- Text is only typed on a web page if one of its fields is active. Before, a text for one tab could end up in another.
+- "Automatic" takes a stronger Claude for whiteboards, drawings and research, also for your remarks about them.
+- An answer meant for planning while you speak no longer costs a wasted request.
+
 ## 0.7.0
 
 **Faster with Claude**

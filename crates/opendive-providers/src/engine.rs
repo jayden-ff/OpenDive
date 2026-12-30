@@ -715,6 +715,13 @@ impl ProviderEngine {
         Ok(self.get_or_create_claude().await?.think_ahead(req, deltas))
     }
 
+    /// Before a new task: the conversation of the last one is free for it.
+    pub async fn rest(&self) {
+        if let Some(client) = self.warm_claude.lock().await.get(&self.account) {
+            client.rest().await;
+        }
+    }
+
     /// The finished plan. The conversation goes on from it.
     pub async fn adopt(&self, turn: AheadTurn) -> Result<TurnResponse> {
         self.get_or_create_claude().await?.adopt(turn).await

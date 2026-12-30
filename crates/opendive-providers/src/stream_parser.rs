@@ -587,6 +587,8 @@ pub fn is_allowed_tool(tool: &str) -> bool {
             | "clipboard_read"
             | "clipboard_write"
             | "draw_strokes"
+            | "whiteboard"
+            | "picture"
             | "snippet"
             | "screenshot"
             | "annotate_screen"
@@ -624,6 +626,8 @@ pub fn validate_tool_schema(tool: &str, args: &Value) -> Result<(), String> {
                 return Err("open_app requires non-empty 'app'".into());
             }
         }
+        "whiteboard" if !args["cards"].is_array() => return Err("whiteboard requires 'cards'".into()),
+        "picture" if !args["svg"].is_string() => return Err("picture requires 'svg'".into()),
         "switch_tab" | "close_tab" => {
             let target = args
                 .get("target")

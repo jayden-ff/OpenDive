@@ -523,6 +523,30 @@ fn has_actionable_starter(words: &[String]) -> bool {
     true
 }
 
+/// Noise and breath sometimes come out as a few characters of a language nobody is speaking ("カフェ。").
+/// Drops them after words in Latin letters, or alone when the speaker has used only those so far.
+pub fn without_stray_script(text: &str, latin_speaker: bool) -> &str {
+    const SHORT: usize = 8;
+    let foreign = |c: char| c.is_alphabetic() && c as u32 >= 0x0370 && !matches!(c as u32, 0x1E00..=0x1EFF);
+    let latin = |s: &str| s.chars().filter(|&c| c.is_alphabetic() && !foreign(c)).count();
+    let Some(at) = text.find(foreign) else { return text };
+    let (before, tail) = text.split_at(at);
+    if latin(tail) > 0 || tail.chars().filter(|&c| foreign(c)).count() > SHORT { return text }
+    if before.split_whitespace().count() >= 3 { return before.trim_end_matches(|c: char| c.is_whitespace() || "「『(\"".contains(c)) }
+    if latin(before) == 0 && latin_speaker { "" } else { text }
+}
+
+#[test]
+fn drops_characters_heard_in_noise() {
+    let drop = without_stray_script;
+    assert_eq!(drop("Tick the box for 30 days. カフェ。", true), "Tick the box for 30 days.");
+    assert_eq!(drop("冲でも。", true), "");
+    assert_eq!(drop("冲でも。", false), "冲でも。");
+    assert_eq!(drop("メモ帳を開いてください", true), "メモ帳を開いてください");
+    assert_eq!(drop("Öffne größere Übersicht", true), "Öffne größere Übersicht");
+    assert_eq!(drop("YouTube 開いて", true), "YouTube 開いて");
+}
+
 pub fn has_actionable_text(raw: &str) -> bool {
     let words: Vec<String> = raw.split_whitespace().map(|s| s.to_string()).collect();
     has_actionable_content(&words)

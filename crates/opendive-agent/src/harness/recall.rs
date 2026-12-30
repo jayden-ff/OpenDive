@@ -70,12 +70,12 @@ pub(super) fn remember_unfinished(history: &mut Vec<SessionTurn>, total: &mut us
     let done = if done.is_empty() { "nothing".to_string() } else { done.join("; ") };
     history.push(SessionTurn {
         goal: goal.trim().to_string(),
-        summary: format!("NOT FINISHED, the user moved on. Closed, do not continue it. Done until then: {done}"),
+        summary: format!("NOT FINISHED, the user said something else in between. Done until then: {done}"),
     });
     *total += 1;
 }
 
-pub(super) const EARLIER: &str = "[EARLIER REQUESTS IN THIS SESSION, all closed. They only explain words like \"it\", \"that\" or \"try again\", which mean the LAST one that fits. Never continue, finish or repeat an earlier request unless the current goal asks for it. A goal that asks for something else or new gets different content than before.]\n";
+pub(super) const EARLIER: &str = "[THIS CONVERSATION SO FAR, oldest first. The user talks in short pieces, and a pause ends each one, so the current goal is often the next remark about the LAST request. Decide which it is:\n(a) A correction, complaint, addition, answer or go-ahead (\"no, ...\", \"make it look good\", \"go work on that\", \"I told you\", \"with real information\"): it belongs to the last request. Do the whole of that request now with the change, using what was already found, from what is on the screen. If a first attempt was wrong, remove it before making it again.\n(b) Anything that makes sense by itself is new: do only that. Never go back to older or dropped requests on your own, and never repeat finished steps.\nNever answer that you don't know the task when it is in this list.]\n";
 
 /// Formats session memory for Turn 1 or after a context rollover.
 /// When a watermarked `CompactedMemory` is present, emits the dense pre-compacted summary

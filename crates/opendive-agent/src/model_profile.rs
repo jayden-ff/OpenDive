@@ -105,7 +105,8 @@ pub fn demand(goal: &str) -> usize {
     const LONG: usize = 45;
     const DEMANDING: &[&str] = &[
         "vergleich", "zusammenfass", "analys", "auswert", "tabelle", "excel", "sortier", "organisier", "recherchier", "zeichn", "kurvendisk", "herleit", "beweis",
-        "compar", "summar", "analyz", "spreadsheet", "organiz", "organis", "research", "draw",
+        "compar", "summar", "analyz", "spreadsheet", "organiz", "organis", "research", "draw", "whiteboard", "mindmap", "diagram", "sketch", "poster",
+        "design", "gestalt", "beautiful", "schön", "gather", "steckbrief", "male",
     ];
     const CREATING: &[&str] = &[
         "präsentation", "programmier", "businessplan", "ausführlich", "gründlich", "presentation", "slides", "thorough", "debug", "refactor",
@@ -118,11 +119,32 @@ pub fn demand(goal: &str) -> usize {
         0
     } else if any(CREATING) {
         2
-    } else if any(DEMANDING) || goal.contains("fass ") && goal.contains(" zusammen") || words.len() >= LONG {
+    } else if any(DEMANDING) || ["paint what", "paint a ", "paint the ", "paint me", "male "].iter().any(|v| goal.contains(v)) || goal.contains("fass ") && goal.contains(" zusammen") || words.len() >= LONG {
         1
     } else {
         0
     }
+}
+
+/// Like `demand`, but a remark about the work before ("no, make it look good") needs what that work needed.
+pub fn demand_in(goal: &str, earlier: &[String]) -> usize {
+    let mut hardest = demand(goal);
+    let mut said = goal.to_lowercase();
+    for before in earlier.iter().rev().take(6) {
+        if !goes_on(&said) { break; }
+        hardest = hardest.max(demand(before));
+        said = before.to_lowercase();
+    }
+    hardest
+}
+
+/// Whether the words are about the request before them.
+fn goes_on(said: &str) -> bool {
+    const FIRST: &[&str] = &["no", "nope", "yeah", "yes", "okay", "ok", "but", "and", "now", "again", "make", "go", "do", "you", "i", "or", "not", "with", "more",
+        "nein", "ja", "aber", "und", "jetzt", "nochmal", "mach", "mit", "du", "ich", "oder", "nicht", "mehr"];
+    const ALONE: &[&str] = &["open", "close", "play", "turn", "minimize", "öffne", "schließ", "schließe", "spiel", "starte", "such", "suche", "search"];
+    let words: Vec<&str> = said.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    words.len() <= 25 && words.first().is_some_and(|w| FIRST.contains(w)) && !words.iter().any(|w| ALONE.contains(w))
 }
 
 /// Tracks consecutive stuck turns (`stale_target`, parse error, or repeated no-progress action)
@@ -264,5 +286,13 @@ mod tests {
         tracker.record_stuck("gemini-neon");
         tracker.record_progress();
         assert!(!tracker.record_stuck("gemini-neon"));
+    }
+
+    #[test]
+    fn a_remark_needs_the_model_of_the_work_before() {
+        let before = ["Open Paint".to_string(), "Draw a whiteboard about our school".into(), "No, you should make one".into()];
+        assert_eq!(super::demand_in("Okay, now make it look good", &before), 1);
+        assert_eq!(super::demand_in("Okay, now open Chrome", &before), 0);
+        assert_eq!(super::demand_in("Minimize Muse", &before), 0);
     }
 }
