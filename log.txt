@@ -1,0 +1,2601 @@
+--- desktop_observe start 61 ms error=False
+WIN: "System Properties" (SystemPropertiesPerformance.exe) [311,319..731,511]
+OPEN: ["System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "Calculator (win32calc)"]
+UI (5 nodes, 3 interactive, 25ms):
+e1 win "System Properties" *FOCUS* @(521,415)
+e2 btn "OK" *FOCUS* @(670,481) [inv]
+e3 text "Windows created a temporary paging file on your computer because of a problem that occurred with your paging file confi…" @(537,406)
+e4 custom "" val="System Properties" @(521,336) [val]
+e5 btn "Close" @(707,335) [inv]
+
+
+--- desktop_run notepad 1640 ms error=False
+1. Opening notepad (350ms)
+   In front: "Untitled - Notepad"
+2. Typing "Grüße aus OpenDiv…" (86ms)
+3. Pressing ctrl+s (658ms)
+4. Typing "D:\a\OpenDive\Ope…" (255ms)
+Total 1639ms
+Typed 44 chars + Enter
+SCREEN NOW
+WIN: "note - Notepad" (notepad.exe) [156,156..924,675]
+OPEN: ["*Untitled - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "Calculator (win32calc)"]
+UI (24 nodes, 16 interactive, 40ms):
+[menu] e20 menu "File" (collapsed) @(180,196) [inv,exp]
+[menu] e21 menu "Edit" (collapsed) @(213,196) [inv,exp]
+[menu] e22 menu "Format" (collapsed) @(256,196) [inv,exp]
+[menu] e23 menu "View" (collapsed) @(301,196) [inv,exp]
+[menu] e24 menu "Help" (collapsed) @(340,196) [inv,exp]
+e1 win "note - Notepad" @(540,415)
+e2 edit "Text Editor" val="Grüße aus OpenDive  Zeile 2: äöüß €" *FOCUS* @(540,425) [val]
+e3 custom "Vertical" (disabled) @(907,417)
+e4 btn "Line up" (disabled) @(907,215) [inv]
+e5 btn "Line down" (disabled) @(907,618) [inv]
+e6 custom "Horizontal" (disabled) @(531,635)
+e7 btn "Column left" (disabled) @(172,635) [inv]
+e8 btn "Column right" (disabled) @(890,635) [inv]
+e9 custom "Status Bar" @(540,655)
+e10 text "Ln 2, Col 16" @(557,656)
+e11 text "100%" @(652,656)
+e12 text "Windows (CRLF)" @(737,656)
+e13 text "UTF-8" @(849,656)
+e14 custom "" val="note - Notepad" @(548,173) [val]
+e15 menu "System" @(175,175)
+e16 btn "Minimize" @(800,172) [inv]
+e17 btn "Maximize" @(847,172) [inv]
+e18 btn "Close" @(893,172) [inv]
+e19 menu "Application" @(540,196)
+
+
+--- desktop_observe notepad-saved 51 ms error=False
+WIN: "note - Notepad" (notepad.exe) [156,156..924,675]
+OPEN: ["note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "Calculator (win32calc)"]
+UI (24 nodes, 16 interactive, 16ms):
+[menu] e20 menu "File" (collapsed) @(180,196) [inv,exp]
+[menu] e21 menu "Edit" (collapsed) @(213,196) [inv,exp]
+[menu] e22 menu "Format" (collapsed) @(256,196) [inv,exp]
+[menu] e23 menu "View" (collapsed) @(301,196) [inv,exp]
+[menu] e24 menu "Help" (collapsed) @(340,196) [inv,exp]
+e1 win "note - Notepad" @(540,415)
+e2 edit "Text Editor" val="Grüße aus OpenDive  Zeile 2: äöüß €" *FOCUS* @(540,425) [val]
+e3 custom "Vertical" (disabled) @(907,417)
+e4 btn "Line up" (disabled) @(907,215) [inv]
+e5 btn "Line down" (disabled) @(907,618) [inv]
+e6 custom "Horizontal" (disabled) @(531,635)
+e7 btn "Column left" (disabled) @(172,635) [inv]
+e8 btn "Column right" (disabled) @(890,635) [inv]
+e9 custom "Status Bar" @(540,655)
+e10 text "Ln 2, Col 16" @(557,656)
+e11 text "100%" @(652,656)
+e12 text "Windows (CRLF)" @(737,656)
+e13 text "UTF-8" @(849,656)
+e14 custom "" val="note - Notepad" @(548,173) [val]
+e15 menu "System" @(175,175)
+e16 btn "Minimize" @(800,172) [inv]
+e17 btn "Maximize" @(847,172) [inv]
+e18 btn "Close" @(893,172) [inv]
+e19 menu "Application" @(540,196)
+
+
+--- desktop_run replace 685 ms error=False
+1. Pressing ctrl+h (27ms)
+2. Typing "OpenDive" (1ms)
+3. Typing "Berlin" (4ms)
+4. Clicking "Replace All" (125ms)
+5. Pressing escape (168ms)
+6. Pressing ctrl+s (179ms)
+Total 684ms
+Sent hotkey 'ctrl+s' [CV: no visual screen change in 88ms]
+SCREEN NOW
+WIN: "note - Notepad" (notepad.exe) [156,156..924,675]
+OPEN: ["note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "Calculator (win32calc)"]
+UI (24 nodes, 16 interactive, 18ms):
+[menu] e20 menu "File" (collapsed) @(180,196) [inv,exp]
+[menu] e21 menu "Edit" (collapsed) @(213,196) [inv,exp]
+[menu] e22 menu "Format" (collapsed) @(256,196) [inv,exp]
+[menu] e23 menu "View" (collapsed) @(301,196) [inv,exp]
+[menu] e24 menu "Help" (collapsed) @(340,196) [inv,exp]
+e1 win "note - Notepad" @(540,415)
+e2 edit "Text Editor" val="Grüße aus Berlin  Zeile 2: äöüß €" *FOCUS* @(540,425) [val]
+e3 custom "Vertical" (disabled) @(907,417)
+e4 btn "Line up" (disabled) @(907,215) [inv]
+e5 btn "Line down" (disabled) @(907,618) [inv]
+e6 custom "Horizontal" (disabled) @(531,635)
+e7 btn "Column left" (disabled) @(172,635) [inv]
+e8 btn "Column right" (disabled) @(890,635) [inv]
+e9 custom "Status Bar" @(540,655)
+e10 text "Ln 1, Col 1" @(557,656)
+e11 text "100%" @(652,656)
+e12 text "Windows (CRLF)" @(737,656)
+e13 text "UTF-8" @(849,656)
+e14 custom "" val="note - Notepad" @(548,173) [val]
+e15 menu "System" @(175,175)
+e16 btn "Minimize" @(800,172) [inv]
+e17 btn "Maximize" @(847,172) [inv]
+e18 btn "Close" @(893,172) [inv]
+e19 menu "Application" @(540,196)
+
+
+--- desktop_observe replace 34 ms error=False
+WIN: "note - Notepad" (notepad.exe) [156,156..924,675]
+OPEN: ["note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "Calculator (win32calc)"]
+UI (24 nodes, 16 interactive, 16ms):
+[menu] e20 menu "File" (collapsed) @(180,196) [inv,exp]
+[menu] e21 menu "Edit" (collapsed) @(213,196) [inv,exp]
+[menu] e22 menu "Format" (collapsed) @(256,196) [inv,exp]
+[menu] e23 menu "View" (collapsed) @(301,196) [inv,exp]
+[menu] e24 menu "Help" (collapsed) @(340,196) [inv,exp]
+e1 win "note - Notepad" @(540,415)
+e2 edit "Text Editor" val="Grüße aus Berlin  Zeile 2: äöüß €" *FOCUS* @(540,425) [val]
+e3 custom "Vertical" (disabled) @(907,417)
+e4 btn "Line up" (disabled) @(907,215) [inv]
+e5 btn "Line down" (disabled) @(907,618) [inv]
+e6 custom "Horizontal" (disabled) @(531,635)
+e7 btn "Column left" (disabled) @(172,635) [inv]
+e8 btn "Column right" (disabled) @(890,635) [inv]
+e9 custom "Status Bar" @(540,655)
+e10 text "Ln 1, Col 1" @(557,656)
+e11 text "100%" @(652,656)
+e12 text "Windows (CRLF)" @(737,656)
+e13 text "UTF-8" @(849,656)
+e14 custom "" val="note - Notepad" @(548,173) [val]
+e15 menu "System" @(175,175)
+e16 btn "Minimize" @(800,172) [inv]
+e17 btn "Maximize" @(847,172) [inv]
+e18 btn "Close" @(893,172) [inv]
+e19 menu "Application" @(540,196)
+
+
+--- desktop_run old-document 355 ms error=True
+1. Opening notepad (321ms)
+   In front: "private.txt - Notepad"
+2. type_text failed: "private.txt - Notepad" is open with content you have not seen, so nothing was changed. For new text press ctrl+n first. Plan again from the screen below.
+Total 354ms
+SCREEN NOW
+WIN: "private.txt - Notepad" (notepad.exe) [26,26..794,545]
+OPEN: ["private.txt - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "Calculator (win32calc)"]
+UI (24 nodes, 16 interactive, 16ms):
+[menu] e20 menu "File" (collapsed) @(50,66) [inv,exp]
+[menu] e21 menu "Edit" (collapsed) @(83,66) [inv,exp]
+[menu] e22 menu "Format" (collapsed) @(126,66) [inv,exp]
+[menu] e23 menu "View" (collapsed) @(171,66) [inv,exp]
+[menu] e24 menu "Help" (collapsed) @(210,66) [inv,exp]
+e1 win "private.txt - Notepad" @(410,285)
+e2 edit "Text Editor" val="do not touch" *FOCUS* @(410,295) [val]
+e3 custom "Vertical" (disabled) @(777,287)
+e4 btn "Line up" (disabled) @(777,85) [inv]
+e5 btn "Line down" (disabled) @(777,488) [inv]
+e6 custom "Horizontal" (disabled) @(401,505)
+e7 btn "Column left" (disabled) @(42,505) [inv]
+e8 btn "Column right" (disabled) @(760,505) [inv]
+e9 custom "Status Bar" @(410,525)
+e10 text "Ln 1, Col 1" @(427,526)
+e11 text "100%" @(522,526)
+e12 text "Windows (CRLF)" @(607,526)
+e13 text "UTF-8" @(719,526)
+e14 custom "" val="private.txt - Notepad" @(418,43) [val]
+e15 menu "System" @(45,45)
+e16 btn "Minimize" @(670,42) [inv]
+e17 btn "Maximize" @(717,42) [inv]
+e18 btn "Close" @(763,42) [inv]
+e19 menu "Application" @(410,66)
+
+
+--- desktop_run new-document 545 ms error=False
+1. Pressing ctrl+n (124ms)
+2. Typing "one" (7ms)
+3. Pressing enter (164ms)
+4. Typing "two" (7ms)
+5. Pressing ctrl+home (26ms)
+6. Pressing shift+end (26ms)
+7. Pressing delete (169ms)
+Total 544ms
+Sent hotkey 'delete' [CV: no visual screen change in 86ms]
+SCREEN NOW
+WIN: "*Untitled - Notepad" (notepad.exe) [26,26..794,545]
+OPEN: ["*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "Calculator (win32calc)"]
+UI (24 nodes, 16 interactive, 16ms):
+[menu] e20 menu "File" (collapsed) @(50,66) [inv,exp]
+[menu] e21 menu "Edit" (collapsed) @(83,66) [inv,exp]
+[menu] e22 menu "Format" (collapsed) @(126,66) [inv,exp]
+[menu] e23 menu "View" (collapsed) @(171,66) [inv,exp]
+[menu] e24 menu "Help" (collapsed) @(210,66) [inv,exp]
+e1 win "*Untitled - Notepad" @(410,285)
+e2 edit "Text Editor" val="two" *FOCUS* @(410,295) [val]
+e3 custom "Vertical" (disabled) @(777,287)
+e4 btn "Line up" (disabled) @(777,85) [inv]
+e5 btn "Line down" (disabled) @(777,488) [inv]
+e6 custom "Horizontal" (disabled) @(401,505)
+e7 btn "Column left" (disabled) @(42,505) [inv]
+e8 btn "Column right" (disabled) @(760,505) [inv]
+e9 custom "Status Bar" @(410,525)
+e10 text "Ln 1, Col 1" @(427,526)
+e11 text "100%" @(522,526)
+e12 text "Windows (CRLF)" @(607,526)
+e13 text "UTF-8" @(719,526)
+e14 custom "" val="*Untitled - Notepad" @(418,43) [val]
+e15 menu "System" @(45,45)
+e16 btn "Minimize" @(670,42) [inv]
+e17 btn "Maximize" @(717,42) [inv]
+e18 btn "Close" @(763,42) [inv]
+e19 menu "Application" @(410,66)
+
+
+--- desktop_run other-window 142 ms error=True
+1. type_text failed: "Untitled - Paint" (mspaint.exe) is in front now instead of notepad.exe, so nothing was typed. Plan again from the screen below.
+Total 141ms
+SCREEN NOW
+WIN: "Untitled - Paint" (mspaint.exe) [102,76..921,690]
+OPEN: ["Untitled - Paint (mspaint)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "Calculator (win32calc)"]
+UI (67 nodes, 56 interactive, 67ms):
+e1 win "Untitled - Paint" *FOCUS* @(511,383)
+e2 pane "UIRibbonDockTop" @(511,165)
+e3 pane "Ribbon" @(511,165)
+e4 pane "Ribbon" @(511,165)
+e5 pane "Ribbon" @(511,149)
+e6 toolbar "Quick Access" @(181,92) [inv,val]
+e7 btn "Save" @(159,91) [inv]
+e8 btn "Undo" (disabled) @(181,91) [inv]
+e9 btn "Redo" (disabled) @(203,91) [inv]
+e10 btn "Customize Quick Access" @(221,92) [inv]
+e11 btn "File tab" (collapsed) @(138,118) [inv,exp]
+e12 tab "Ribbon tabs" val="Ribbon tabs list" @(517,118) [val]
+e13 tab "Home" (selected) @(195,118) [sel]
+e14 tab "View" @(251,118) [sel]
+e15 btn "Minimize the Ribbon" @(880,118) [inv]
+e16 btn "Help" @(902,118) [inv]
+e17 pane "Lower Ribbon" @(511,176) [val]
+e18 custom "Home" @(511,176)
+e19 toolbar "Clipboard" val="Group" @(150,177) [val]
+e20 group "Paste" @(137,168)
+e21 btn "Paste" val="Paste (Ctrl+V)" (disabled,collapsed) @(137,154) [inv,val,exp]
+e22 btn "Paste" (collapsed) @(137,187) [inv,exp]
+e23 btn "Cut" (disabled) @(169,146) [inv]
+e24 btn "Copy" (disabled) @(169,168) [inv]
+e25 toolbar "Image" val="Group" @(229,177) [val]
+e26 group "Select" @(212,168)
+e27 btn "Select" val="Selection" (collapsed) @(212,154) [inv,val,exp]
+e28 btn "Select" (collapsed) @(212,187) [inv,exp]
+e29 btn "Crop" (disabled) @(244,146) [inv]
+e30 btn "Resize" @(244,168) [inv]
+e31 btn "Rotate" (collapsed) @(248,190) [inv,exp]
+e32 toolbar "Tools" val="Group" @(311,177) [val]
+e33 btn "Pencil" @(285,154) [inv]
+e34 btn "Fill with color" @(309,154) [inv]
+e35 btn "Text" @(332,154) [inv]
+e36 btn "Eraser" @(285,183) [inv]
+e37 btn "Color picker" @(309,183) [inv]
+e38 btn "Magnifier" @(332,183) [inv]
+e39 toolbar "" val="Group" @(379,177) [val]
+e40 group "Brushes" @(377,167)
+e41 btn "Brushes" (expanded) @(377,154) [inv,exp]
+e42 btn "Brushes" (collapsed) @(377,186) [inv,exp]
+e43 toolbar "Shapes" val="Group" @(449,177) [val]
+e44 btn "Shapes" (collapsed) @(432,167) [inv,exp]
+e45 btn "Outline" (disabled,collapsed) @(468,146) [inv,exp]
+e46 btn "Fill" (disabled,collapsed) @(468,168) [inv,exp]
+e47 toolbar "" val="Group" @(517,177) [val]
+e48 btn "Size" (collapsed) @(515,168) [inv,exp]
+e49 toolbar "Colors" val="Group" @(722,177) [val]
+e50 btn "Color 1" @(568,168) [inv]
+e51 btn "Color 2" @(610,168) [inv]
+e52 btn "Edit colors" @(872,168) [inv]
+e53 pane "Using Brush tool on Canvas" *FOCUS* @(511,439) [scr]
+e54 custom "Vertical" @(904,439)
+e55 btn "Line up" @(904,231) [inv]
+e56 custom "Position" @(904,423)
+e57 btn "Page down" @(904,623) [inv]
+e58 btn "Line down" @(904,647) [inv]
+e59 btn "Zoom out" @(760,670) [inv]
+e60 slider "Zoom slider" val="100%" @(821,670) [val]
+e61 btn "Page left" @(797,669) [inv]
+e62 btn "Page right" @(844,669) [inv]
+e63 btn "Zoom in" @(882,670) [inv]
+e64 menu "System" @(121,95)
+e65 btn "Minimize" @(797,92) [inv]
+e66 btn "Maximize" @(844,92) [inv]
+e67 btn "Close" @(890,92) [inv]
+
+
+--- desktop_run web-open 862 ms error=False
+1. Opening http://127.0.0.1:8123/ (736ms)
+   In front: "Order desk - Profile 1 - Microsoft​ Edge"
+2. Watching DOM: appear 'Order desk' (55ms)
+Total 861ms
+[DOM TRIGGERED in 55ms]: Window title now matches 'Order desk': "Order desk - Profile 1 - Microsoft​ Edge"
+SCREEN NOW
+WIN: "Order desk - Profile 1 - Microsoft​ Edge" (msedge.exe) [10,10..1014,710]
+OPEN: ["Order desk - Profile 1 - Micr… (msedge)", "Untitled - Paint (mspaint)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "Calculator (win32calc)"]
+UI (44 nodes, 36 interactive, 55ms):
+e1 win "Order desk - Profile 1 - Microsoft​ Edge" *FOCUS* @(512,360)
+e2 pane "Order desk - Microsoft Edge" @(512,356)
+e3 btn "Minimize" @(891,30) [inv]
+e4 btn "Maximize" @(937,30) [inv]
+e5 btn "Close" @(983,30) [inv]
+e6 toolbar "App bar" @(512,70)
+e7 btn "Back" @(38,70) [inv]
+e8 btn "Refresh" @(74,70) [inv]
+e9 btn "View site information" (collapsed) @(110,70) [exp]
+e10 edit "Address and search bar" val="127.0.0.1:8123" (collapsed) @(454,70) [val,exp]
+e11 btn "Add this page to favorites (Ctrl+D)" (collapsed) @(803,70) [exp]
+e12 btn "Favorites" @(839,70) [exp]
+e13 btn "Profile 1 Profile, Please sign in" (collapsed) @(875,70) [exp]
+e14 btn "Settings and more (Alt+F)" @(911,70) [exp]
+e15 btn "Chat" @(966,70) [exp]
+e16 text "For quick access, place your favorites here on the favorites bar." @(408,90)
+e17 link "Manage favorites now" @(666,90) [inv,val]
+e18 doc "Order desk" val="http://127.0.0.1:8123/" *FOCUS* @(512,394) [val,scr]
+e19 item "Item" @(52,181)
+e20 item "Price" @(96,181)
+e21 item "Stock" @(141,181)
+e22 item "Lamp" @(52,203)
+e23 item "19.90" @(96,203)
+e24 item "4" @(141,203)
+e25 item "Chair" @(52,225)
+e26 item "84.50" @(96,225)
+e27 item "0" @(141,225)
+e28 item "Desk" @(52,247)
+e29 item "210.00" @(96,247)
+e30 text "Name" @(51,269)
+e31 edit "Name" @(161,270) [val]
+e32 text "Item" @(47,290)
+e33 edit "Item" @(152,291) [val]
+e34 text "Amount" @(58,311)
+e35 edit "Amount" @(175,312) [val]
+e36 chk "Gift wrap" (unchecked) @(40,332) [val,tog]
+e37 text "Note" @(48,373)
+e38 edit "Note" @(149,360) [val]
+e39 btn "Place request" @(79,393) [inv]
+e40 tab "Tab bar" @(444,30)
+e41 btn "Search tabs" (collapsed) @(38,28) [exp]
+e42 tab "Order desk" (selected) @(178,30) [sel]
+e43 btn "Close tab" @(282,30) [inv]
+e44 btn "New Tab" @(318,30) [inv]
+
+
+--- desktop_observe web 116 ms error=False
+WIN: "Order desk - Profile 1 - Microsoft​ Edge" (msedge.exe) [10,10..1014,710]
+OPEN: ["Order desk - Profile 1 - Micr… (msedge)", "Untitled - Paint (mspaint)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "Calculator (win32calc)"]
+UI (44 nodes, 36 interactive, 68ms):
+e1 win "Order desk - Profile 1 - Microsoft​ Edge" *FOCUS* @(512,360)
+e2 pane "Order desk - Microsoft Edge" @(512,356)
+e3 btn "Minimize" @(891,30) [inv]
+e4 btn "Maximize" @(937,30) [inv]
+e5 btn "Close" @(983,30) [inv]
+e6 toolbar "App bar" @(512,70)
+e7 btn "Back" @(38,70) [inv]
+e8 btn "Refresh" @(74,70) [inv]
+e9 btn "View site information" (collapsed) @(110,70) [exp]
+e10 edit "Address and search bar" val="127.0.0.1:8123" (collapsed) @(454,70) [val,exp]
+e11 btn "Add this page to favorites (Ctrl+D)" (collapsed) @(803,70) [exp]
+e12 btn "Favorites" @(839,70) [exp]
+e13 btn "Profile 1 Profile, Please sign in" (collapsed) @(875,70) [exp]
+e14 btn "Settings and more (Alt+F)" @(911,70) [exp]
+e15 btn "Chat" @(966,70) [exp]
+e16 text "For quick access, place your favorites here on the favorites bar." @(408,90)
+e17 link "Manage favorites now" @(666,90) [inv,val]
+e18 doc "Order desk" val="http://127.0.0.1:8123/" *FOCUS* @(512,394) [val,scr]
+e19 item "Item" @(52,181)
+e20 item "Price" @(96,181)
+e21 item "Stock" @(141,181)
+e22 item "Lamp" @(52,203)
+e23 item "19.90" @(96,203)
+e24 item "4" @(141,203)
+e25 item "Chair" @(52,225)
+e26 item "84.50" @(96,225)
+e27 item "0" @(141,225)
+e28 item "Desk" @(52,247)
+e29 item "210.00" @(96,247)
+e30 text "Name" @(51,269)
+e31 edit "Name" @(161,270) [val]
+e32 text "Item" @(47,290)
+e33 edit "Item" @(152,291) [val]
+e34 text "Amount" @(58,311)
+e35 edit "Amount" @(175,312) [val]
+e36 chk "Gift wrap" (unchecked) @(40,332) [val,tog]
+e37 text "Note" @(48,373)
+e38 edit "Note" @(149,360) [val]
+e39 btn "Place request" @(79,393) [inv]
+e40 tab "Tab bar" @(444,30)
+e41 btn "Search tabs" (collapsed) @(38,28) [exp]
+e42 tab "Order desk" (selected) @(178,30) [sel]
+e43 btn "Close tab" @(282,30) [inv]
+e44 btn "New Tab" @(318,30) [inv]
+
+
+--- desktop_run web-fill 841 ms error=False
+Saved as the shortcut "Order".
+1. Typing "Mia Schäfer" (54ms)
+2. Typing "Lamp" (31ms)
+3. Typing "4" (12ms)
+4. Toggling "Gift wrap" (2ms)
+5. Typing "Bitte klingeln" (67ms)
+6. Clicking "Place request" (211ms)
+7. Watching DOM: appear 'Request number' (45ms)
+Total 840ms
+[DOM TRIGGERED in 45ms]: Element matching 'Request number' appeared: e19 text "Request number 4101"
+SCREEN NOW
+WIN: "Done - Profile 1 - Microsoft​ Edge" (msedge.exe) [10,10..1014,710]
+OPEN: ["Done - Profile 1 - Microsoft​… (msedge)", "Untitled - Paint (mspaint)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "Calculator (win32calc)"]
+UI (24 nodes, 19 interactive, 45ms):
+e1 win "Done - Profile 1 - Microsoft​ Edge" *FOCUS* @(512,360)
+e2 pane "Done - Microsoft Edge" @(512,356)
+e3 btn "Minimize" @(891,30) [inv]
+e4 btn "Maximize" @(937,30) [inv]
+e5 btn "Close" @(983,30) [inv]
+e6 toolbar "App bar" @(512,70)
+e7 btn "Back" @(38,70) [inv]
+e8 btn "Refresh" @(74,70) [inv]
+e9 btn "View site information" (collapsed) @(110,70) [exp]
+e10 edit "Address and search bar" val="127.0.0.1:8123/order?who=Mia+Schäfer&item=Lamp&amount=4&gift=on…" (collapsed) @(454,70) [val,exp]
+e11 btn "Add this page to favorites (Ctrl+D)" (collapsed) @(803,70) [exp]
+e12 btn "Favorites" @(839,70) [exp]
+e13 btn "Profile 1 Profile, Please sign in" (collapsed) @(875,70) [exp]
+e14 btn "Settings and more (Alt+F)" @(911,70) [exp]
+e15 btn "Chat" @(966,70) [exp]
+e16 text "For quick access, place your favorites here on the favorites bar." @(408,90)
+e17 link "Manage favorites now" @(666,90) [inv,val]
+e18 doc "Done" val="http://127.0.0.1:8123/order?who=Mia+Sch%C3%A4fer&item=Lamp&amou…" *FOCUS* @(512,394) [val,scr]
+e19 text "Request number 4101" @(512,130)
+e20 tab "Tab bar" @(444,30)
+e21 btn "Search tabs" (collapsed) @(38,28) [exp]
+e22 tab "Done" (selected) @(178,30) [sel]
+e23 btn "Close tab" @(282,30) [inv]
+e24 btn "New Tab" @(318,30) [inv]
+
+
+--- desktop_observe web-done 64 ms error=False
+WIN: "Done - Profile 1 - Microsoft​ Edge" (msedge.exe) [10,10..1014,710]
+OPEN: ["Done - Profile 1 - Microsoft​… (msedge)", "Untitled - Paint (mspaint)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "Calculator (win32calc)"]
+UI (24 nodes, 19 interactive, 39ms):
+e1 win "Done - Profile 1 - Microsoft​ Edge" *FOCUS* @(512,360)
+e2 pane "Done - Microsoft Edge" @(512,356)
+e3 btn "Minimize" @(891,30) [inv]
+e4 btn "Maximize" @(937,30) [inv]
+e5 btn "Close" @(983,30) [inv]
+e6 toolbar "App bar" @(512,70)
+e7 btn "Back" @(38,70) [inv]
+e8 btn "Refresh" @(74,70) [inv]
+e9 btn "View site information" (collapsed) @(110,70) [exp]
+e10 edit "Address and search bar" val="127.0.0.1:8123/order?who=Mia+Schäfer&item=Lamp&amount=4&gift=on…" (collapsed) @(454,70) [val,exp]
+e11 btn "Add this page to favorites (Ctrl+D)" (collapsed) @(803,70) [exp]
+e12 btn "Favorites" @(839,70) [exp]
+e13 btn "Profile 1 Profile, Please sign in" (collapsed) @(875,70) [exp]
+e14 btn "Settings and more (Alt+F)" @(911,70) [exp]
+e15 btn "Chat" @(966,70) [exp]
+e16 text "For quick access, place your favorites here on the favorites bar." @(408,90)
+e17 link "Manage favorites now" @(666,90) [inv,val]
+e18 doc "Done" val="http://127.0.0.1:8123/order?who=Mia+Sch%C3%A4fer&item=Lamp&amou…" *FOCUS* @(512,394) [val,scr]
+e19 text "Request number 4101" @(512,130)
+e20 tab "Tab bar" @(444,30)
+e21 btn "Search tabs" (collapsed) @(38,28) [exp]
+e22 tab "Done" (selected) @(178,30) [sel]
+e23 btn "Close tab" @(282,30) [inv]
+e24 btn "New Tab" @(318,30) [inv]
+
+
+--- desktop_run shortcut-back 259 ms error=False
+1. Pressing alt+left (169ms)
+   In front: "Order desk - Profile 1 - Microsoft​ Edge"
+2. Watching DOM: appear 'Order desk' (47ms)
+Total 258ms
+[DOM TRIGGERED in 47ms]: Window title now matches 'Order desk': "Order desk - Profile 1 - Microsoft​ Edge"
+SCREEN NOW
+WIN: "Order desk - Profile 1 - Microsoft​ Edge" (msedge.exe) [10,10..1014,710]
+OPEN: ["Order desk - Profile 1 - Micr… (msedge)", "Untitled - Paint (mspaint)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "Calculator (win32calc)"]
+UI (45 nodes, 37 interactive, 47ms):
+e1 win "Order desk - Profile 1 - Microsoft​ Edge" *FOCUS* @(512,360)
+e2 pane "Order desk - Microsoft Edge" @(512,356)
+e3 btn "Minimize" @(891,30) [inv]
+e4 btn "Maximize" @(937,30) [inv]
+e5 btn "Close" @(983,30) [inv]
+e6 toolbar "App bar" @(512,70)
+e7 btn "Back" @(38,70) [inv]
+e8 btn "Forward" @(74,70) [inv]
+e9 btn "Refresh" @(110,70) [inv]
+e10 btn "View site information" (collapsed) @(146,70) [exp]
+e11 edit "Address and search bar" val="127.0.0.1:8123" (collapsed) @(472,70) [val,exp]
+e12 btn "Add this page to favorites (Ctrl+D)" (collapsed) @(803,70) [exp]
+e13 btn "Favorites" @(839,70) [exp]
+e14 btn "Profile 1 Profile, Please sign in" (collapsed) @(875,70) [exp]
+e15 btn "Settings and more (Alt+F)" @(911,70) [exp]
+e16 btn "Chat" @(966,70) [exp]
+e17 text "For quick access, place your favorites here on the favorites bar." @(408,90)
+e18 link "Manage favorites now" @(666,90) [inv,val]
+e19 doc "Order desk" val="http://127.0.0.1:8123/" @(512,394) [val,scr]
+e20 item "Item" @(52,181)
+e21 item "Price" @(96,181)
+e22 item "Stock" @(141,181)
+e23 item "Lamp" @(52,203)
+e24 item "19.90" @(96,203)
+e25 item "4" @(141,203)
+e26 item "Chair" @(52,225)
+e27 item "84.50" @(96,225)
+e28 item "0" @(141,225)
+e29 item "Desk" @(52,247)
+e30 item "210.00" @(96,247)
+e31 text "Name" @(51,269)
+e32 edit "Name" val="Mia Schäfer" @(161,270) [val]
+e33 text "Item" @(47,290)
+e34 edit "Item" val="Lamp" @(152,291) [val]
+e35 text "Amount" @(58,311)
+e36 edit "Amount" val="4" @(175,312) [val]
+e37 chk "Gift wrap" (checked) @(40,332) [val,tog]
+e38 text "Note" @(48,373)
+e39 edit "Note" val="Bitte klingeln" @(149,360) [val]
+e40 btn "Place request" *FOCUS* @(79,393) [inv]
+e41 tab "Tab bar" @(444,30)
+e42 btn "Search tabs" (collapsed) @(38,28) [exp]
+e43 tab "Order desk" (selected) @(178,30) [sel]
+e44 btn "Close tab" @(282,30) [inv]
+e45 btn "New Tab" @(318,30) [inv]
+
+
+--- desktop_run shortcut 919 ms error=False
+1. Typing "Tom" (58ms)
+2. Typing "Desk" (57ms)
+3. Typing "2" (39ms)
+4. Toggling "Gift wrap" (0ms)
+5. Typing "Bitte klingeln" (84ms)
+6. Clicking "Place request" (214ms)
+7. Watching DOM: appear 'Request number' (39ms)
+Total 918ms
+[DOM TRIGGERED in 39ms]: Element matching 'Request number' appeared: e19 text "Request number 4102"
+SCREEN NOW
+WIN: "Done - Profile 1 - Microsoft​ Edge" (msedge.exe) [10,10..1014,710]
+OPEN: ["Done - Profile 1 - Microsoft​… (msedge)", "Untitled - Paint (mspaint)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "Calculator (win32calc)"]
+UI (24 nodes, 19 interactive, 39ms):
+e1 win "Done - Profile 1 - Microsoft​ Edge" *FOCUS* @(512,360)
+e2 pane "Done - Microsoft Edge" @(512,356)
+e3 btn "Minimize" @(891,30) [inv]
+e4 btn "Maximize" @(937,30) [inv]
+e5 btn "Close" @(983,30) [inv]
+e6 toolbar "App bar" @(512,70)
+e7 btn "Back" @(38,70) [inv]
+e8 btn "Refresh" @(74,70) [inv]
+e9 btn "View site information" (collapsed) @(110,70) [exp]
+e10 edit "Address and search bar" val="127.0.0.1:8123/order?who=Tom&item=Desk&amount=2&gift=on&note=Bi…" (collapsed) @(454,70) [val,exp]
+e11 btn "Add this page to favorites (Ctrl+D)" (collapsed) @(803,70) [exp]
+e12 btn "Favorites" @(839,70) [exp]
+e13 btn "Profile 1 Profile, Please sign in" (collapsed) @(875,70) [exp]
+e14 btn "Settings and more (Alt+F)" @(911,70) [exp]
+e15 btn "Chat" @(966,70) [exp]
+e16 text "For quick access, place your favorites here on the favorites bar." @(408,90)
+e17 link "Manage favorites now" @(666,90) [inv,val]
+e18 doc "Done" val="http://127.0.0.1:8123/order?who=Tom&item=Desk&amount=2&gift=on&…" *FOCUS* @(512,394) [val,scr]
+e19 text "Request number 4102" @(512,130)
+e20 tab "Tab bar" @(444,30)
+e21 btn "Search tabs" (collapsed) @(38,28) [exp]
+e22 tab "Done" (selected) @(178,30) [sel]
+e23 btn "Close tab" @(282,30) [inv]
+e24 btn "New Tab" @(318,30) [inv]
+
+
+--- desktop_run shortcut-back 276 ms error=False
+1. Pressing alt+left (191ms)
+   In front: "Order desk - Profile 1 - Microsoft​ Edge"
+2. Watching DOM: appear 'Order desk' (44ms)
+Total 275ms
+[DOM TRIGGERED in 44ms]: Window title now matches 'Order desk': "Order desk - Profile 1 - Microsoft​ Edge"
+SCREEN NOW
+WIN: "Order desk - Profile 1 - Microsoft​ Edge" (msedge.exe) [10,10..1014,710]
+OPEN: ["Order desk - Profile 1 - Micr… (msedge)", "Untitled - Paint (mspaint)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "Calculator (win32calc)"]
+UI (45 nodes, 37 interactive, 44ms):
+e1 win "Order desk - Profile 1 - Microsoft​ Edge" *FOCUS* @(512,360)
+e2 pane "Order desk - Microsoft Edge" @(512,356)
+e3 btn "Minimize" @(891,30) [inv]
+e4 btn "Maximize" @(937,30) [inv]
+e5 btn "Close" @(983,30) [inv]
+e6 toolbar "App bar" @(512,70)
+e7 btn "Back" @(38,70) [inv]
+e8 btn "Forward" @(74,70) [inv]
+e9 btn "Refresh" @(110,70) [inv]
+e10 btn "View site information" (collapsed) @(146,70) [exp]
+e11 edit "Address and search bar" val="127.0.0.1:8123" (collapsed) @(472,70) [val,exp]
+e12 btn "Add this page to favorites (Ctrl+D)" (collapsed) @(803,70) [exp]
+e13 btn "Favorites" @(839,70) [exp]
+e14 btn "Profile 1 Profile, Please sign in" (collapsed) @(875,70) [exp]
+e15 btn "Settings and more (Alt+F)" @(911,70) [exp]
+e16 btn "Chat" @(966,70) [exp]
+e17 text "For quick access, place your favorites here on the favorites bar." @(408,90)
+e18 link "Manage favorites now" @(666,90) [inv,val]
+e19 doc "Order desk" val="http://127.0.0.1:8123/" @(512,394) [val,scr]
+e20 item "Item" @(52,181)
+e21 item "Price" @(96,181)
+e22 item "Stock" @(141,181)
+e23 item "Lamp" @(52,203)
+e24 item "19.90" @(96,203)
+e25 item "4" @(141,203)
+e26 item "Chair" @(52,225)
+e27 item "84.50" @(96,225)
+e28 item "0" @(141,225)
+e29 item "Desk" @(52,247)
+e30 item "210.00" @(96,247)
+e31 text "Name" @(51,269)
+e32 edit "Name" val="Tom" @(161,270) [val]
+e33 text "Item" @(47,290)
+e34 edit "Item" val="Desk" @(152,291) [val]
+e35 text "Amount" @(58,311)
+e36 edit "Amount" val="2" @(175,312) [val]
+e37 chk "Gift wrap" (checked) @(40,332) [val,tog]
+e38 text "Note" @(48,373)
+e39 edit "Note" val="Bitte klingeln" @(149,360) [val]
+e40 btn "Place request" *FOCUS* @(79,393) [inv]
+e41 tab "Tab bar" @(444,30)
+e42 btn "Search tabs" (collapsed) @(38,28) [exp]
+e43 tab "Order desk" (selected) @(178,30) [sel]
+e44 btn "Close tab" @(282,30) [inv]
+e45 btn "New Tab" @(318,30) [inv]
+
+
+opendive shortcut: 0.99 s
+1. Typing "Ida" (52ms)
+2. Typing "Chair" (71ms)
+3. Typing "1" (39ms)
+4. Toggling "Gift wrap" (0ms)
+5. Typing "Bitte klingeln" (82ms)
+6. Clicking "Place request" (230ms)
+7. Watching DOM: appear 'Request number' (37ms)
+Total 962ms
+[DOM TRIGGERED in 37ms]: Element matching 'Request number' appeared: e19 text "Request number 4103"
+
+
+--- desktop_run two-read 403 ms error=False
+1. Opening http://127.0.0.1:8123/ (318ms)
+   In front: "Order desk and 1 more page - Profile 1 - Microsoft​ Edge"
+2. Watching DOM: appear 'Order desk' (45ms)
+Total 402ms
+[DOM TRIGGERED in 45ms]: Window title now matches 'Order desk': "Order desk and 1 more page - Profile 1 - Microsoft​ Edge"
+SCREEN NOW
+WIN: "Order desk and 1 more page - Profile 1 - Microsoft​ Edge" (msedge.exe) [10,10..1014,710]
+OPEN: ["Order desk and 1 more page - … (msedge)", "Untitled - Paint (mspaint)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "Calculator (win32calc)"]
+UI (46 nodes, 38 interactive, 45ms):
+e1 win "Order desk and 1 more page - Profile 1 - Microsoft​ Edge" *FOCUS* @(512,360)
+e2 pane "Order desk - Microsoft Edge" @(512,356)
+e3 btn "Minimize" @(891,30) [inv]
+e4 btn "Maximize" @(937,30) [inv]
+e5 btn "Close" @(983,30) [inv]
+e6 toolbar "App bar" @(512,70)
+e7 btn "Back" @(38,70) [inv]
+e8 btn "Refresh" @(74,70) [inv]
+e9 btn "View site information" (collapsed) @(110,70) [exp]
+e10 edit "Address and search bar" val="127.0.0.1:8123" (collapsed) @(454,70) [val,exp]
+e11 btn "Add this page to favorites (Ctrl+D)" (collapsed) @(803,70) [exp]
+e12 btn "Favorites" @(839,70) [exp]
+e13 btn "Profile 1 Profile, Please sign in" (collapsed) @(875,70) [exp]
+e14 btn "Settings and more (Alt+F)" @(911,70) [exp]
+e15 btn "Chat" @(966,70) [exp]
+e16 text "For quick access, place your favorites here on the favorites bar." @(408,90)
+e17 link "Manage favorites now" @(666,90) [inv,val]
+e18 doc "Order desk" val="http://127.0.0.1:8123/" *FOCUS* @(512,394) [val,scr]
+e19 item "Item" @(52,181)
+e20 item "Price" @(96,181)
+e21 item "Stock" @(141,181)
+e22 item "Lamp" @(52,203)
+e23 item "19.90" @(96,203)
+e24 item "4" @(141,203)
+e25 item "Chair" @(52,225)
+e26 item "84.50" @(96,225)
+e27 item "0" @(141,225)
+e28 item "Desk" @(52,247)
+e29 item "210.00" @(96,247)
+e30 text "Name" @(51,269)
+e31 edit "Name" @(161,270) [val]
+e32 text "Item" @(47,290)
+e33 edit "Item" @(152,291) [val]
+e34 text "Amount" @(58,311)
+e35 edit "Amount" @(175,312) [val]
+e36 chk "Gift wrap" (unchecked) @(40,332) [val,tog]
+e37 text "Note" @(48,373)
+e38 edit "Note" @(149,360) [val]
+e39 btn "Place request" @(79,393) [inv]
+e40 tab "Tab bar" @(444,30)
+e41 btn "Search tabs" (collapsed) @(38,28) [exp]
+e42 tab "Done" @(178,30) [sel]
+e43 btn "Close tab" @(282,30) [inv]
+e44 tab "Order desk" (selected) @(417,30) [sel]
+e45 btn "Close tab" @(521,30) [inv]
+e46 btn "New Tab" @(557,30) [inv]
+
+
+--- desktop_observe two-table 76 ms error=False
+WIN: "Order desk and 1 more page - Profile 1 - Microsoft​ Edge" (msedge.exe) [10,10..1014,710]
+OPEN: ["Order desk and 1 more page - … (msedge)", "Untitled - Paint (mspaint)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "Calculator (win32calc)"]
+UI (46 nodes, 38 interactive, 45ms):
+e1 win "Order desk and 1 more page - Profile 1 - Microsoft​ Edge" *FOCUS* @(512,360)
+e2 pane "Order desk - Microsoft Edge" @(512,356)
+e3 btn "Minimize" @(891,30) [inv]
+e4 btn "Maximize" @(937,30) [inv]
+e5 btn "Close" @(983,30) [inv]
+e6 toolbar "App bar" @(512,70)
+e7 btn "Back" @(38,70) [inv]
+e8 btn "Refresh" @(74,70) [inv]
+e9 btn "View site information" (collapsed) @(110,70) [exp]
+e10 edit "Address and search bar" val="127.0.0.1:8123" (collapsed) @(454,70) [val,exp]
+e11 btn "Add this page to favorites (Ctrl+D)" (collapsed) @(803,70) [exp]
+e12 btn "Favorites" @(839,70) [exp]
+e13 btn "Profile 1 Profile, Please sign in" (collapsed) @(875,70) [exp]
+e14 btn "Settings and more (Alt+F)" @(911,70) [exp]
+e15 btn "Chat" @(966,70) [exp]
+e16 text "For quick access, place your favorites here on the favorites bar." @(408,90)
+e17 link "Manage favorites now" @(666,90) [inv,val]
+e18 doc "Order desk" val="http://127.0.0.1:8123/" *FOCUS* @(512,394) [val,scr]
+e19 item "Item" @(52,181)
+e20 item "Price" @(96,181)
+e21 item "Stock" @(141,181)
+e22 item "Lamp" @(52,203)
+e23 item "19.90" @(96,203)
+e24 item "4" @(141,203)
+e25 item "Chair" @(52,225)
+e26 item "84.50" @(96,225)
+e27 item "0" @(141,225)
+e28 item "Desk" @(52,247)
+e29 item "210.00" @(96,247)
+e30 text "Name" @(51,269)
+e31 edit "Name" @(161,270) [val]
+e32 text "Item" @(47,290)
+e33 edit "Item" @(152,291) [val]
+e34 text "Amount" @(58,311)
+e35 edit "Amount" @(175,312) [val]
+e36 chk "Gift wrap" (unchecked) @(40,332) [val,tog]
+e37 text "Note" @(48,373)
+e38 edit "Note" @(149,360) [val]
+e39 btn "Place request" @(79,393) [inv]
+e40 tab "Tab bar" @(444,30)
+e41 btn "Search tabs" (collapsed) @(38,28) [exp]
+e42 tab "Done" @(178,30) [sel]
+e43 btn "Close tab" @(282,30) [inv]
+e44 tab "Order desk" (selected) @(417,30) [sel]
+e45 btn "Close tab" @(521,30) [inv]
+e46 btn "New Tab" @(557,30) [inv]
+
+
+--- desktop_run two-write 1597 ms error=False
+1. Opening notepad (350ms)
+   In front: "Untitled - Notepad"
+2. Pressing ctrl+n (154ms)
+3. Typing "total;314.40" (30ms)
+4. Pressing ctrl+shift+s (550ms)
+5. Typing "D:\a\OpenDive\Ope…" (234ms)
+Total 1596ms
+Typed 45 chars + Enter
+SCREEN NOW
+WIN: "total.csv - Notepad" (notepad.exe) [104,104..872,623]
+OPEN: ["*Untitled - Notepad", "Order desk and 1 more page - … (msedge)", "Untitled - Paint (mspaint)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "Calculator (win32calc)"]
+UI (24 nodes, 16 interactive, 23ms):
+[menu] e20 menu "File" (collapsed) @(128,144) [inv,exp]
+[menu] e21 menu "Edit" (collapsed) @(161,144) [inv,exp]
+[menu] e22 menu "Format" (collapsed) @(204,144) [inv,exp]
+[menu] e23 menu "View" (collapsed) @(249,144) [inv,exp]
+[menu] e24 menu "Help" (collapsed) @(288,144) [inv,exp]
+e1 win "total.csv - Notepad" @(488,363)
+e2 edit "Text Editor" val="total;314.40" *FOCUS* @(488,373) [val]
+e3 custom "Vertical" (disabled) @(855,365)
+e4 btn "Line up" (disabled) @(855,163) [inv]
+e5 btn "Line down" (disabled) @(855,566) [inv]
+e6 custom "Horizontal" (disabled) @(479,583)
+e7 btn "Column left" (disabled) @(120,583) [inv]
+e8 btn "Column right" (disabled) @(838,583) [inv]
+e9 custom "Status Bar" @(488,603)
+e10 text "Ln 1, Col 13" @(505,604)
+e11 text "100%" @(600,604)
+e12 text "Windows (CRLF)" @(685,604)
+e13 text "UTF-8" @(797,604)
+e14 custom "" val="total.csv - Notepad" @(496,121) [val]
+e15 menu "System" @(123,123)
+e16 btn "Minimize" @(748,120) [inv]
+e17 btn "Maximize" @(795,120) [inv]
+e18 btn "Close" @(841,120) [inv]
+e19 menu "Application" @(488,144)
+
+
+--- desktop_observe two-saved 44 ms error=False
+WIN: "total.csv - Notepad" (notepad.exe) [104,104..872,623]
+OPEN: ["total.csv - Notepad", "Order desk and 1 more page - … (msedge)", "Untitled - Paint (mspaint)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "Calculator (win32calc)"]
+UI (24 nodes, 16 interactive, 17ms):
+[menu] e20 menu "File" (collapsed) @(128,144) [inv,exp]
+[menu] e21 menu "Edit" (collapsed) @(161,144) [inv,exp]
+[menu] e22 menu "Format" (collapsed) @(204,144) [inv,exp]
+[menu] e23 menu "View" (collapsed) @(249,144) [inv,exp]
+[menu] e24 menu "Help" (collapsed) @(288,144) [inv,exp]
+e1 win "total.csv - Notepad" @(488,363)
+e2 edit "Text Editor" val="total;314.40" *FOCUS* @(488,373) [val]
+e3 custom "Vertical" (disabled) @(855,365)
+e4 btn "Line up" (disabled) @(855,163) [inv]
+e5 btn "Line down" (disabled) @(855,566) [inv]
+e6 custom "Horizontal" (disabled) @(479,583)
+e7 btn "Column left" (disabled) @(120,583) [inv]
+e8 btn "Column right" (disabled) @(838,583) [inv]
+e9 custom "Status Bar" @(488,603)
+e10 text "Ln 1, Col 13" @(505,604)
+e11 text "100%" @(600,604)
+e12 text "Windows (CRLF)" @(685,604)
+e13 text "UTF-8" @(797,604)
+e14 custom "" val="total.csv - Notepad" @(496,121) [val]
+e15 menu "System" @(123,123)
+e16 btn "Minimize" @(748,120) [inv]
+e17 btn "Maximize" @(795,120) [inv]
+e18 btn "Close" @(841,120) [inv]
+e19 menu "Application" @(488,144)
+
+
+--- desktop_run explorer-open 3341 ms error=False
+1. Opening D:\a\OpenDive\OpenDiv… (2065ms)
+   In front: "work - File Explorer"
+2. Watching DOM: appear 'note' (125ms)
+Total 3340ms
+[DOM TRIGGERED in 125ms]: Element matching 'note' appeared: e42 item "note"
+SCREEN NOW
+WIN: "work - File Explorer" (explorer.exe) [122,70..922,670]
+OPEN: ["work - File Explorer", "total.csv - Notepad", "Order desk and 1 more page - … (msedge)", "Untitled - Paint (mspaint)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)"]
+UI (77 nodes, 69 interactive, 125ms):
+e1 win "work - File Explorer" @(522,370)
+e2 pane "work" @(522,434)
+e3 custom "Status bar" @(522,650) [val]
+e4 group "Property Field" @(163,650) [val]
+e5 text "3 items" @(163,650) [val]
+e6 group "View Modes" @(886,650) [val]
+e7 rad "Details" (selected) @(874,650) [val,sel]
+e8 rad "Large Icons" @(898,650) [val,sel]
+e9 pane "Control Host" @(209,422)
+e10 tree "Navigation Pane" @(209,422) [scr]
+e11 custom "Vertical" @(277,422)
+e12 btn "Line up" @(277,214) [inv]
+e13 custom "Position" @(277,393)
+e14 btn "Page down" @(277,592) [inv]
+e15 btn "Line down" @(277,629) [inv]
+e16 item "Home" (selected) @(201,228) [val,sel,exp]
+e17 item "Gallery" @(203,260) [val,sel,exp]
+e18 item "Start of Quick Access - Desktop (pinned)" @(206,324) [val,sel,exp]
+e19 item "Downloads (pinned)" @(214,356) [val,sel,exp]
+e20 item "Documents (pinned)" @(215,388) [val,sel,exp]
+e21 item "Pictures (pinned)" @(206,420) [val,sel,exp]
+e22 item "Music (pinned)" @(201,452) [val,sel,exp]
+e23 item "End of Quick Access - Videos (pinned)" @(202,484) [val,sel,exp]
+e24 item "This PC" (collapsed) @(205,548) [val,sel,exp]
+e25 item "Temp (D:)" (collapsed) @(211,580) [val,sel,exp]
+e26 item "Network" (collapsed) @(207,612) [val,sel,exp]
+e27 item "Linux" (collapsed) @(199,633) [val,sel,exp]
+e28 pane "Shell Folder View" @(602,422)
+e29 list "Items View" @(602,422) [val,scr]
+e30 custom "Horizontal" @(602,629)
+e31 btn "Column left" @(298,629) [inv]
+e32 custom "Position" @(601,629)
+e33 btn "Page right" @(896,629) [inv]
+e34 btn "Column right" @(905,629) [inv]
+e35 custom "Header" @(603,218) [val]
+e36 btn "Name" (collapsed) @(426,218) [inv,val,exp]
+e37 btn "Filter dropdown" @(553,218) [inv,val]
+e38 btn "Date modified" (collapsed) @(634,218) [inv,val,exp]
+e39 btn "Filter dropdown" @(697,218) [inv,val]
+e40 btn "Type" (collapsed) @(766,218) [inv,val,exp]
+e41 btn "Size" (collapsed) @(866,218) [inv,val,exp]
+e42 item "note" *FOCUS* @(603,249) [inv,val,sel]
+e43 edit "Name" val="note" @(444,249) [val]
+e44 edit "Date modified" val="‎12/‎30/‎2026 ‏‎12:23 AM" @(634,249) [val]
+e45 edit "Type" val="Text Document" @(766,249) [val]
+e46 edit "Size" val="1 KB" @(866,249) [val]
+e47 item "private" @(603,277) [inv,val,sel]
+e48 edit "Name" val="private" @(444,277) [val]
+e49 edit "Date modified" val="‎12/‎30/‎2026 ‏‎12:23 AM" @(634,277) [val]
+e50 edit "Type" val="Text Document" @(766,277) [val]
+e51 edit "Size" val="1 KB" @(866,277) [val]
+e52 item "total.csv" @(603,305) [inv,val,sel]
+e53 edit "Name" val="total.csv" @(444,305) [val]
+e54 edit "Date modified" val="‎12/‎30/‎2026 ‏‎12:23 AM" @(634,305) [val]
+e55 edit "Type" val="CSV File" @(766,305) [val]
+e56 edit "Size" val="1 KB" @(866,305) [val]
+e57 tab #TabView @(522,91)
+e58 tab "work" (selected) @(258,94) [sel]
+e59 btn "Close Tab" @(357,94) [inv]
+e60 btn "Add New Tab" @(401,95) [inv]
+e61 btn "Back" (disabled) @(157,134) [inv]
+e62 btn "Forward" (disabled) @(205,134) [inv]
+e63 btn "Up to "results" (Alt + Up Arrow)" @(253,134) [inv]
+e64 btn "Refresh "work" (F5)" @(301,134) [inv]
+e65 edit "Address Bar" @(534,134) [val]
+e66 btn "Temp (D:)" (collapsed) @(369,134) [inv,exp]
+e67 btn "More" (collapsed) @(410,134) [inv,exp]
+e68 btn "OpenDive" (collapsed) @(477,134) [inv,exp]
+e69 btn "results" (collapsed) @(570,134) [inv,exp]
+e70 btn "work" (collapsed) @(635,134) [inv,exp]
+e71 edit "Search work" @(824,134) [val]
+e72 btn "New" (collapsed) @(179,182) [inv,exp]
+e73 btn "Cut" (disabled) @(253,182) [inv]
+e74 btn "Copy" (disabled) @(301,182) [inv]
+e75 btn "Paste" (disabled) @(349,182) [inv]
+e76 btn "Share" (disabled) @(445,182) [inv]
+e77 btn "View" (collapsed) @(655,182) [inv,exp]
+
+
+--- desktop_observe explorer 155 ms error=False
+WIN: "work - File Explorer" (explorer.exe) [122,70..922,670]
+OPEN: ["work - File Explorer", "total.csv - Notepad", "Order desk and 1 more page - … (msedge)", "Untitled - Paint (mspaint)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)"]
+UI (77 nodes, 69 interactive, 124ms):
+e1 win "work - File Explorer" @(522,370)
+e2 pane "work" @(522,434)
+e3 custom "Status bar" @(522,650) [val]
+e4 group "Property Field" @(163,650) [val]
+e5 text "3 items" @(163,650) [val]
+e6 group "View Modes" @(886,650) [val]
+e7 rad "Details" (selected) @(874,650) [val,sel]
+e8 rad "Large Icons" @(898,650) [val,sel]
+e9 pane "Control Host" @(209,422)
+e10 tree "Navigation Pane" @(209,422) [scr]
+e11 custom "Vertical" @(277,422)
+e12 btn "Line up" @(277,214) [inv]
+e13 custom "Position" @(277,393)
+e14 btn "Page down" @(277,592) [inv]
+e15 btn "Line down" @(277,629) [inv]
+e16 item "Home" (selected) @(201,228) [val,sel,exp]
+e17 item "Gallery" @(203,260) [val,sel,exp]
+e18 item "Start of Quick Access - Desktop (pinned)" @(206,324) [val,sel,exp]
+e19 item "Downloads (pinned)" @(214,356) [val,sel,exp]
+e20 item "Documents (pinned)" @(215,388) [val,sel,exp]
+e21 item "Pictures (pinned)" @(206,420) [val,sel,exp]
+e22 item "Music (pinned)" @(201,452) [val,sel,exp]
+e23 item "End of Quick Access - Videos (pinned)" @(202,484) [val,sel,exp]
+e24 item "This PC" (collapsed) @(205,548) [val,sel,exp]
+e25 item "Temp (D:)" (collapsed) @(211,580) [val,sel,exp]
+e26 item "Network" (collapsed) @(207,612) [val,sel,exp]
+e27 item "Linux" (collapsed) @(199,633) [val,sel,exp]
+e28 pane "Shell Folder View" @(602,422)
+e29 list "Items View" @(602,422) [val,scr]
+e30 custom "Horizontal" @(602,629)
+e31 btn "Column left" @(298,629) [inv]
+e32 custom "Position" @(601,629)
+e33 btn "Page right" @(896,629) [inv]
+e34 btn "Column right" @(905,629) [inv]
+e35 custom "Header" @(603,218) [val]
+e36 btn "Name" (collapsed) @(426,218) [inv,val,exp]
+e37 btn "Filter dropdown" @(553,218) [inv,val]
+e38 btn "Date modified" (collapsed) @(634,218) [inv,val,exp]
+e39 btn "Filter dropdown" @(697,218) [inv,val]
+e40 btn "Type" (collapsed) @(766,218) [inv,val,exp]
+e41 btn "Size" (collapsed) @(866,218) [inv,val,exp]
+e42 item "note" *FOCUS* @(603,249) [inv,val,sel]
+e43 edit "Name" val="note" @(444,249) [val]
+e44 edit "Date modified" val="‎12/‎30/‎2026 ‏‎12:23 AM" @(634,249) [val]
+e45 edit "Type" val="Text Document" @(766,249) [val]
+e46 edit "Size" val="1 KB" @(866,249) [val]
+e47 item "private" @(603,277) [inv,val,sel]
+e48 edit "Name" val="private" @(444,277) [val]
+e49 edit "Date modified" val="‎12/‎30/‎2026 ‏‎12:23 AM" @(634,277) [val]
+e50 edit "Type" val="Text Document" @(766,277) [val]
+e51 edit "Size" val="1 KB" @(866,277) [val]
+e52 item "total.csv" @(603,305) [inv,val,sel]
+e53 edit "Name" val="total.csv" @(444,305) [val]
+e54 edit "Date modified" val="‎12/‎30/‎2026 ‏‎12:23 AM" @(634,305) [val]
+e55 edit "Type" val="CSV File" @(766,305) [val]
+e56 edit "Size" val="1 KB" @(866,305) [val]
+e57 tab #TabView @(522,91)
+e58 tab "work" (selected) @(258,94) [sel]
+e59 btn "Close Tab" @(357,94) [inv]
+e60 btn "Add New Tab" @(401,95) [inv]
+e61 btn "Back" (disabled) @(157,134) [inv]
+e62 btn "Forward" (disabled) @(205,134) [inv]
+e63 btn "Up to "results" (Alt + Up Arrow)" @(253,134) [inv]
+e64 btn "Refresh "work" (F5)" @(301,134) [inv]
+e65 edit "Address Bar" @(534,134) [val]
+e66 btn "Temp (D:)" (collapsed) @(369,134) [inv,exp]
+e67 btn "More" (collapsed) @(410,134) [inv,exp]
+e68 btn "OpenDive" (collapsed) @(477,134) [inv,exp]
+e69 btn "results" (collapsed) @(570,134) [inv,exp]
+e70 btn "work" (collapsed) @(635,134) [inv,exp]
+e71 edit "Search work" @(824,134) [val]
+e72 btn "New" (collapsed) @(179,182) [inv,exp]
+e73 btn "Cut" (disabled) @(253,182) [inv]
+e74 btn "Copy" (disabled) @(301,182) [inv]
+e75 btn "Paste" (disabled) @(349,182) [inv]
+e76 btn "Share" (disabled) @(445,182) [inv]
+e77 btn "View" (collapsed) @(655,182) [inv,exp]
+
+
+--- desktop_run explorer-folder 851 ms error=False
+1. Pressing ctrl+shift+n (357ms)
+2. Watching DOM: appear 'New folder' (118ms)
+3. Typing "Rechnungen 2026" (227ms)
+Total 850ms
+Typed 15 chars + Enter
+SCREEN NOW
+WIN: "work - File Explorer" (explorer.exe) [122,70..922,670]
+OPEN: ["work - File Explorer", "total.csv - Notepad", "Order desk and 1 more page - … (msedge)", "Untitled - Paint (mspaint)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)"]
+UI (78 nodes, 70 interactive, 121ms):
+e1 win "work - File Explorer" @(522,370)
+e2 pane "work" @(522,434)
+e3 custom "Status bar" @(522,650) [val]
+e4 group "Property Field" @(163,650) [val]
+e5 text "4 items" @(163,650) [val]
+e6 group "Property Field" @(242,650) [val]
+e7 text "1 item selected" @(242,650) [val]
+e8 group "View Modes" @(886,650) [val]
+e9 rad "Details" (selected) @(874,650) [val,sel]
+e10 rad "Large Icons" @(898,650) [val,sel]
+e11 pane "Control Host" @(209,422)
+e12 tree "Navigation Pane" @(209,422) [scr]
+e13 custom "Vertical" @(277,422)
+e14 btn "Line up" @(277,214) [inv]
+e15 custom "Position" @(277,393)
+e16 btn "Page down" @(277,592) [inv]
+e17 btn "Line down" @(277,629) [inv]
+e18 item "Home" (selected) @(201,228) [val,sel,exp]
+e19 item "Gallery" @(203,260) [val,sel,exp]
+e20 item "Start of Quick Access - Desktop (pinned)" @(206,324) [val,sel,exp]
+e21 item "Downloads (pinned)" @(214,356) [val,sel,exp]
+e22 item "Documents (pinned)" @(215,388) [val,sel,exp]
+e23 item "Pictures (pinned)" @(206,420) [val,sel,exp]
+e24 item "Music (pinned)" @(201,452) [val,sel,exp]
+e25 item "End of Quick Access - Videos (pinned)" @(202,484) [val,sel,exp]
+e26 item "This PC" (collapsed) @(205,548) [val,sel,exp]
+e27 item "Temp (D:)" (collapsed) @(211,580) [val,sel,exp]
+e28 item "Network" (collapsed) @(207,612) [val,sel,exp]
+e29 item "Linux" (collapsed) @(199,633) [val,sel,exp]
+e30 pane "Shell Folder View" @(602,422)
+e31 list "Items View" @(602,422) [val,scr]
+e32 custom "Horizontal" @(602,629)
+e33 btn "Column left" @(298,629) [inv]
+e34 custom "Position" @(601,629)
+e35 btn "Page right" @(896,629) [inv]
+e36 btn "Column right" @(905,629) [inv]
+e37 custom "Header" @(603,218) [val]
+e38 btn "Name" (collapsed) @(426,218) [inv,val,exp]
+e39 btn "Filter dropdown" @(553,218) [inv,val]
+e40 btn "Date modified" (collapsed) @(634,218) [inv,val,exp]
+e41 btn "Filter dropdown" @(697,218) [inv,val]
+e42 btn "Type" (collapsed) @(766,218) [inv,val,exp]
+e43 btn "Size" (collapsed) @(866,218) [inv,val,exp]
+e44 item "note" @(603,249) [inv,val,sel]
+e45 edit "Name" val="note" @(444,249) [val]
+e46 edit "Date modified" val="‎12/‎30/‎2026 ‏‎12:23 AM" @(634,249) [val]
+e47 edit "Type" val="Text Document" @(766,249) [val]
+e48 edit "Size" val="1 KB" @(866,249) [val]
+e49 item "private" @(603,277) [inv,val,sel]
+e50 edit "Name" val="private" @(444,277) [val]
+e51 edit "Date modified" val="‎12/‎30/‎2026 ‏‎12:23 AM" @(634,277) [val]
+e52 edit "Type" val="Text Document" @(766,277) [val]
+e53 edit "Size" val="1 KB" @(866,277) [val]
+e54 item "total.csv" @(603,305) [inv,val,sel]
+e55 edit "Name" val="total.csv" @(444,305) [val]
+e56 edit "Date modified" val="‎12/‎30/‎2026 ‏‎12:23 AM" @(634,305) [val]
+e57 edit "Type" val="CSV File" @(766,305) [val]
+e58 edit "Size" val="1 KB" @(866,305) [val]
+e59 item "Rechnungen 2026" (selected) *FOCUS* @(603,333) [inv,val,sel]
+e60 edit "Name" val="Rechnungen 2026" @(444,333) [val]
+e61 edit "Date modified" val="‎12/‎30/‎2026 ‏‎12:23 AM" @(634,333) [val]
+e62 edit "Type" val="File folder" @(766,333) [val]
+e63 edit "Size" @(866,333) [val]
+e64 tab #TabView @(522,91)
+e65 tab "work" (selected) @(258,94) [sel]
+e66 btn "Close Tab" @(357,94) [inv]
+e67 btn "Add New Tab" @(401,95) [inv]
+e68 btn "Back" (disabled) @(157,134) [inv]
+e69 btn "Forward" (disabled) @(205,134) [inv]
+e70 btn "Up to "results" (Alt + Up Arrow)" @(253,134) [inv]
+e71 btn "Refresh "work" (F5)" @(301,134) [inv]
+e72 edit "Address Bar" @(534,134) [val]
+e73 btn "Temp (D:)" (collapsed) @(369,134) [inv,exp]
+e74 btn "More" (collapsed) @(410,134) [inv,exp]
+e75 btn "OpenDive" (collapsed) @(477,134) [inv,exp]
+e76 edit "Search work" @(824,134) [val]
+e77 btn "Share" (disabled) @(445,182) [inv]
+e78 btn "View" (collapsed) @(655,182) [inv,exp]
+
+
+--- desktop_run explorer-rename 801 ms error=False
+1. Clicking "note" (233ms)
+2. Pressing f2 (264ms)
+3. Typing "Notiz" (201ms)
+Total 800ms
+Typed 5 chars + Enter
+SCREEN NOW
+WIN: "work - File Explorer" (explorer.exe) [122,70..922,670]
+OPEN: ["work - File Explorer", "total.csv - Notepad", "Order desk and 1 more page - … (msedge)", "Untitled - Paint (mspaint)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)"]
+UI (78 nodes, 70 interactive, 116ms):
+e1 win "work - File Explorer" @(522,370)
+e2 pane "work" @(522,434)
+e3 custom "Status bar" @(522,650) [val]
+e4 group "Property Field" @(163,650) [val]
+e5 text "4 items" @(163,650) [val]
+e6 group "Property Field" @(267,650) [val]
+e7 text "1 item selected  41 bytes" @(267,650) [val]
+e8 group "View Modes" @(886,650) [val]
+e9 rad "Details" (selected) @(874,650) [val,sel]
+e10 rad "Large Icons" @(898,650) [val,sel]
+e11 pane "Control Host" @(209,422)
+e12 tree "Navigation Pane" @(209,422) [scr]
+e13 custom "Vertical" @(277,422)
+e14 btn "Line up" @(277,214) [inv]
+e15 custom "Position" @(277,393)
+e16 btn "Page down" @(277,592) [inv]
+e17 btn "Line down" @(277,629) [inv]
+e18 item "Home" (selected) @(201,228) [val,sel,exp]
+e19 item "Gallery" @(203,260) [val,sel,exp]
+e20 item "Start of Quick Access - Desktop (pinned)" @(206,324) [val,sel,exp]
+e21 item "Downloads (pinned)" @(214,356) [val,sel,exp]
+e22 item "Documents (pinned)" @(215,388) [val,sel,exp]
+e23 item "Pictures (pinned)" @(206,420) [val,sel,exp]
+e24 item "Music (pinned)" @(201,452) [val,sel,exp]
+e25 item "End of Quick Access - Videos (pinned)" @(202,484) [val,sel,exp]
+e26 item "This PC" (collapsed) @(205,548) [val,sel,exp]
+e27 item "Temp (D:)" (collapsed) @(211,580) [val,sel,exp]
+e28 item "Network" (collapsed) @(207,612) [val,sel,exp]
+e29 item "Linux" (collapsed) @(199,633) [val,sel,exp]
+e30 pane "Shell Folder View" @(602,422)
+e31 list "Items View" @(602,422) [val,scr]
+e32 custom "Horizontal" @(602,629)
+e33 btn "Column left" @(298,629) [inv]
+e34 custom "Position" @(601,629)
+e35 btn "Page right" @(896,629) [inv]
+e36 btn "Column right" @(905,629) [inv]
+e37 custom "Header" @(603,218) [val]
+e38 btn "Name" (collapsed) @(426,218) [inv,val,exp]
+e39 btn "Filter dropdown" @(553,218) [inv,val]
+e40 btn "Date modified" (collapsed) @(634,218) [inv,val,exp]
+e41 btn "Filter dropdown" @(697,218) [inv,val]
+e42 btn "Type" (collapsed) @(766,218) [inv,val,exp]
+e43 btn "Size" (collapsed) @(866,218) [inv,val,exp]
+e44 item "Notiz" (selected) *FOCUS* @(603,249) [inv,val,sel]
+e45 edit "Name" val="Notiz" @(444,249) [val]
+e46 edit "Date modified" val="‎12/‎30/‎2026 ‏‎12:23 AM" @(634,249) [val]
+e47 edit "Type" val="Text Document" @(766,249) [val]
+e48 edit "Size" val="1 KB" @(866,249) [val]
+e49 item "private" @(603,277) [inv,val,sel]
+e50 edit "Name" val="private" @(444,277) [val]
+e51 edit "Date modified" val="‎12/‎30/‎2026 ‏‎12:23 AM" @(634,277) [val]
+e52 edit "Type" val="Text Document" @(766,277) [val]
+e53 edit "Size" val="1 KB" @(866,277) [val]
+e54 item "total.csv" @(603,305) [inv,val,sel]
+e55 edit "Name" val="total.csv" @(444,305) [val]
+e56 edit "Date modified" val="‎12/‎30/‎2026 ‏‎12:23 AM" @(634,305) [val]
+e57 edit "Type" val="CSV File" @(766,305) [val]
+e58 edit "Size" val="1 KB" @(866,305) [val]
+e59 edit "Name" val="Rechnungen 2026" @(444,333) [val]
+e60 edit "Date modified" val="‎12/‎30/‎2026 ‏‎12:23 AM" @(634,333) [val]
+e61 edit "Type" val="File folder" @(766,333) [val]
+e62 edit "Size" @(866,333) [val]
+e63 tab #TabView @(522,91)
+e64 tab "work" (selected) @(258,94) [sel]
+e65 btn "Close Tab" @(357,94) [inv]
+e66 btn "Add New Tab" @(401,95) [inv]
+e67 btn "Back" (disabled) @(157,134) [inv]
+e68 btn "Forward" (disabled) @(205,134) [inv]
+e69 btn "Up to "results" (Alt + Up Arrow)" @(253,134) [inv]
+e70 btn "Refresh "work" (F5)" @(301,134) [inv]
+e71 edit "Address Bar" @(534,134) [val]
+e72 btn "Temp (D:)" (collapsed) @(369,134) [inv,exp]
+e73 btn "More" (collapsed) @(410,134) [inv,exp]
+e74 btn "OpenDive" (collapsed) @(477,134) [inv,exp]
+e75 btn "results" (collapsed) @(570,134) [inv,exp]
+e76 edit "Search work" @(824,134) [val]
+e77 btn "Share" @(445,182) [inv]
+e78 btn "View" (collapsed) @(655,182) [inv,exp]
+
+
+--- desktop_observe explorer-done 138 ms error=False
+WIN: "work - File Explorer" (explorer.exe) [122,70..922,670]
+OPEN: ["work - File Explorer", "total.csv - Notepad", "Order desk and 1 more page - … (msedge)", "Untitled - Paint (mspaint)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)"]
+UI (78 nodes, 70 interactive, 106ms):
+e1 win "work - File Explorer" @(522,370)
+e2 pane "work" @(522,434)
+e3 custom "Status bar" @(522,650) [val]
+e4 group "Property Field" @(163,650) [val]
+e5 text "4 items" @(163,650) [val]
+e6 group "Property Field" @(267,650) [val]
+e7 text "1 item selected  41 bytes" @(267,650) [val]
+e8 group "View Modes" @(886,650) [val]
+e9 rad "Details" (selected) @(874,650) [val,sel]
+e10 rad "Large Icons" @(898,650) [val,sel]
+e11 pane "Control Host" @(209,422)
+e12 tree "Navigation Pane" @(209,422) [scr]
+e13 custom "Vertical" @(277,422)
+e14 btn "Line up" @(277,214) [inv]
+e15 custom "Position" @(277,393)
+e16 btn "Page down" @(277,592) [inv]
+e17 btn "Line down" @(277,629) [inv]
+e18 item "Home" (selected) @(201,228) [val,sel,exp]
+e19 item "Gallery" @(203,260) [val,sel,exp]
+e20 item "Start of Quick Access - Desktop (pinned)" @(206,324) [val,sel,exp]
+e21 item "Downloads (pinned)" @(214,356) [val,sel,exp]
+e22 item "Documents (pinned)" @(215,388) [val,sel,exp]
+e23 item "Pictures (pinned)" @(206,420) [val,sel,exp]
+e24 item "Music (pinned)" @(201,452) [val,sel,exp]
+e25 item "End of Quick Access - Videos (pinned)" @(202,484) [val,sel,exp]
+e26 item "This PC" (collapsed) @(205,548) [val,sel,exp]
+e27 item "Temp (D:)" (collapsed) @(211,580) [val,sel,exp]
+e28 item "Network" (collapsed) @(207,612) [val,sel,exp]
+e29 item "Linux" (collapsed) @(199,633) [val,sel,exp]
+e30 pane "Shell Folder View" @(602,422)
+e31 list "Items View" @(602,422) [val,scr]
+e32 custom "Horizontal" @(602,629)
+e33 btn "Column left" @(298,629) [inv]
+e34 custom "Position" @(601,629)
+e35 btn "Page right" @(896,629) [inv]
+e36 btn "Column right" @(905,629) [inv]
+e37 custom "Header" @(603,218) [val]
+e38 btn "Name" (collapsed) @(426,218) [inv,val,exp]
+e39 btn "Filter dropdown" @(553,218) [inv,val]
+e40 btn "Date modified" (collapsed) @(634,218) [inv,val,exp]
+e41 btn "Filter dropdown" @(697,218) [inv,val]
+e42 btn "Type" (collapsed) @(766,218) [inv,val,exp]
+e43 btn "Size" (collapsed) @(866,218) [inv,val,exp]
+e44 item "Notiz" (selected) *FOCUS* @(603,249) [inv,val,sel]
+e45 edit "Name" val="Notiz" @(444,249) [val]
+e46 edit "Date modified" val="‎12/‎30/‎2026 ‏‎12:23 AM" @(634,249) [val]
+e47 edit "Type" val="Text Document" @(766,249) [val]
+e48 edit "Size" val="1 KB" @(866,249) [val]
+e49 item "private" @(603,277) [inv,val,sel]
+e50 edit "Name" val="private" @(444,277) [val]
+e51 edit "Date modified" val="‎12/‎30/‎2026 ‏‎12:23 AM" @(634,277) [val]
+e52 edit "Type" val="Text Document" @(766,277) [val]
+e53 edit "Size" val="1 KB" @(866,277) [val]
+e54 item "total.csv" @(603,305) [inv,val,sel]
+e55 edit "Name" val="total.csv" @(444,305) [val]
+e56 edit "Date modified" val="‎12/‎30/‎2026 ‏‎12:23 AM" @(634,305) [val]
+e57 edit "Type" val="CSV File" @(766,305) [val]
+e58 edit "Size" val="1 KB" @(866,305) [val]
+e59 edit "Name" val="Rechnungen 2026" @(444,333) [val]
+e60 edit "Date modified" val="‎12/‎30/‎2026 ‏‎12:23 AM" @(634,333) [val]
+e61 edit "Type" val="File folder" @(766,333) [val]
+e62 edit "Size" @(866,333) [val]
+e63 tab #TabView @(522,91)
+e64 tab "work" (selected) @(258,94) [sel]
+e65 btn "Close Tab" @(357,94) [inv]
+e66 btn "Add New Tab" @(401,95) [inv]
+e67 btn "Back" (disabled) @(157,134) [inv]
+e68 btn "Forward" (disabled) @(205,134) [inv]
+e69 btn "Up to "results" (Alt + Up Arrow)" @(253,134) [inv]
+e70 btn "Refresh "work" (F5)" @(301,134) [inv]
+e71 edit "Address Bar" @(534,134) [val]
+e72 btn "Temp (D:)" (collapsed) @(369,134) [inv,exp]
+e73 btn "More" (collapsed) @(410,134) [inv,exp]
+e74 btn "OpenDive" (collapsed) @(477,134) [inv,exp]
+e75 btn "results" (collapsed) @(570,134) [inv,exp]
+e76 edit "Search work" @(824,134) [val]
+e77 btn "Share" @(445,182) [inv]
+e78 btn "View" (collapsed) @(655,182) [inv,exp]
+
+
+--- desktop_run paint-open 571 ms error=False
+1. Opening paint (467ms)
+   In front: "Untitled - Paint"
+Total 570ms
+Launched 'paint' via mspaint.exe [CV: screen changed (31/48 tiles, window switched, onset 24ms, settled in 92ms)]
+SCREEN NOW
+WIN: "Untitled - Paint" (mspaint.exe) [102,76..921,690]
+OPEN: ["Untitled - Paint (mspaint)", "Untitled - Paint (mspaint)", "work - File Explorer", "total.csv - Notepad", "Order desk and 1 more page - … (msedge)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)"]
+UI (67 nodes, 56 interactive, 64ms):
+e1 win "Untitled - Paint" *FOCUS* @(511,383)
+e2 pane "UIRibbonDockTop" @(511,165)
+e3 pane "Ribbon" @(511,165)
+e4 pane "Ribbon" @(511,165)
+e5 pane "Ribbon" @(511,149)
+e6 toolbar "Quick Access" @(181,92) [inv,val]
+e7 btn "Save" @(159,91) [inv]
+e8 btn "Undo" (disabled) @(181,91) [inv]
+e9 btn "Redo" (disabled) @(203,91) [inv]
+e10 btn "Customize Quick Access" @(221,92) [inv]
+e11 btn "File tab" (collapsed) @(138,118) [inv,exp]
+e12 tab "Ribbon tabs" val="Ribbon tabs list" @(517,118) [val]
+e13 tab "Home" (selected) @(195,118) [sel]
+e14 tab "View" @(251,118) [sel]
+e15 btn "Minimize the Ribbon" @(880,118) [inv]
+e16 btn "Help" @(902,118) [inv]
+e17 pane "Lower Ribbon" @(511,176) [val]
+e18 custom "Home" @(511,176)
+e19 toolbar "Clipboard" val="Group" @(150,177) [val]
+e20 group "Paste" @(137,168)
+e21 btn "Paste" val="Paste (Ctrl+V)" (disabled,collapsed) @(137,154) [inv,val,exp]
+e22 btn "Paste" (collapsed) @(137,187) [inv,exp]
+e23 btn "Cut" (disabled) @(169,146) [inv]
+e24 btn "Copy" (disabled) @(169,168) [inv]
+e25 toolbar "Image" val="Group" @(229,177) [val]
+e26 group "Select" @(212,168)
+e27 btn "Select" val="Selection" (collapsed) @(212,154) [inv,val,exp]
+e28 btn "Select" (collapsed) @(212,187) [inv,exp]
+e29 btn "Crop" (disabled) @(244,146) [inv]
+e30 btn "Resize" @(244,168) [inv]
+e31 btn "Rotate" (collapsed) @(248,190) [inv,exp]
+e32 toolbar "Tools" val="Group" @(311,177) [val]
+e33 btn "Pencil" @(285,154) [inv]
+e34 btn "Fill with color" @(309,154) [inv]
+e35 btn "Text" @(332,154) [inv]
+e36 btn "Eraser" @(285,183) [inv]
+e37 btn "Color picker" @(309,183) [inv]
+e38 btn "Magnifier" @(332,183) [inv]
+e39 toolbar "" val="Group" @(379,177) [val]
+e40 group "Brushes" @(377,167)
+e41 btn "Brushes" (expanded) @(377,154) [inv,exp]
+e42 btn "Brushes" (collapsed) @(377,186) [inv,exp]
+e43 toolbar "Shapes" val="Group" @(449,177) [val]
+e44 btn "Shapes" (collapsed) @(432,167) [inv,exp]
+e45 btn "Outline" (disabled,collapsed) @(468,146) [inv,exp]
+e46 btn "Fill" (disabled,collapsed) @(468,168) [inv,exp]
+e47 toolbar "" val="Group" @(517,177) [val]
+e48 btn "Size" (collapsed) @(515,168) [inv,exp]
+e49 toolbar "Colors" val="Group" @(722,177) [val]
+e50 btn "Color 1" @(568,168) [inv]
+e51 btn "Color 2" @(610,168) [inv]
+e52 btn "Edit colors" @(872,168) [inv]
+e53 pane "Using Brush tool on Canvas" *FOCUS* @(511,439) [scr]
+e54 custom "Vertical" @(904,439)
+e55 btn "Line up" @(904,231) [inv]
+e56 custom "Position" @(904,423)
+e57 btn "Page down" @(904,623) [inv]
+e58 btn "Line down" @(904,647) [inv]
+e59 btn "Zoom out" @(760,670) [inv]
+e60 slider "Zoom slider" val="100%" @(821,670) [val]
+e61 btn "Page left" @(797,669) [inv]
+e62 btn "Page right" @(844,669) [inv]
+e63 btn "Zoom in" @(882,670) [inv]
+e64 menu "System" @(121,95)
+e65 btn "Minimize" @(797,92) [inv]
+e66 btn "Maximize" @(844,92) [inv]
+e67 btn "Close" @(890,92) [inv]
+
+
+--- desktop_observe paint 108 ms error=False
+WIN: "Untitled - Paint" (mspaint.exe) [102,76..921,690]
+OPEN: ["Untitled - Paint (mspaint)", "Untitled - Paint (mspaint)", "work - File Explorer", "total.csv - Notepad", "Order desk and 1 more page - … (msedge)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)"]
+UI (67 nodes, 56 interactive, 67ms):
+e1 win "Untitled - Paint" *FOCUS* @(511,383)
+e2 pane "UIRibbonDockTop" @(511,165)
+e3 pane "Ribbon" @(511,165)
+e4 pane "Ribbon" @(511,165)
+e5 pane "Ribbon" @(511,149)
+e6 toolbar "Quick Access" @(181,92) [inv,val]
+e7 btn "Save" @(159,91) [inv]
+e8 btn "Undo" (disabled) @(181,91) [inv]
+e9 btn "Redo" (disabled) @(203,91) [inv]
+e10 btn "Customize Quick Access" @(221,92) [inv]
+e11 btn "File tab" (collapsed) @(138,118) [inv,exp]
+e12 tab "Ribbon tabs" val="Ribbon tabs list" @(517,118) [val]
+e13 tab "Home" (selected) @(195,118) [sel]
+e14 tab "View" @(251,118) [sel]
+e15 btn "Minimize the Ribbon" @(880,118) [inv]
+e16 btn "Help" @(902,118) [inv]
+e17 pane "Lower Ribbon" @(511,176) [val]
+e18 custom "Home" @(511,176)
+e19 toolbar "Clipboard" val="Group" @(150,177) [val]
+e20 group "Paste" @(137,168)
+e21 btn "Paste" val="Paste (Ctrl+V)" (disabled,collapsed) @(137,154) [inv,val,exp]
+e22 btn "Paste" (collapsed) @(137,187) [inv,exp]
+e23 btn "Cut" (disabled) @(169,146) [inv]
+e24 btn "Copy" (disabled) @(169,168) [inv]
+e25 toolbar "Image" val="Group" @(229,177) [val]
+e26 group "Select" @(212,168)
+e27 btn "Select" val="Selection" (collapsed) @(212,154) [inv,val,exp]
+e28 btn "Select" (collapsed) @(212,187) [inv,exp]
+e29 btn "Crop" (disabled) @(244,146) [inv]
+e30 btn "Resize" @(244,168) [inv]
+e31 btn "Rotate" (collapsed) @(248,190) [inv,exp]
+e32 toolbar "Tools" val="Group" @(311,177) [val]
+e33 btn "Pencil" @(285,154) [inv]
+e34 btn "Fill with color" @(309,154) [inv]
+e35 btn "Text" @(332,154) [inv]
+e36 btn "Eraser" @(285,183) [inv]
+e37 btn "Color picker" @(309,183) [inv]
+e38 btn "Magnifier" @(332,183) [inv]
+e39 toolbar "" val="Group" @(379,177) [val]
+e40 group "Brushes" @(377,167)
+e41 btn "Brushes" (expanded) @(377,154) [inv,exp]
+e42 btn "Brushes" (collapsed) @(377,186) [inv,exp]
+e43 toolbar "Shapes" val="Group" @(449,177) [val]
+e44 btn "Shapes" (collapsed) @(432,167) [inv,exp]
+e45 btn "Outline" (disabled,collapsed) @(468,146) [inv,exp]
+e46 btn "Fill" (disabled,collapsed) @(468,168) [inv,exp]
+e47 toolbar "" val="Group" @(517,177) [val]
+e48 btn "Size" (collapsed) @(515,168) [inv,exp]
+e49 toolbar "Colors" val="Group" @(722,177) [val]
+e50 btn "Color 1" @(568,168) [inv]
+e51 btn "Color 2" @(610,168) [inv]
+e52 btn "Edit colors" @(872,168) [inv]
+e53 pane "Using Brush tool on Canvas" *FOCUS* @(511,439) [scr]
+e54 custom "Vertical" @(904,439)
+e55 btn "Line up" @(904,231) [inv]
+e56 custom "Position" @(904,423)
+e57 btn "Page down" @(904,623) [inv]
+e58 btn "Line down" @(904,647) [inv]
+e59 btn "Zoom out" @(760,670) [inv]
+e60 slider "Zoom slider" val="100%" @(821,670) [val]
+e61 btn "Page left" @(797,669) [inv]
+e62 btn "Page right" @(844,669) [inv]
+e63 btn "Zoom in" @(882,670) [inv]
+e64 menu "System" @(121,95)
+e65 btn "Minimize" @(797,92) [inv]
+e66 btn "Maximize" @(844,92) [inv]
+e67 btn "Close" @(890,92) [inv]
+
+
+--- desktop_run paint-draw 247 ms error=False
+1. Drawing 2 stroke(s) (177ms)
+Total 247ms
+Drew 2 smooth stroke(s) on canvas.
+SCREEN NOW
+WIN: "Untitled - Paint" (mspaint.exe) [102,76..921,690]
+OPEN: ["Untitled - Paint (mspaint)", "Untitled - Paint (mspaint)", "work - File Explorer", "total.csv - Notepad", "Order desk and 1 more page - … (msedge)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)"]
+UI (67 nodes, 56 interactive, 73ms):
+e1 win "Untitled - Paint" *FOCUS* @(511,383)
+e2 pane "UIRibbonDockTop" @(511,165)
+e3 pane "Ribbon" @(511,165)
+e4 pane "Ribbon" @(511,165)
+e5 pane "Ribbon" @(511,149)
+e6 toolbar "Quick Access" @(181,92) [inv,val]
+e7 btn "Save" @(159,91) [inv]
+e8 btn "Undo" @(181,91) [inv]
+e9 btn "Redo" (disabled) @(203,91) [inv]
+e10 btn "Customize Quick Access" @(221,92) [inv]
+e11 btn "File tab" (collapsed) @(138,118) [inv,exp]
+e12 tab "Ribbon tabs" val="Ribbon tabs list" @(517,118) [val]
+e13 tab "Home" (selected) @(195,118) [sel]
+e14 tab "View" @(251,118) [sel]
+e15 btn "Minimize the Ribbon" @(880,118) [inv]
+e16 btn "Help" @(902,118) [inv]
+e17 pane "Lower Ribbon" @(511,176) [val]
+e18 custom "Home" @(511,176)
+e19 toolbar "Clipboard" val="Group" @(150,177) [val]
+e20 group "Paste" @(137,168)
+e21 btn "Paste" val="Paste (Ctrl+V)" (disabled,collapsed) @(137,154) [inv,val,exp]
+e22 btn "Paste" (collapsed) @(137,187) [inv,exp]
+e23 btn "Cut" (disabled) @(169,146) [inv]
+e24 btn "Copy" (disabled) @(169,168) [inv]
+e25 toolbar "Image" val="Group" @(229,177) [val]
+e26 group "Select" @(212,168)
+e27 btn "Select" val="Selection" (collapsed) @(212,154) [inv,val,exp]
+e28 btn "Select" (collapsed) @(212,187) [inv,exp]
+e29 btn "Crop" (disabled) @(244,146) [inv]
+e30 btn "Resize" @(244,168) [inv]
+e31 btn "Rotate" (collapsed) @(248,190) [inv,exp]
+e32 toolbar "Tools" val="Group" @(311,177) [val]
+e33 btn "Pencil" @(285,154) [inv]
+e34 btn "Fill with color" @(309,154) [inv]
+e35 btn "Text" @(332,154) [inv]
+e36 btn "Eraser" @(285,183) [inv]
+e37 btn "Color picker" @(309,183) [inv]
+e38 btn "Magnifier" @(332,183) [inv]
+e39 toolbar "" val="Group" @(379,177) [val]
+e40 group "Brushes" @(377,167)
+e41 btn "Brushes" (expanded) @(377,154) [inv,exp]
+e42 btn "Brushes" (collapsed) @(377,186) [inv,exp]
+e43 toolbar "Shapes" val="Group" @(449,177) [val]
+e44 btn "Shapes" (collapsed) @(432,167) [inv,exp]
+e45 btn "Outline" (disabled,collapsed) @(468,146) [inv,exp]
+e46 btn "Fill" (disabled,collapsed) @(468,168) [inv,exp]
+e47 toolbar "" val="Group" @(517,177) [val]
+e48 btn "Size" (collapsed) @(515,168) [inv,exp]
+e49 toolbar "Colors" val="Group" @(722,177) [val]
+e50 btn "Color 1" @(568,168) [inv]
+e51 btn "Color 2" @(610,168) [inv]
+e52 btn "Edit colors" @(872,168) [inv]
+e53 pane "Using Brush tool on Canvas" *FOCUS* @(511,439) [scr]
+e54 custom "Vertical" @(904,439)
+e55 btn "Line up" @(904,231) [inv]
+e56 custom "Position" @(904,423)
+e57 btn "Page down" @(904,623) [inv]
+e58 btn "Line down" @(904,647) [inv]
+e59 btn "Zoom out" @(760,670) [inv]
+e60 slider "Zoom slider" val="100%" @(821,670) [val]
+e61 btn "Page left" @(797,669) [inv]
+e62 btn "Page right" @(844,669) [inv]
+e63 btn "Zoom in" @(882,670) [inv]
+e64 menu "System" @(121,95)
+e65 btn "Minimize" @(797,92) [inv]
+e66 btn "Maximize" @(844,92) [inv]
+e67 btn "Close" @(890,92) [inv]
+
+
+--- desktop_observe paint-drawn 114 ms error=False
+WIN: "Untitled - Paint" (mspaint.exe) [102,76..921,690]
+OPEN: ["Untitled - Paint (mspaint)", "Untitled - Paint (mspaint)", "work - File Explorer", "total.csv - Notepad", "Order desk and 1 more page - … (msedge)", "*Untitled - Notepad", "note - Notepad", "System Properties (SystemPropertiesPerformance)"]
+UI (67 nodes, 56 interactive, 71ms):
+e1 win "Untitled - Paint" *FOCUS* @(511,383)
+e2 pane "UIRibbonDockTop" @(511,165)
+e3 pane "Ribbon" @(511,165)
+e4 pane "Ribbon" @(511,165)
+e5 pane "Ribbon" @(511,149)
+e6 toolbar "Quick Access" @(181,92) [inv,val]
+e7 btn "Save" @(159,91) [inv]
+e8 btn "Undo" @(181,91) [inv]
+e9 btn "Redo" (disabled) @(203,91) [inv]
+e10 btn "Customize Quick Access" @(221,92) [inv]
+e11 btn "File tab" (collapsed) @(138,118) [inv,exp]
+e12 tab "Ribbon tabs" val="Ribbon tabs list" @(517,118) [val]
+e13 tab "Home" (selected) @(195,118) [sel]
+e14 tab "View" @(251,118) [sel]
+e15 btn "Minimize the Ribbon" @(880,118) [inv]
+e16 btn "Help" @(902,118) [inv]
+e17 pane "Lower Ribbon" @(511,176) [val]
+e18 custom "Home" @(511,176)
+e19 toolbar "Clipboard" val="Group" @(150,177) [val]
+e20 group "Paste" @(137,168)
+e21 btn "Paste" val="Paste (Ctrl+V)" (disabled,collapsed) @(137,154) [inv,val,exp]
+e22 btn "Paste" (collapsed) @(137,187) [inv,exp]
+e23 btn "Cut" (disabled) @(169,146) [inv]
+e24 btn "Copy" (disabled) @(169,168) [inv]
+e25 toolbar "Image" val="Group" @(229,177) [val]
+e26 group "Select" @(212,168)
+e27 btn "Select" val="Selection" (collapsed) @(212,154) [inv,val,exp]
+e28 btn "Select" (collapsed) @(212,187) [inv,exp]
+e29 btn "Crop" (disabled) @(244,146) [inv]
+e30 btn "Resize" @(244,168) [inv]
+e31 btn "Rotate" (collapsed) @(248,190) [inv,exp]
+e32 toolbar "Tools" val="Group" @(311,177) [val]
+e33 btn "Pencil" @(285,154) [inv]
+e34 btn "Fill with color" @(309,154) [inv]
+e35 btn "Text" @(332,154) [inv]
+e36 btn "Eraser" @(285,183) [inv]
+e37 btn "Color picker" @(309,183) [inv]
+e38 btn "Magnifier" @(332,183) [inv]
+e39 toolbar "" val="Group" @(379,177) [val]
+e40 group "Brushes" @(377,167)
+e41 btn "Brushes" (expanded) @(377,154) [inv,exp]
+e42 btn "Brushes" (collapsed) @(377,186) [inv,exp]
+e43 toolbar "Shapes" val="Group" @(449,177) [val]
+e44 btn "Shapes" (collapsed) @(432,167) [inv,exp]
+e45 btn "Outline" (disabled,collapsed) @(468,146) [inv,exp]
+e46 btn "Fill" (disabled,collapsed) @(468,168) [inv,exp]
+e47 toolbar "" val="Group" @(517,177) [val]
+e48 btn "Size" (collapsed) @(515,168) [inv,exp]
+e49 toolbar "Colors" val="Group" @(722,177) [val]
+e50 btn "Color 1" @(568,168) [inv]
+e51 btn "Color 2" @(610,168) [inv]
+e52 btn "Edit colors" @(872,168) [inv]
+e53 pane "Using Brush tool on Canvas" *FOCUS* @(511,439) [scr]
+e54 custom "Vertical" @(904,439)
+e55 btn "Line up" @(904,231) [inv]
+e56 custom "Position" @(904,423)
+e57 btn "Page down" @(904,623) [inv]
+e58 btn "Line down" @(904,647) [inv]
+e59 btn "Zoom out" @(760,670) [inv]
+e60 slider "Zoom slider" val="100%" @(821,670) [val]
+e61 btn "Page left" @(797,669) [inv]
+e62 btn "Page right" @(844,669) [inv]
+e63 btn "Zoom in" @(882,670) [inv]
+e64 menu "System" @(121,95)
+e65 btn "Minimize" @(797,92) [inv]
+e66 btn "Maximize" @(844,92) [inv]
+e67 btn "Close" @(890,92) [inv]
+
+
+--- speak: Öffne den Rechner und rechne 128 mal 46
+Speech ended after 3200 ms
+  1904 ms  Local · open_app  {"app":"calculator"}
+  1932 ms  Opening calculator, while speaking  
+  3702 ms  Local · type_text  {"press_enter":true,"text":"128*46"}
+  3726 ms  Typing "128*46"  
+Finished after 3727 ms: Opening calculator (28 ms, while speaking)
+Typing "128*46" (108 ms)
+
+
+--- desktop_observe spoken-sum 88 ms error=False
+WIN: "Calculator" (win32calc.exe) [130,0..358,323]
+OPEN: ["Calculator (win32calc)", "Untitled - Paint (mspaint)", "Untitled - Paint (mspaint)", "work - File Explorer", "total.csv - Notepad", "Order desk and 1 more page - … (msedge)", "*Untitled - Notepad", "note - Notepad"]
+UI (42 nodes, 38 interactive, 66ms):
+[menu] e40 menu "View" (collapsed) @(157,40) [inv,exp]
+[menu] e41 menu "Edit" (collapsed) @(194,40) [inv,exp]
+[menu] e42 menu "Help" (collapsed) @(230,40) [inv,exp]
+e1 win "Calculator" @(244,161)
+e2 text "Running History" @(244,70)
+e3 text "Memory" @(156,95)
+e4 text "Result" val="5888" *FOCUS* @(250,90) [val]
+e5 text "5888" @(250,94)
+e6 btn "Memory clear" @(166,129) [inv]
+e7 btn "Backspace" @(166,161) [inv]
+e8 btn "7" @(166,193) [inv]
+e9 btn "4" @(166,225) [inv]
+e10 btn "1" @(166,257) [inv]
+e11 btn "0" @(185,289) [inv]
+e12 btn "Memory recall" @(205,129) [inv]
+e13 btn "Clear entry" @(205,161) [inv]
+e14 btn "8" @(205,193) [inv]
+e15 btn "5" @(205,225) [inv]
+e16 btn "2" @(205,257) [inv]
+e17 btn "Memory store" @(244,129) [inv]
+e18 btn "Clear" @(244,161) [inv]
+e19 btn "9" @(244,193) [inv]
+e20 btn "6" @(244,225) [inv]
+e21 btn "3" @(244,257) [inv]
+e22 btn "Decimal separator" @(244,289) [inv]
+e23 btn "Memory add" @(283,129) [inv]
+e24 btn "Negate" @(283,161) [inv]
+e25 btn "Divide" @(283,193) [inv]
+e26 btn "Multiply" @(283,225) [inv]
+e27 btn "Subtract" @(283,257) [inv]
+e28 btn "Add" @(283,289) [inv]
+e29 btn "Memory subtract" @(322,129) [inv]
+e30 btn "Square root" @(322,161) [inv]
+e31 btn "Percentage" @(322,193) [inv]
+e32 btn "Reciprocal" @(322,225) [inv]
+e33 btn "Equals" @(322,273) [inv]
+e34 custom "" val="Calculator" @(252,17) [val]
+e35 menu "System" @(149,19)
+e36 btn "Minimize" @(234,16) [inv]
+e37 btn "Maximize" (disabled) @(281,16) [inv]
+e38 btn "Close" @(327,16) [inv]
+e39 menu "Application" @(244,40)
+
+
+--- speak: Öffne den Editor und schreib Schöne Grüße aus Berlin
+Speech ended after 3600 ms
+  1916 ms  Local · open_app  {"app":"notepad"}
+  1945 ms  Opening notepad, while speaking  
+  4046 ms  Local · type_text  {"text":"Schöne Grüße aus Berlin"}
+  4104 ms  Typing "Schöne Grüße aus …"  
+Finished after 4106 ms: Opening notepad (29 ms, while speaking)
+Typing "Schöne Grüße aus …" (86 ms)
+
+
+--- desktop_observe spoken-note 61 ms error=False
+WIN: "*Untitled - Notepad" (notepad.exe) [104,104..872,623]
+OPEN: ["*Untitled - Notepad", "private.txt - Notepad", "Calculator (win32calc)", "Untitled - Paint (mspaint)", "Untitled - Paint (mspaint)", "work - File Explorer", "total.csv - Notepad", "Order desk and 1 more page - … (msedge)"]
+UI (24 nodes, 16 interactive, 18ms):
+[menu] e20 menu "File" (collapsed) @(128,144) [inv,exp]
+[menu] e21 menu "Edit" (collapsed) @(161,144) [inv,exp]
+[menu] e22 menu "Format" (collapsed) @(204,144) [inv,exp]
+[menu] e23 menu "View" (collapsed) @(249,144) [inv,exp]
+[menu] e24 menu "Help" (collapsed) @(288,144) [inv,exp]
+e1 win "*Untitled - Notepad" @(488,363)
+e2 edit "Text Editor" val="Schöne Grüße aus Berlin" *FOCUS* @(488,373) [val]
+e3 custom "Vertical" (disabled) @(855,365)
+e4 btn "Line up" (disabled) @(855,163) [inv]
+e5 btn "Line down" (disabled) @(855,566) [inv]
+e6 custom "Horizontal" (disabled) @(479,583)
+e7 btn "Column left" (disabled) @(120,583) [inv]
+e8 btn "Column right" (disabled) @(838,583) [inv]
+e9 custom "Status Bar" @(488,603)
+e10 text "Ln 1, Col 24" @(505,604)
+e11 text "100%" @(600,604)
+e12 text "Windows (CRLF)" @(685,604)
+e13 text "UTF-8" @(797,604)
+e14 custom "" val="*Untitled - Notepad" @(496,121) [val]
+e15 menu "System" @(123,123)
+e16 btn "Minimize" @(748,120) [inv]
+e17 btn "Maximize" @(795,120) [inv]
+e18 btn "Close" @(841,120) [inv]
+e19 menu "Application" @(488,144)
+
+
+--- speak: Öffne Wikipedia und such nach Berlin und dann scroll runter
+Speech ended after 4000 ms
+  1512 ms  Local · open_url  {"url":"https://www.wikipedia.org/"}
+  1583 ms  Opening https://www.wikipedia.org/, while speaking  
+  3502 ms  Local · open_url  {"url":"https://de.wikipedia.org/w/index.php?search=Berlin"}
+  3512 ms  Opening https://de.wikipedia.org/…, while speaking  
+  4967 ms  Local · scroll  {"amount":3,"direction":"down"}
+  4975 ms  Scrolling down, while speaking  
+Finished after 4977 ms: Opening https://www.wikipedia.org/ (71 ms, while speaking)
+Opening https://de.wikipedia.org/… (10 ms, while speaking)
+Scrolling down (613 ms, while speaking)
+
+
+--- desktop_observe spoken-web 435 ms error=False
+WIN: "Berlin – Wikipedia and 3 more pages - Profile 1 - Microsoft​ Edge" (msedge.exe) [10,10..1014,710]
+OPEN: ["Translate page from German? (msedge)", "Berlin – Wikipedia and 3 more… (msedge)", "*Untitled - Notepad", "private.txt - Notepad", "Calculator (win32calc)", "Untitled - Paint (mspaint)", "Untitled - Paint (mspaint)", "work - File Explorer"]
+UI (78 nodes, 72 interactive, 393ms):
+e1 win "Berlin – Wikipedia and 3 more pages - Profile 1 - Microsoft​ Ed…" *FOCUS* @(512,360)
+e2 pane "Berlin – Wikipedia - Microsoft Edge" @(512,356)
+e3 btn "Minimize" @(891,30) [inv]
+e4 btn "Maximize" @(937,30) [inv]
+e5 btn "Close" @(983,30) [inv]
+e6 toolbar "App bar" @(512,70)
+e7 btn "Back" @(38,70) [inv]
+e8 btn "Refresh" @(74,70) [inv]
+e9 btn "View site information" (collapsed) @(110,70) [exp]
+e10 edit "Address and search bar" val="https://de.wikipedia.org/wiki/Berlin" (collapsed) @(426,70) [val,exp]
+e11 btn "Translate" (collapsed) @(747,70) [exp]
+e12 btn "Enter Reading mode (F9)" @(775,70) [inv]
+e13 btn "Add this page to favorites (Ctrl+D)" (collapsed) @(803,70) [exp]
+e14 btn "Favorites" @(839,70) [exp]
+e15 btn "Profile 1 Profile, Please sign in" (collapsed) @(875,70) [exp]
+e16 btn "Settings and more (Alt+F)" @(911,70) [exp]
+e17 btn "Chat" @(966,70) [exp]
+e18 text "For quick access, place your favorites here on the favorites bar." @(408,90)
+e19 link "Manage favorites now" @(666,90) [inv,val]
+e20 doc "Berlin – Wikipedia" val="https://de.wikipedia.org/wiki/Berlin" *FOCUS* @(512,394) [val,scr]
+e21 group "Inhaltsverzeichnis" @(56,124)
+e22 btn "Inhaltsverzeichnis umschalten" (collapsed) @(56,124) [exp]
+e23 group "Berlin" @(504,31246)
+e24 item "Basisdaten" @(775,91)
+e25 item "Sprache:" @(673,125)
+e26 link "Sprache" val="https://de.wikipedia.org/wiki/Sprache" @(625,124) [inv,val]
+e27 item "Deutsch" @(860,125)
+e28 link "Deutsch" val="https://de.wikipedia.org/wiki/Deutsche_Sprache" @(795,124) [inv,val]
+e29 item "Staatsform:" @(673,197)
+e30 link "Staatsform" val="https://de.wikipedia.org/wiki/Staatsform" @(634,158) [inv,val]
+e31 item "Parlamentarische Republik, teilsouveräner Gliedstaat eines Bundesstaates" @(860,197)
+e32 link "Parlamentarische Republik" val="https://de.wikipedia.org/wiki/Parlamentarische_Republik" @(828,171) [inv,val]
+e33 link "teilsouveräner Gliedstaat" val="https://de.wikipedia.org/wiki/Souver%C3%A4nit%C3%A4t" @(851,197) [inv,val]
+e34 link "Bundesstaates" val="https://de.wikipedia.org/wiki/Bundesstaat_(f%C3%B6deraler_Staat)" @(818,236) [inv,val]
+e35 item "Postleitzahlen:" @(673,269)
+e36 link "Postleitzahlen" val="https://de.wikipedia.org/wiki/Postleitzahl_(Deutschland)" @(645,269) [inv,val]
+e37 item "10115–14199" @(860,269)
+e38 link "10115–14199" val="https://de.wikipedia.org/wiki/Liste_der_Postleitregionen_in_Deu…" @(814,269) [inv,val]
+e39 item "Telefonvorwahl:" @(673,303)
+e40 link "Telefonvorwahl" val="https://de.wikipedia.org/wiki/Telefonvorwahl_(Deutschland)" @(648,302) [inv,val]
+e41 item "030" @(860,303)
+e42 link "030" val="https://de.wikipedia.org/wiki/Vorwahl_03_(Deutschland)#030_%E2%…" @(779,302) [inv,val]
+e43 item "Kfz-Kennzeichen:" @(673,336)
+e44 link "Kfz-Kennzeichen" val="https://de.wikipedia.org/wiki/Kfz-Kennzeichen_(Deutschland)" @(656,336) [inv,val]
+e45 item "B" @(860,336)
+e46 item "Bruttoinlandsprodukt:" @(673,369)
+e47 link "Bruttoinlandsprodukt" val="https://de.wikipedia.org/wiki/Bruttoinlandsprodukt" @(669,369) [inv,val]
+e48 item "207,1 Mrd. € (2024)[1]" @(860,369)
+e49 link "[1]" val="https://de.wikipedia.org/wiki/Berlin#cite_note-Bruttoinlandspro…" @(906,364) [inv,val]
+e50 item "BIP pro Kopf:" @(673,403)
+e51 link "BIP pro Kopf" val="https://de.wikipedia.org/wiki/Bruttoinlandsprodukt" @(640,402) [inv,val]
+e52 item "54.607 € (2024)[2]" @(860,403)
+e53 link "[2]" val="https://de.wikipedia.org/wiki/Berlin#cite_note-2" @(878,397) [inv,val]
+e54 item "Schulden:" @(673,436)
+e55 link "Schulden" val="https://de.wikipedia.org/wiki/Schulden" @(628,436) [inv,val]
+e56 item "69 Mrd. € (2025)[3]" @(860,436)
+e57 link "[3]" val="https://de.wikipedia.org/wiki/Berlin#cite_note-3" @(884,430) [inv,val]
+e58 link "Gemeindeschlüssel" val="https://de.wikipedia.org/wiki/Amtlicher_Gemeindeschl%C3%BCssel" @(665,469) [inv,val]
+e59 link "ISO-3166-2" val="https://de.wikipedia.org/wiki/ISO_3166-2:DE" @(636,503) [inv,val]
+e60 link "UN/LOCODE" val="https://de.wikipedia.org/wiki/UN/LOCODE" @(643,536) [inv,val]
+e61 link "berlin.de" val="https://www.berlin.de/" @(804,569) [inv,val]
+e62 link "Einwohner" val="https://de.wikipedia.org/wiki/Einwohnerentwicklung_von_Berlin" @(633,636) [inv,val]
+e63 link "[4]" val="https://de.wikipedia.org/wiki/Berlin#cite_note-Bev%C3%B6lkerung…" @(899,657) [inv,val]
+e64 link "Ausländeranteil" val="https://de.wikipedia.org/wiki/Ausl%C3%A4nder" @(650,695) [inv,val]
+e65 link "[5]" val="https://de.wikipedia.org/wiki/Berlin#cite_note-5" @(866,690) [inv,val]
+e66 link "Deutschen Reichs" val="https://de.wikipedia.org/wiki/Deutsches_Reich" @(292,73) [inv,val]
+e67 link "Zweiten Weltkriegs" val="https://de.wikipedia.org/wiki/Zweiter_Weltkrieg" @(282,125) [inv,val]
+e68 link "Viermächtestatus" val="https://de.wikipedia.org/wiki/Vierm%C3%A4chte-Status#Berlin" @(392,138) [inv,val]
+e69 link "Ost-Berlin" val="https://de.wikipedia.org/wiki/Ost-Berlin" @(498,138) [inv,val]
+e70 link "de facto" val="https://de.wikipedia.org/wiki/De_jure_/_de_facto" @(137,164) [inv,val]
+e71 link "Deutschen Demokratischen Republik" val="https://de.wikipedia.org/wiki/Deutsche_Demokratische_Republik" @(411,164) [inv,val]
+e72 link "West-Berlin" val="https://de.wikipedia.org/wiki/West-Berlin" @(153,190) [inv,val]
+e73 link "Bundesrepublik" val="https://de.wikipedia.org/wiki/Geschichte_der_Bundesrepublik_Deu…" @(333,190) [inv,val]
+e74 link "Berliner Mauer" val="https://de.wikipedia.org/wiki/Berliner_Mauer" @(192,216) [inv,val]
+e75 link "deutschen Wiedervereinigung" val="https://de.wikipedia.org/wiki/Deutsche_Wiedervereinigung" @(453,216) [inv,val]
+e76 btn "Search tabs" (collapsed) @(38,28) [exp]
+e77 btn "New Tab" @(810,30) [inv]
+e78 combo "Translate to" val="English" (collapsed) @(598,173) [val,exp]
+
+
+--- speak: Finde heraus wie hoch der Eiffelturm ist und zeig mir dann Hotels in der Nähe
+Speech ended after 6000 ms
+  4129 ms  Ahead · open_url  {"url":"https://www.google.com/search?q=eiffelturm+hoehe"}
+  4689 ms  Opened URL https://www.google.com/search?q=eiffelturm+hoehe, while speaking  
+  7509 ms  Ahead · open_url  {"url":"https://www.google.com/maps/search/hotels+eiffelturm"}
+  7714 ms  Opened URL https://www.google.com/maps/search/hotels+eiffelturm  
+Finished after 8720 ms: Der Eiffelturm ist 330 m hoch. Hotels sind auf der Karte.
+
+
+--- desktop_observe ahead 100 ms error=False
+WIN: "Google Maps and 5 more pages - Profile 1 - Microsoft​ Edge" (msedge.exe) [10,10..1014,710]
+OPEN: ["Google Maps and 5 more pages … (msedge)", "*Untitled - Notepad", "private.txt - Notepad", "Calculator (win32calc)", "Untitled - Paint (mspaint)", "Untitled - Paint (mspaint)", "work - File Explorer", "total.csv - Notepad"]
+UI (30 nodes, 26 interactive, 61ms):
+e1 win "Google Maps and 5 more pages - Profile 1 - Microsoft​ Edge" *FOCUS* @(512,360)
+e2 pane "Google Maps - Microsoft Edge" @(512,356)
+e3 btn "Minimize" @(891,30) [inv]
+e4 btn "Maximize" @(937,30) [inv]
+e5 btn "Close" @(983,30) [inv]
+e6 toolbar "App bar" @(512,70)
+e7 btn "Back" @(38,70) [inv]
+e8 btn "Refresh" @(74,70) [inv]
+e9 btn "View site information" (collapsed) @(110,70) [exp]
+e10 edit "Address and search bar" val="https://www.google.com/maps/search/hotels+eiffelturm" (collapsed) @(396,70) [val,exp]
+e11 btn "App available. Install Google Maps" (collapsed) @(731,70) [exp]
+e12 btn "Add this page to favorites (Ctrl+D)" (collapsed) @(803,70) [exp]
+e13 btn "Favorites" @(839,70) [exp]
+e14 btn "Profile 1 Profile, Please sign in" (collapsed) @(875,70) [exp]
+e15 btn "Settings and more (Alt+F)" @(911,70) [exp]
+e16 btn "Chat" @(966,70) [exp]
+e17 text "For quick access, place your favorites here on the favorites bar." @(408,90)
+e18 link "Manage favorites now" @(666,90) [inv,val]
+e19 doc "Google Maps" val="https://www.google.com/maps/search/hotels+eiffelturm" *FOCUS* @(512,394) [val,scr]
+e20 tab "Tab bar" @(444,30)
+e21 btn "Search tabs" (collapsed) @(38,28) [exp]
+e22 tab "Done" @(119,30) [sel]
+e23 btn "Close tab" @(165,30) [inv]
+e24 tab "Order desk - Memory usage - 21.3 MB" @(241,30) [sel]
+e25 btn "Close tab" @(287,30) [inv]
+e26 tab "Wikipedia" @(363,30) [sel]
+e27 tab "Berlin – Wikipedia - Memory usage - 165 MB" @(485,30) [sel]
+e28 tab "eiffelturm hoehe - Google Search" @(607,30) [sel]
+e29 tab "Google Maps" (selected) @(729,30) [sel]
+e30 btn "New Tab" @(810,30) [inv]
+
+
+--- speak: Was ist 128 mal 46
+Speech ended after 2000 ms
+  2421 ms  5888  
+Finished after 2423 ms: 5888
+
+
+--- speak: Mach den Dunkelmodus an und stell einen Timer auf 5 Minuten
+Speech ended after 4400 ms
+  2305 ms  Local · system  {"action":"theme","dark":true}
+  2827 ms  Dark mode on, while speaking  
+  4826 ms  Local · system  {"action":"timer","label":"","seconds":300}
+  4826 ms  Timer: 5 min  
+Finished after 4828 ms: Dark mode on (522 ms, while speaking)
+Timer: 5 min (0 ms)
+
+
+--- speak: Mach den Dunkelmodus aus
+Speech ended after 1600 ms
+  2021 ms  Local · system  {"action":"theme","dark":false}
+  2489 ms  Dark mode off  
+Finished after 2492 ms: Dark mode off (467 ms)
+
+
+--- speak: Öffne den Editor und schieb das Fenster nach links
+Speech ended after 3600 ms
+  1903 ms  Local · open_app  {"app":"notepad"}
+  1933 ms  Opening notepad, while speaking  
+  4018 ms  Local · hotkey  {"keys":"win+left"}
+  4046 ms  Pressing win+left  
+Finished after 4050 ms: Opening notepad (30 ms, while speaking)
+Pressing win+left (27 ms)
+
+
+--- desktop_observe snapped 54 ms error=False
+WIN: "" (explorer.exe) [0,0..0,0]
+OPEN: ["Untitled - Notepad", "hotels eiffelturm - Google Ma… (msedge)", "*Untitled - Notepad", "private.txt - Notepad", "Calculator (win32calc)", "Untitled - Paint (mspaint)", "Untitled - Paint (mspaint)", "work - File Explorer"]
+UI (0 nodes, 0 interactive, 11ms):
+[Note: UIA tree is sparse on this window; call screenshot(resolution="480p") or "720p" if you need visual inspection.]
+
+
+--- speak: Öffne die Bluetooth-Einstellungen
+Speech ended after 1200 ms
+  1633 ms  Local · open_url  {"url":"ms-settings:bluetooth"}
+  3071 ms  Opening ms-settings:bluetooth  
+Finished after 3072 ms: Opening ms-settings:bluetooth (1438 ms)
+
+
+--- desktop_observe settings 110 ms error=False
+WIN: "Settings" (ApplicationFrameHost.exe) [40,32..856,673]
+OPEN: ["Settings (ApplicationFrameHost)", "Untitled - Notepad", "hotels eiffelturm - Google Ma… (msedge)", "*Untitled - Notepad", "private.txt - Notepad", "Calculator (win32calc)", "Untitled - Paint (mspaint)", "Untitled - Paint (mspaint)"]
+UI (45 nodes, 24 interactive, 69ms):
+e1 win "Settings" @(448,352)
+e2 win "Settings" @(754,49) [val]
+e3 btn "Minimize Settings" @(733,49) [inv]
+e4 btn "Maximize Settings" @(779,49) [inv]
+e5 btn "Close Settings" @(825,49) [inv]
+e6 win "Settings" *FOCUS* @(448,349)
+e7 text "Settings" @(379,57)
+e8 edit "Search box, Find a setting" *FOCUS* @(448,57) [val]
+e9 btn "Back" (disabled) @(72,57) [inv]
+e10 btn "runneradmin Local Account" @(198,119) [inv]
+e11 img "User profile picture" @(94,120)
+e12 text "runneradmin" @(177,112)
+e13 text "Local Account" @(177,130)
+e14 item "System" @(204,194) [sel]
+e15 item "Bluetooth & devices" (selected) @(204,234) [sel]
+e16 item "Network & internet" @(204,274) [sel]
+e17 item "Personalization" @(204,314) [sel]
+e18 item "Apps" @(204,354) [sel]
+e19 item "Accounts" @(204,394) [sel]
+e20 item "Time & language" @(204,434) [sel]
+e21 item "Accessibility" @(204,474) [sel]
+e22 item "Privacy & security" @(204,514) [sel]
+e23 item "Windows Update" @(204,554) [sel]
+e24 btn "Bluetooth & devices" @(520,106) [inv]
+e25 btn "Devices" @(719,106) [inv]
+e26 text "Add device" @(425,178)
+e27 btn "Add device" @(742,179) [inv]
+e28 group "Other devices" @(599,401)
+e29 text "Other devices" @(599,254)
+e30 list #SystemSettings_Devices_OtherDeviceL… @(599,414) [scr]
+e31 group "Generic Monitor (HyperVMonitor), Category Display device, Batte…" @(599,306)
+e32 btn "Show more settings" (collapsed) @(799,307) [exp]
+e33 text "Generic Monitor (HyperVMonitor)" @(537,298)
+e34 group "Microsoft Azure Network Adapter, Category Unknown device, Batte…" @(599,378)
+e35 btn "Show more settings" (collapsed) @(799,379) [exp]
+e36 text "Microsoft Azure Network Adapter" @(537,370)
+e37 group "Microsoft NVMe Direct Disk v2, Category Storage device, Battery…" @(599,450)
+e38 text "Microsoft NVMe Direct Disk v2" @(528,442)
+e39 group "Virtual_Disk NVME Premium, Category Storage device, Battery Unk…" @(599,522)
+e40 text "Virtual_Disk NVME Premium" @(520,514)
+e41 group "Device settings" @(599,627)
+e42 text "Device settings" @(599,598)
+e43 text "Download over metered connections" @(505,640)
+e44 text "Device software (drivers, info, and apps) for new devices will download when you’re on metered internet connections—dat…" @(543,657)
+e45 btn "Download over metered connections" (unchecked) @(771,655) [tog]
+
+
+--- speak: Spiel Bohemian Rhapsody auf YouTube
+Speech ended after 2000 ms
+  3214 ms  Local · open_url  {"url":"https://www.youtube.com/watch?v=fJ9rUzIMcZQ"}
+  3255 ms  Opening https://www.youtube.com/w…  
+Finished after 3256 ms: Opening https://www.youtube.com/w… (828 ms)
+
+
+--- desktop_observe video 155 ms error=False
+WIN: "Queen – Bohemian Rhapsody (Official Video Remastered) - YouTube and 6…" (msedge.exe) [10,10..1014,710]
+OPEN: ["Queen – Bohemian Rhapsody (Of… (msedge)", "Settings (ApplicationFrameHost)", "Untitled - Notepad", "*Untitled - Notepad", "private.txt - Notepad", "Calculator (win32calc)", "Untitled - Paint (mspaint)", "Untitled - Paint (mspaint)"]
+UI (58 nodes, 44 interactive, 105ms):
+[dialog] e27 win "Sign in to confirm you’re not a bot" *FOCUS* @(504,365)
+e1 win "Queen – Bohemian Rhapsody (Official Video Remastered) - YouTube…" *FOCUS* @(512,360)
+e2 pane "Queen – Bohemian Rhapsody (Official Video Remastered) - YouTube…" @(512,356)
+e3 btn "Minimize" @(891,30) [inv]
+e4 btn "Maximize" @(937,30) [inv]
+e5 btn "Close" @(983,30) [inv]
+e6 toolbar "App bar" @(512,70)
+e7 btn "Back" @(38,70) [inv]
+e8 btn "Refresh" @(74,70) [inv]
+e9 btn "View site information" (collapsed) @(110,70) [exp]
+e10 edit "Address and search bar" val="https://www.youtube.com/watch?v=fJ9rUzIMcZQ" (collapsed) @(378,70) [val,exp]
+e11 btn "App available. Install YouTube" (collapsed) @(712,70) [exp]
+e12 btn "Add this page to favorites (Ctrl+D)" (collapsed) @(803,70) [exp]
+e13 btn "Favorites" @(839,70) [exp]
+e14 btn "Profile 1 Profile, Please sign in" (collapsed) @(875,70) [exp]
+e15 btn "Settings and more (Alt+F)" @(911,70) [exp]
+e16 btn "Chat" @(966,70) [exp]
+e17 text "For quick access, place your favorites here on the favorites bar." @(408,90)
+e18 link "Manage favorites now" @(666,90) [inv,val]
+e19 doc "Queen – Bohemian Rhapsody (Official Video Remastered) - YouTube" val="https://www.youtube.com/watch?v=fJ9rUzIMcZQ" @(512,394) [val,scr]
+e20 btn "Guide" @(58,118) [inv]
+e21 link "YouTube Home" val="https://www.youtube.com/" @(139,118) [inv,val]
+e22 combo "Search" (collapsed) @(461,118) [val,exp]
+e23 btn "Search" @(658,118) [inv]
+e24 btn "Search with your voice" @(726,118) [inv]
+e25 btn "Settings" @(838,118) [inv]
+e26 link "Sign in" val="https://accounts.google.com/ServiceLogin?service=youtube&uilel=…" @(918,118) [inv,val]
+e28 text "Sign in to confirm you’re not a bot" @(299,315)
+e29 text "This helps protect our community" @(242,358)
+e30 link "Sign in" val="https://accounts.google.com/ServiceLogin?service=youtube&uilel=…" @(185,408) [inv,val]
+e31 link "Learn more" val="https://support.google.com/youtube/answer/3037019#zippy=%2Cchec…" @(292,404) [inv,val]
+e32 text "Queen – Bohemian Rhapsody (Official Video Remastered)" @(504,611)
+e33 link "Queen Official" val="https://www.youtube.com/@Queen" @(64,654) [inv,val]
+e34 img "Queen Official" @(58,653)
+e35 link "Queen Official" val="https://www.youtube.com/channel/UCiMhD4jzUqG-IgPzUmmytRQ" @(141,645) [inv,val]
+e36 img "Official Artist Channel" @(201,645)
+e37 group "19.2 million subscribers" @(147,665)
+e38 text "19.2M subscribers" @(140,665)
+e39 btn "Subscribe to Queen Official." @(278,654) [inv]
+e40 btn "like this video along with 14,361,650 other people" (unchecked) @(725,656) [tog]
+e41 text "14M" @(740,656)
+e42 btn "Dislike this video" (unchecked) @(799,656) [tog]
+e43 btn "Share" @(855,656) [inv]
+e44 btn "Save to playlist" @(903,656) [inv]
+e45 btn "More actions" @(951,656) [inv]
+e46 custom "tooltip" @(504,710)
+e47 tab "Tab bar" @(444,30)
+e48 btn "Search tabs" (collapsed) @(38,28) [exp]
+e49 tab "Done" @(111,30) [sel]
+e50 btn "Close tab" @(148,30) [inv]
+e51 tab "Order desk - Memory usage - 21.3 MB" @(216,30) [sel]
+e52 btn "Close tab" @(253,30) [inv]
+e53 tab "Wikipedia" @(321,30) [sel]
+e54 tab "Berlin – Wikipedia - Memory usage - 165 MB" @(425,30) [sel]
+e55 tab "eiffelturm hoehe - Google Search" @(529,30) [sel]
+e56 tab "hotels eiffelturm - Google Maps - Memory usage - 195 MB" @(633,30) [sel]
+e57 tab "Queen – Bohemian Rhapsody (Official Video Remastered) - YouTube" (selected) @(737,30) [sel]
+e58 btn "New Tab" @(810,30) [inv]
+
+
+--- desktop_run logo-start 505 ms error=False
+1. Opening notepad (384ms)
+   In front: "Untitled - Notepad"
+Total 504ms
+Launched 'notepad' via notepad.exe [CV: screen changed (48/48 tiles, window switched, onset 24ms, settled in 85ms)]
+SCREEN NOW
+WIN: "Untitled - Notepad" (notepad.exe) [156,156..924,675]
+OPEN: ["Untitled - Notepad", "Queen – Bohemian Rhapsody (Of… (msedge)", "Settings (ApplicationFrameHost)", "Untitled - Notepad", "*Untitled - Notepad", "private.txt - Notepad", "Calculator (win32calc)", "Untitled - Paint (mspaint)"]
+UI (24 nodes, 16 interactive, 23ms):
+[menu] e20 menu "File" (collapsed) @(180,196) [inv,exp]
+[menu] e21 menu "Edit" (collapsed) @(213,196) [inv,exp]
+[menu] e22 menu "Format" (collapsed) @(256,196) [inv,exp]
+[menu] e23 menu "View" (collapsed) @(301,196) [inv,exp]
+[menu] e24 menu "Help" (collapsed) @(340,196) [inv,exp]
+e1 win "Untitled - Notepad" @(540,415)
+e2 edit "Text Editor" *FOCUS* @(540,425) [val]
+e3 custom "Vertical" (disabled) @(907,417)
+e4 btn "Line up" (disabled) @(907,215) [inv]
+e5 btn "Line down" (disabled) @(907,618) [inv]
+e6 custom "Horizontal" (disabled) @(531,635)
+e7 btn "Column left" (disabled) @(172,635) [inv]
+e8 btn "Column right" (disabled) @(890,635) [inv]
+e9 custom "Status Bar" @(540,655)
+e10 text "Ln 1, Col 1" @(557,656)
+e11 text "100%" @(652,656)
+e12 text "Windows (CRLF)" @(737,656)
+e13 text "UTF-8" @(849,656)
+e14 custom "" val="Untitled - Notepad" @(548,173) [val]
+e15 menu "System" @(175,175)
+e16 btn "Minimize" @(800,172) [inv]
+e17 btn "Maximize" @(847,172) [inv]
+e18 btn "Close" @(893,172) [inv]
+e19 menu "Application" @(540,196)
+
+
+frames with the logo: 58
+--- speak: 
+Downloading the speech pack (354 MB)
+[2m2026-12-30T00:24:31.422700Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Loaded native ONNX Runtime dynamically from C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\onnxruntime.dll
+[2m2026-12-30T00:24:31.449719Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Neural Silero VAD ready (C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\silero_vad.onnx)
+   629 ms  heard: Öffnen  (spoken until 512 ms, recognized in 115 ms)
+   894 ms  heard: Öffne Wiki.  (spoken until 768 ms, recognized in 125 ms)
+  1154 ms  heard: Öffne Wikipedia.  (spoken until 1024 ms, recognized in 130 ms)
+  1437 ms  heard: Öffne Wikipedia und  (spoken until 1280 ms, recognized in 156 ms)
+  1692 ms  heard: Öffne Wikipedia und suche  (spoken until 1536 ms, recognized in 155 ms)
+  1962 ms  heard: Öffne Wikipedia und suche nach  (spoken until 1792 ms, recognized in 169 ms)
+  2230 ms  heard: Öffne Wikipedia und suche nach Berlin.  (spoken until 2048 ms, recognized in 181 ms)
+  2528 ms  heard: Öffne Wikipedia und suche nach Berlin,  (spoken until 2336 ms, recognized in 191 ms)
+  2847 ms  heard: Öffne Wikipedia und suche nach Berlin und dann öffne  (spoken until 2624 ms, recognized in 222 ms)
+  3499 ms  heard: Öffne Wikipedia und suche nach Berlin und dann öffne den Rechner.  (spoken until 2976 ms, recognized in 522 ms)
+  4651 ms  heard: Öffne Wikipedia und suche nach Berlin und dann öffne den Rechner.  (spoken until 3488 ms, recognized in 1146 ms)
+  4652 ms  complete: Öffne Wikipedia und suche nach Berlin und dann öffne den Rechner.
+Speech ended after 3260 ms
+  1156 ms  Local · open_url  {"url":"https://www.wikipedia.org/"}
+  1211 ms  Switched to Berlin – Wikipedia an…, while speaking  
+  2848 ms  Local · open_url  {"url":"https://de.wikipedia.org/w/index.php?search=Berlin"}
+  2892 ms  Opening https://de.wikipedia.org/…, while speaking  
+  3501 ms  Local · open_app  {"app":"calculator"}
+  3821 ms  Opening calculator, while speaking  
+Finished after 4695 ms: Switched to Berlin – Wikipedia an… (55 ms, while speaking)
+Opening https://de.wikipedia.org/… (43 ms, while speaking)
+Opening calculator (320 ms, while speaking)
+
+MB
+cohere_v2@629: sched buffer CPU -> 8.8 MB
+cohere_v2@629: sched buffer CPU -> 10.4 MB
+cohere_v2@629: sched buffer CPU -> 12.2 MB
+cohere_v2@629: sched buffer CPU -> 3.5 MB
+cohere_v2@629: sched buffer CPU -> 5.3 MB
+cohere_v2@629: sched buffer CPU -> 7.1 MB
+cohere_v2@629: sched buffer CPU -> 8.8 MB
+cohere_v2@629: sched buffer CPU -> 10.4 MB
+cohere_v2@629: sched buffer CPU -> 12.2 MB
+cohere_v2@629: sched buffer CPU -> 14.0 MB
+cohere_v2@629: sched buffer CPU -> 15.9 MB
+cohere_v2@629: sched buffer CPU -> 17.9 MB
+cohere_v2@629: sched buffer CPU -> 20.2 MB
+cohere_v2@629: sched buffer CPU -> 23.7 MB
+
+--- desktop_observe heard-web 113 ms error=False
+WIN: "Calculator" (win32calc.exe) [156,26..384,349]
+OPEN: ["Calculator (win32calc)", "Translate page from German? (msedge)", "Berlin – Wikipedia and 9 more… (msedge)", "Untitled - Notepad", "Settings (ApplicationFrameHost)", "Untitled - Notepad", "*Untitled - Notepad", "private.txt - Notepad"]
+UI (42 nodes, 38 interactive, 93ms):
+[menu] e40 menu "View" (collapsed) @(183,66) [inv,exp]
+[menu] e41 menu "Edit" (collapsed) @(220,66) [inv,exp]
+[menu] e42 menu "Help" (collapsed) @(256,66) [inv,exp]
+e1 win "Calculator" @(270,187)
+e2 text "Running History" @(270,96)
+e3 text "Memory" @(182,121)
+e4 text "Result" val="0" *FOCUS* @(276,116) [val]
+e5 text "0" @(276,120)
+e6 btn "Memory clear" @(192,155) [inv]
+e7 btn "Backspace" @(192,187) [inv]
+e8 btn "7" @(192,219) [inv]
+e9 btn "4" @(192,251) [inv]
+e10 btn "1" @(192,283) [inv]
+e11 btn "0" @(211,315) [inv]
+e12 btn "Memory recall" @(231,155) [inv]
+e13 btn "Clear entry" @(231,187) [inv]
+e14 btn "8" @(231,219) [inv]
+e15 btn "5" @(231,251) [inv]
+e16 btn "2" @(231,283) [inv]
+e17 btn "Memory store" @(270,155) [inv]
+e18 btn "Clear" @(270,187) [inv]
+e19 btn "9" @(270,219) [inv]
+e20 btn "6" @(270,251) [inv]
+e21 btn "3" @(270,283) [inv]
+e22 btn "Decimal separator" @(270,315) [inv]
+e23 btn "Memory add" @(309,155) [inv]
+e24 btn "Negate" @(309,187) [inv]
+e25 btn "Divide" @(309,219) [inv]
+e26 btn "Multiply" @(309,251) [inv]
+e27 btn "Subtract" @(309,283) [inv]
+e28 btn "Add" @(309,315) [inv]
+e29 btn "Memory subtract" @(348,155) [inv]
+e30 btn "Square root" @(348,187) [inv]
+e31 btn "Percentage" @(348,219) [inv]
+e32 btn "Reciprocal" @(348,251) [inv]
+e33 btn "Equals" @(348,299) [inv]
+e34 custom "" val="Calculator" @(278,43) [val]
+e35 menu "System" @(175,45)
+e36 btn "Minimize" @(260,42) [inv]
+e37 btn "Maximize" (disabled) @(307,42) [inv]
+e38 btn "Close" @(353,42) [inv]
+e39 menu "Application" @(270,66)
+
+
+--- speak: 
+[2m2026-12-30T00:24:38.349565Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Loaded native ONNX Runtime dynamically from C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\onnxruntime.dll
+[2m2026-12-30T00:24:38.371576Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Neural Silero VAD ready (C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\silero_vad.onnx)
+   613 ms  heard: Öffnen  (spoken until 512 ms, recognized in 100 ms)
+   881 ms  heard: Öffne den  (spoken until 768 ms, recognized in 113 ms)
+  1150 ms  heard: Öffne den Rechner.  (spoken until 1024 ms, recognized in 126 ms)
+  1437 ms  heard: Öffne den Rechner  (spoken until 1280 ms, recognized in 156 ms)
+  1689 ms  heard: Öffne den Rechner und rechne  (spoken until 1536 ms, recognized in 152 ms)
+  1961 ms  heard: Öffne den Rechner und rechne ab.  (spoken until 1792 ms, recognized in 168 ms)
+  2233 ms  heard: Öffne den Rechner und rechne 100.  (spoken until 2048 ms, recognized in 185 ms)
+  2516 ms  heard: Öffne den Rechner und rechne 180  (spoken until 2336 ms, recognized in 179 ms)
+  2836 ms  heard: Öffne den Rechner und rechne 108.  (spoken until 2624 ms, recognized in 212 ms)
+  3171 ms  heard: Öffne den Rechner und rechne 108 und 20.  (spoken until 2944 ms, recognized in 226 ms)
+  3529 ms  heard: Öffne den Rechner und rechne 128 Mal.  (spoken until 3296 ms, recognized in 233 ms)
+  3883 ms  heard: Öffne den Rechner und rechne 128 mal 6,  (spoken until 3648 ms, recognized in 234 ms)
+  4259 ms  heard: Öffne den Rechner und rechne 128 x 46.  (spoken until 4000 ms, recognized in 259 ms)
+  4686 ms  heard: Öffne den Rechner und rechne 128 x 46.  (spoken until 4416 ms, recognized in 269 ms)
+  4964 ms  complete: Öffne den Rechner und rechne 128 x 46.
+Speech ended after 4311 ms
+  1152 ms  Local · open_app  {"app":"calculator"}
+  1181 ms  Opening calculator, while speaking  
+  5069 ms  Local · type_text  {"press_enter":true,"text":"128*46"}
+  5093 ms  Typing "128*46"  
+Finished after 5095 ms: Opening calculator (29 ms, while speaking)
+Typing "128*46" (128 ms)
+
+
+cohere_v2@629: sched buffer CPU -> 5.3 MB
+cohere_v2@629: sched buffer CPU -> 7.1 MB
+cohere_v2@629: sched buffer CPU -> 8.8 MB
+cohere_v2@629: sched buffer CPU -> 10.4 MB
+cohere_v2@629: sched buffer CPU -> 12.2 MB
+cohere_v2@629: sched buffer CPU -> 14.0 MB
+cohere_v2@629: sched buffer CPU -> 15.9 MB
+cohere_v2@629: sched buffer CPU -> 17.9 MB
+cohere_v2@629: sched buffer CPU -> 20.1 MB
+cohere_v2@629: sched buffer CPU -> 22.4 MB
+cohere_v2@629: sched buffer CPU -> 24.8 MB
+cohere_v2@629: sched buffer CPU -> 27.3 MB
+cohere_v2@629: sched buffer CPU -> 30.0 MB
+cohere_v2@629: sched buffer CPU -> 30.9 MB
+
+--- desktop_observe heard-sum 95 ms error=False
+WIN: "Calculator" (win32calc.exe) [182,52..410,375]
+OPEN: ["Calculator (win32calc)", "Calculator (win32calc)", "Translate page from German? (msedge)", "Berlin – Wikipedia and 9 more… (msedge)", "Untitled - Notepad", "Settings (ApplicationFrameHost)", "Untitled - Notepad", "*Untitled - Notepad"]
+UI (42 nodes, 38 interactive, 71ms):
+[menu] e40 menu "View" (collapsed) @(209,92) [inv,exp]
+[menu] e41 menu "Edit" (collapsed) @(246,92) [inv,exp]
+[menu] e42 menu "Help" (collapsed) @(282,92) [inv,exp]
+e1 win "Calculator" @(296,213)
+e2 text "Running History" @(296,122)
+e3 text "Memory" @(208,147)
+e4 text "Result" val="5888" *FOCUS* @(302,142) [val]
+e5 text "5888" @(302,146)
+e6 btn "Memory clear" @(218,181) [inv]
+e7 btn "Backspace" @(218,213) [inv]
+e8 btn "7" @(218,245) [inv]
+e9 btn "4" @(218,277) [inv]
+e10 btn "1" @(218,309) [inv]
+e11 btn "0" @(237,341) [inv]
+e12 btn "Memory recall" @(257,181) [inv]
+e13 btn "Clear entry" @(257,213) [inv]
+e14 btn "8" @(257,245) [inv]
+e15 btn "5" @(257,277) [inv]
+e16 btn "2" @(257,309) [inv]
+e17 btn "Memory store" @(296,181) [inv]
+e18 btn "Clear" @(296,213) [inv]
+e19 btn "9" @(296,245) [inv]
+e20 btn "6" @(296,277) [inv]
+e21 btn "3" @(296,309) [inv]
+e22 btn "Decimal separator" @(296,341) [inv]
+e23 btn "Memory add" @(335,181) [inv]
+e24 btn "Negate" @(335,213) [inv]
+e25 btn "Divide" @(335,245) [inv]
+e26 btn "Multiply" @(335,277) [inv]
+e27 btn "Subtract" @(335,309) [inv]
+e28 btn "Add" @(335,341) [inv]
+e29 btn "Memory subtract" @(374,181) [inv]
+e30 btn "Square root" @(374,213) [inv]
+e31 btn "Percentage" @(374,245) [inv]
+e32 btn "Reciprocal" @(374,277) [inv]
+e33 btn "Equals" @(374,325) [inv]
+e34 custom "" val="Calculator" @(304,69) [val]
+e35 menu "System" @(201,71)
+e36 btn "Minimize" @(286,68) [inv]
+e37 btn "Maximize" (disabled) @(333,68) [inv]
+e38 btn "Close" @(379,68) [inv]
+e39 menu "Application" @(296,92)
+
+
+--- speak: 
+[2m2026-12-30T00:24:45.904034Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Loaded native ONNX Runtime dynamically from C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\onnxruntime.dll
+[2m2026-12-30T00:24:45.929256Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Neural Silero VAD ready (C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\silero_vad.onnx)
+   616 ms  heard: Öffne  (spoken until 512 ms, recognized in 103 ms)
+   932 ms  heard: Öffne Wikipedia.  (spoken until 768 ms, recognized in 164 ms)
+  1160 ms  heard: Öffne Wikipedia.  (spoken until 1024 ms, recognized in 136 ms)
+  1432 ms  heard: Öffne Wikipedia und  (spoken until 1280 ms, recognized in 151 ms)
+  1711 ms  heard: Öffne Wikipedia und suche  (spoken until 1536 ms, recognized in 175 ms)
+  1997 ms  heard: Öffne Wikipedia und suche nach  (spoken until 1824 ms, recognized in 172 ms)
+  2298 ms  heard: Öffne Wikipedia und suche nach Berlin.  (spoken until 2112 ms, recognized in 185 ms)
+  2588 ms  heard: Öffne Wikipedia und suche nach Berlin und  (spoken until 2400 ms, recognized in 187 ms)
+  2909 ms  heard: Öffne Wikipedia und suche nach Berlin und dann öffne  (spoken until 2688 ms, recognized in 220 ms)
+  3452 ms  heard: Öffne Wikipedia und suche nach Berlin und dann öffne den Rechner.  (spoken until 3040 ms, recognized in 411 ms)
+  4527 ms  heard: Öffne Wikipedia und suche nach Berlin und dann öffne den Rechner.  (spoken until 3520 ms, recognized in 1006 ms)
+  4534 ms  complete: Öffne Wikipedia und suche nach Berlin und dann öffne den Rechner.
+Speech ended after 3281 ms
+   934 ms  Local · open_url  {"url":"https://www.wikipedia.org/"}
+  1026 ms  Switched to Berlin – Wikipedia an…, while speaking  
+  2910 ms  Local · open_url  {"url":"https://de.wikipedia.org/w/index.php?search=Berlin"}
+  2961 ms  Opening https://de.wikipedia.org/…, while speaking  
+  3453 ms  Local · open_app  {"app":"calculator"}
+  3482 ms  Opening calculator, while speaking  
+Finished after 4589 ms: Switched to Berlin – Wikipedia an… (92 ms, while speaking)
+Opening https://de.wikipedia.org/… (50 ms, while speaking)
+Opening calculator (30 ms, while speaking)
+
+MB
+cohere_v2@629: sched buffer CPU -> 8.8 MB
+cohere_v2@629: sched buffer CPU -> 10.4 MB
+cohere_v2@629: sched buffer CPU -> 12.2 MB
+cohere_v2@629: sched buffer CPU -> 3.5 MB
+cohere_v2@629: sched buffer CPU -> 5.3 MB
+cohere_v2@629: sched buffer CPU -> 7.1 MB
+cohere_v2@629: sched buffer CPU -> 8.8 MB
+cohere_v2@629: sched buffer CPU -> 10.4 MB
+cohere_v2@629: sched buffer CPU -> 12.5 MB
+cohere_v2@629: sched buffer CPU -> 14.4 MB
+cohere_v2@629: sched buffer CPU -> 16.4 MB
+cohere_v2@629: sched buffer CPU -> 18.3 MB
+cohere_v2@629: sched buffer CPU -> 20.8 MB
+cohere_v2@629: sched buffer CPU -> 24.0 MB
+
+--- desktop_observe heard-web 139 ms error=False
+WIN: "Calculator" (win32calc.exe) [208,78..436,401]
+OPEN: ["Calculator (win32calc)", "Translate page from German? (msedge)", "Berlin – Wikipedia and 10 mor… (msedge)", "Calculator (win32calc)", "Calculator (win32calc)", "Untitled - Notepad", "Settings (ApplicationFrameHost)", "Untitled - Notepad"]
+UI (42 nodes, 38 interactive, 111ms):
+[menu] e40 menu "View" (collapsed) @(235,118) [inv,exp]
+[menu] e41 menu "Edit" (collapsed) @(272,118) [inv,exp]
+[menu] e42 menu "Help" (collapsed) @(308,118) [inv,exp]
+e1 win "Calculator" @(322,239)
+e2 text "Running History" @(322,148)
+e3 text "Memory" @(234,173)
+e4 text "Result" val="0" *FOCUS* @(328,168) [val]
+e5 text "0" @(328,172)
+e6 btn "Memory clear" @(244,207) [inv]
+e7 btn "Backspace" @(244,239) [inv]
+e8 btn "7" @(244,271) [inv]
+e9 btn "4" @(244,303) [inv]
+e10 btn "1" @(244,335) [inv]
+e11 btn "0" @(263,367) [inv]
+e12 btn "Memory recall" @(283,207) [inv]
+e13 btn "Clear entry" @(283,239) [inv]
+e14 btn "8" @(283,271) [inv]
+e15 btn "5" @(283,303) [inv]
+e16 btn "2" @(283,335) [inv]
+e17 btn "Memory store" @(322,207) [inv]
+e18 btn "Clear" @(322,239) [inv]
+e19 btn "9" @(322,271) [inv]
+e20 btn "6" @(322,303) [inv]
+e21 btn "3" @(322,335) [inv]
+e22 btn "Decimal separator" @(322,367) [inv]
+e23 btn "Memory add" @(361,207) [inv]
+e24 btn "Negate" @(361,239) [inv]
+e25 btn "Divide" @(361,271) [inv]
+e26 btn "Multiply" @(361,303) [inv]
+e27 btn "Subtract" @(361,335) [inv]
+e28 btn "Add" @(361,367) [inv]
+e29 btn "Memory subtract" @(400,207) [inv]
+e30 btn "Square root" @(400,239) [inv]
+e31 btn "Percentage" @(400,271) [inv]
+e32 btn "Reciprocal" @(400,303) [inv]
+e33 btn "Equals" @(400,351) [inv]
+e34 custom "" val="Calculator" @(330,95) [val]
+e35 menu "System" @(227,97)
+e36 btn "Minimize" @(312,94) [inv]
+e37 btn "Maximize" (disabled) @(359,94) [inv]
+e38 btn "Close" @(405,94) [inv]
+e39 menu "Application" @(322,118)
+
+
+--- speak: 
+[2m2026-12-30T00:24:52.795663Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Loaded native ONNX Runtime dynamically from C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\onnxruntime.dll
+[2m2026-12-30T00:24:52.817580Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Neural Silero VAD ready (C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\silero_vad.onnx)
+   616 ms  heard: Öffnen  (spoken until 512 ms, recognized in 103 ms)
+   880 ms  heard: Öffne den  (spoken until 768 ms, recognized in 111 ms)
+  1149 ms  heard: Öffne den Rechner.  (spoken until 1024 ms, recognized in 124 ms)
+  1457 ms  heard: Öffne den Rechner und  (spoken until 1280 ms, recognized in 177 ms)
+  1722 ms  heard: Öffne den Rechner und rechne  (spoken until 1568 ms, recognized in 153 ms)
+  1999 ms  heard: Öffne den Rechner und rechne ein.  (spoken until 1824 ms, recognized in 174 ms)
+  2293 ms  heard: Öffne den Rechner und rechne 100  (spoken until 2112 ms, recognized in 181 ms)
+  2578 ms  heard: Öffne den Rechner und rechne 180  (spoken until 2400 ms, recognized in 177 ms)
+  2890 ms  heard: Öffne den Rechner und rechne 108  (spoken until 2688 ms, recognized in 201 ms)
+  3217 ms  heard: Öffne den Rechner und rechne 128  (spoken until 3008 ms, recognized in 209 ms)
+  3560 ms  heard: Öffne den Rechner und rechne 128 mal  (spoken until 3328 ms, recognized in 232 ms)
+  3913 ms  heard: Öffne den Rechner und rechne 128 mal 6.  (spoken until 3680 ms, recognized in 232 ms)
+  4289 ms  heard: Öffne den Rechner und rechne 128 mal 46.  (spoken until 4032 ms, recognized in 256 ms)
+  4706 ms  heard: Öffne den Rechner und rechne 128 mal 46.  (spoken until 4448 ms, recognized in 257 ms)
+  4800 ms  complete: Öffne den Rechner und rechne 128 mal 46.
+Speech ended after 4298 ms
+  1150 ms  Local · open_app  {"app":"calculator"}
+  1181 ms  Opening calculator, while speaking  
+  4896 ms  Local · type_text  {"press_enter":true,"text":"128*46"}
+  4921 ms  Typing "128*46"  
+Finished after 4922 ms: Opening calculator (31 ms, while speaking)
+Typing "128*46" (120 ms)
+
+B
+cohere_v2@629: sched buffer CPU -> 3.5 MB
+cohere_v2@629: sched buffer CPU -> 5.3 MB
+cohere_v2@629: sched buffer CPU -> 7.1 MB
+cohere_v2@629: sched buffer CPU -> 8.8 MB
+cohere_v2@629: sched buffer CPU -> 10.7 MB
+cohere_v2@629: sched buffer CPU -> 12.5 MB
+cohere_v2@629: sched buffer CPU -> 14.4 MB
+cohere_v2@629: sched buffer CPU -> 16.4 MB
+cohere_v2@629: sched buffer CPU -> 18.3 MB
+cohere_v2@629: sched buffer CPU -> 20.5 MB
+cohere_v2@629: sched buffer CPU -> 22.6 MB
+cohere_v2@629: sched buffer CPU -> 25.1 MB
+cohere_v2@629: sched buffer CPU -> 27.4 MB
+cohere_v2@629: sched buffer CPU -> 30.2 MB
+
+--- desktop_observe heard-sum 101 ms error=False
+WIN: "Calculator" (win32calc.exe) [0,0..228,323]
+OPEN: ["Calculator (win32calc)", "Calculator (win32calc)", "Translate page from German? (msedge)", "Berlin – Wikipedia and 10 mor… (msedge)", "Calculator (win32calc)", "Calculator (win32calc)", "Untitled - Notepad", "Settings (ApplicationFrameHost)"]
+UI (42 nodes, 38 interactive, 67ms):
+[menu] e40 menu "View" (collapsed) @(27,40) [inv,exp]
+[menu] e41 menu "Edit" (collapsed) @(64,40) [inv,exp]
+[menu] e42 menu "Help" (collapsed) @(100,40) [inv,exp]
+e1 win "Calculator" @(114,161)
+e2 text "Running History" @(114,70)
+e3 text "Memory" @(26,95)
+e4 text "Result" val="5888" *FOCUS* @(120,90) [val]
+e5 text "5888" @(120,94)
+e6 btn "Memory clear" @(36,129) [inv]
+e7 btn "Backspace" @(36,161) [inv]
+e8 btn "7" @(36,193) [inv]
+e9 btn "4" @(36,225) [inv]
+e10 btn "1" @(36,257) [inv]
+e11 btn "0" @(55,289) [inv]
+e12 btn "Memory recall" @(75,129) [inv]
+e13 btn "Clear entry" @(75,161) [inv]
+e14 btn "8" @(75,193) [inv]
+e15 btn "5" @(75,225) [inv]
+e16 btn "2" @(75,257) [inv]
+e17 btn "Memory store" @(114,129) [inv]
+e18 btn "Clear" @(114,161) [inv]
+e19 btn "9" @(114,193) [inv]
+e20 btn "6" @(114,225) [inv]
+e21 btn "3" @(114,257) [inv]
+e22 btn "Decimal separator" @(114,289) [inv]
+e23 btn "Memory add" @(153,129) [inv]
+e24 btn "Negate" @(153,161) [inv]
+e25 btn "Divide" @(153,193) [inv]
+e26 btn "Multiply" @(153,225) [inv]
+e27 btn "Subtract" @(153,257) [inv]
+e28 btn "Add" @(153,289) [inv]
+e29 btn "Memory subtract" @(192,129) [inv]
+e30 btn "Square root" @(192,161) [inv]
+e31 btn "Percentage" @(192,193) [inv]
+e32 btn "Reciprocal" @(192,225) [inv]
+e33 btn "Equals" @(192,273) [inv]
+e34 custom "" val="Calculator" @(122,17) [val]
+e35 menu "System" @(19,19)
+e36 btn "Minimize" @(104,16) [inv]
+e37 btn "Maximize" (disabled) @(151,16) [inv]
+e38 btn "Close" @(197,16) [inv]
+e39 menu "Application" @(114,40)
+
+
+--- speak: 
+[2m2026-12-30T00:25:00.213725Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Loaded native ONNX Runtime dynamically from C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\onnxruntime.dll
+[2m2026-12-30T00:25:00.237702Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Neural Silero VAD ready (C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\silero_vad.onnx)
+   619 ms  heard: Öffnen Sie.  (spoken until 512 ms, recognized in 106 ms)
+   889 ms  heard: Öffne Wikipedia.  (spoken until 768 ms, recognized in 121 ms)
+  1157 ms  heard: Öffne Wikipedia.  (spoken until 1024 ms, recognized in 132 ms)
+  1426 ms  heard: Öffne Wikipedia und  (spoken until 1280 ms, recognized in 145 ms)
+  1707 ms  heard: Öffne Wikipedia und suche  (spoken until 1536 ms, recognized in 170 ms)
+  1961 ms  heard: Öffne Wikipedia und suche nach  (spoken until 1792 ms, recognized in 168 ms)
+  2217 ms  heard: Öffne Wikipedia und suche nach Berlin.  (spoken until 2048 ms, recognized in 168 ms)
+  2488 ms  heard: Öffne Wikipedia und suche nach Berlin  (spoken until 2304 ms, recognized in 184 ms)
+  2810 ms  heard: Öffne Wikipedia und suche nach Berlin und dann  (spoken until 2592 ms, recognized in 217 ms)
+  3327 ms  heard: Öffne Wikipedia und suche nach Berlin und dann öffne den  (spoken until 2944 ms, recognized in 382 ms)
+  4590 ms  heard: Öffne Wikipedia und suche nach Berlin und dann öffne den Rechner.  (spoken until 3520 ms, recognized in 1069 ms)
+  4593 ms  complete: Öffne Wikipedia und suche nach Berlin und dann öffne den Rechner.
+Speech ended after 3307 ms
+   891 ms  Local · open_url  {"url":"https://www.wikipedia.org/"}
+   966 ms  Switched to Berlin – Wikipedia an…, while speaking  
+  2811 ms  Local · open_url  {"url":"https://de.wikipedia.org/w/index.php?search=Berlin"}
+  2858 ms  Opening https://de.wikipedia.org/…, while speaking  
+  4591 ms  Local · open_app  {"app":"calculator"}
+  4619 ms  Opening calculator, while speaking  
+Finished after 4653 ms: Switched to Berlin – Wikipedia an… (75 ms, while speaking)
+Opening https://de.wikipedia.org/… (46 ms, while speaking)
+Opening calculator (28 ms, while speaking)
+
+MB
+cohere_v2@629: sched buffer CPU -> 8.8 MB
+cohere_v2@629: sched buffer CPU -> 10.4 MB
+cohere_v2@629: sched buffer CPU -> 12.5 MB
+cohere_v2@629: sched buffer CPU -> 3.5 MB
+cohere_v2@629: sched buffer CPU -> 5.3 MB
+cohere_v2@629: sched buffer CPU -> 7.1 MB
+cohere_v2@629: sched buffer CPU -> 8.8 MB
+cohere_v2@629: sched buffer CPU -> 10.4 MB
+cohere_v2@629: sched buffer CPU -> 12.2 MB
+cohere_v2@629: sched buffer CPU -> 14.0 MB
+cohere_v2@629: sched buffer CPU -> 15.7 MB
+cohere_v2@629: sched buffer CPU -> 17.6 MB
+cohere_v2@629: sched buffer CPU -> 20.1 MB
+cohere_v2@629: sched buffer CPU -> 24.0 MB
+
+--- desktop_observe heard-web 805 ms error=False
+WIN: "Berlin – Wikipedia and 11 more pages - Profile 1 - Microsoft​ Edge" (msedge.exe) [10,10..1014,710]
+OPEN: ["Translate page from German? (msedge)", "Berlin – Wikipedia and 11 mor… (msedge)", "Calculator (win32calc)", "Calculator (win32calc)", "Calculator (win32calc)", "Calculator (win32calc)", "Untitled - Notepad", "Settings (ApplicationFrameHost)"]
+UI (78 nodes, 63 interactive, 777ms):
+e1 win "Berlin – Wikipedia and 11 more pages - Profile 1 - Microsoft​ E…" @(512,360)
+e2 pane "Berlin – Wikipedia - Microsoft Edge" @(512,356)
+e3 btn "Minimize" @(891,30) [inv]
+e4 btn "Maximize" @(937,30) [inv]
+e5 btn "Close" @(983,30) [inv]
+e6 toolbar "App bar" @(512,70)
+e7 btn "Back" @(38,70) [inv]
+e8 btn "Refresh" @(74,70) [inv]
+e9 btn "View site information" (collapsed) @(110,70) [exp]
+e10 edit "Address and search bar" val="https://de.wikipedia.org/wiki/Berlin" (collapsed) @(426,70) [val,exp]
+e11 btn "Translate" (collapsed) @(747,70) [exp]
+e12 btn "Enter Reading mode (F9)" @(775,70) [inv]
+e13 btn "Add this page to favorites (Ctrl+D)" (collapsed) @(803,70) [exp]
+e14 btn "Favorites" @(839,70) [exp]
+e15 btn "Profile 1 Profile, Please sign in" (collapsed) @(875,70) [exp]
+e16 btn "Settings and more (Alt+F)" @(911,70) [exp]
+e17 btn "Chat" @(966,70) [exp]
+e18 text "For quick access, place your favorites here on the favorites bar." @(408,90)
+e19 link "Manage favorites now" @(666,90) [inv,val]
+e20 doc "Berlin – Wikipedia" val="https://de.wikipedia.org/wiki/Berlin" *FOCUS* @(512,394) [val,scr]
+e21 group "Website" @(56,123)
+e22 btn "Hauptmenü" (collapsed) @(56,123) [exp]
+e23 link "Wikipedia" val="https://de.wikipedia.org/wiki/Wikipedia:Hauptseite" @(176,123) [inv,val]
+e24 img "Wikipedia" @(206,114)
+e25 link "Suche" val="https://de.wikipedia.org/wiki/Spezial:Suche" @(543,123) [inv,val]
+e26 group "Meine Werkzeuge" @(764,123)
+e27 item "Jetzt spenden" @(669,123)
+e28 link "Jetzt spenden" val="https://donate.wikimedia.org/?wmf_source=donate&wmf_medium=side…" @(669,123) [inv,val]
+e29 item "Benutzerkonto erstellen" @(802,123)
+e30 link "Benutzerkonto erstellen" val="https://de.wikipedia.org/w/index.php?title=Spezial:Benutzerkont…" @(802,123) [inv,val]
+e31 item "Anmelden" @(923,123)
+e32 link "Anmelden" val="https://de.wikipedia.org/w/index.php?title=Spezial:Anmelden&ret…" @(923,123) [inv,val]
+e33 group "Inhaltsverzeichnis" @(66,202)
+e34 btn "Inhaltsverzeichnis umschalten" (collapsed) @(56,202) [exp]
+e35 text "Berlin" @(425,202)
+e36 btn "269 weitere Sprachen" (collapsed) @(869,202) [exp]
+e37 group "Namensräume" @(107,240)
+e38 item "Artikel" @(65,240)
+e39 link "Artikel" val="https://de.wikipedia.org/wiki/Berlin" @(65,240) [inv,val]
+e40 item "Diskussion" @(134,240)
+e41 link "Diskussion" val="https://de.wikipedia.org/wiki/Diskussion:Berlin" @(134,240) [inv,val]
+e42 group "Ansichten" @(715,240)
+e43 item "Lesen" @(518,240)
+e44 link "Lesen" val="https://de.wikipedia.org/wiki/Berlin" @(518,240) [inv,val]
+e45 item "Bearbeiten" @(587,240)
+e46 link "Bearbeiten" val="https://de.wikipedia.org/w/index.php?title=Berlin&veaction=edit" @(587,240) [inv,val]
+e47 item "Quelltext bearbeiten" @(700,240)
+e48 link "Quelltext bearbeiten" val="https://de.wikipedia.org/w/index.php?title=Berlin&action=edit" @(700,240) [inv,val]
+e49 item "Versionsgeschichte" @(838,240)
+e50 link "Versionsgeschichte" val="https://de.wikipedia.org/w/index.php?title=Berlin&action=history" @(838,240) [inv,val]
+e51 item "Speichern" @(923,240)
+e52 link "Speichern" val="https://de.wikipedia.org/wiki/Berlin#" @(923,240) [inv,val]
+e53 group "Seitenwerkzeuge" @(955,240)
+e54 btn "Werkzeuge" (collapsed) @(955,240) [exp]
+e55 group "Berlin" @(504,32275)
+e56 link "Verlinkung mit einem vorgelesenen Text des Seiteninhalts als Audio-Datei." val="https://de.wikipedia.org/wiki/Berlin#Vorlage_Gesprochene_Versio…" @(932,276) [inv,val]
+e57 img "Verlinkung mit einem vorgelesenen Text des Seiteninhalts als Au…" @(932,277)
+e58 link "Dies ist ein als lesenswert ausgezeichneter Artikel." val="https://de.wikipedia.org/wiki/Berlin#Vorlage_Lesenswert" @(955,276) [inv,val]
+e59 link "Berlin (Begriffsklärung)" val="https://de.wikipedia.org/wiki/Berlin_(Begriffskl%C3%A4rung)" @(775,322) [inv,val]
+e60 link "Die Landesflagge von Berlin besteht aus zwei äußeren roten Querstreifen und einem breiteren weißen Querstreifen im Inne…" val="https://de.wikipedia.org/wiki/Datei:Flag_of_Berlin.svg" @(673,463) [inv,val]
+e61 doc "Karte" @(860,553)
+e62 link "Berlin" val="https://de.wikipedia.org/wiki/Berlin" @(919,507) [inv,val]
+e63 link "Bremen" val="https://de.wikipedia.org/wiki/Freie_Hansestadt_Bremen" @(826,488) [inv,val]
+e64 link "Bremen" val="https://de.wikipedia.org/wiki/Freie_Hansestadt_Bremen" @(823,474) [inv,val]
+e65 link "Hamburg" val="https://de.wikipedia.org/wiki/Hamburg" @(852,474) [inv,val]
+e66 link "Niedersachsen" val="https://de.wikipedia.org/wiki/Niedersachsen" @(833,506) [inv,val]
+e67 link "Bayern" val="https://de.wikipedia.org/wiki/Bayern" @(882,625) [inv,val]
+e68 link "Saarland" val="https://de.wikipedia.org/wiki/Saarland" @(784,610) [inv,val]
+e69 link "Schleswig-Holstein" val="https://de.wikipedia.org/wiki/Schleswig-Holstein" @(845,452) [inv,val]
+e70 link "Brandenburg" val="https://de.wikipedia.org/wiki/Brandenburg" @(914,508) [inv,val]
+e71 link "Sachsen" val="https://de.wikipedia.org/wiki/Sachsen" @(923,560) [inv,val]
+e72 link "Thüringen" val="https://de.wikipedia.org/wiki/Th%C3%BCringen" @(877,560) [inv,val]
+e73 link "Sachsen-Anhalt" val="https://de.wikipedia.org/wiki/Sachsen-Anhalt" @(890,526) [inv,val]
+e74 link "Mecklenburg-Vorpommern" val="https://de.wikipedia.org/wiki/Mecklenburg-Vorpommern" @(902,460) [inv,val]
+e75 link "Baden-Württemberg" val="https://de.wikipedia.org/wiki/Baden-W%C3%BCrttemberg" @(827,636) [inv,val]
+e76 btn "Search tabs" (collapsed) @(38,28) [exp]
+e77 btn "New Tab" @(810,30) [inv]
+e78 combo "Translate to" val="English" (collapsed) @(598,173) [val,exp]
+
+
+--- speak: 
+[2m2026-12-30T00:25:07.654326Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Loaded native ONNX Runtime dynamically from C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\onnxruntime.dll
+[2m2026-12-30T00:25:07.681233Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Neural Silero VAD ready (C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\silero_vad.onnx)
+   636 ms  heard: Öffnen.  (spoken until 512 ms, recognized in 124 ms)
+   883 ms  heard: Öffne den  (spoken until 768 ms, recognized in 114 ms)
+  1166 ms  heard: Öffne den Rechner.  (spoken until 1024 ms, recognized in 141 ms)
+  1437 ms  heard: Öffne den Rechner und  (spoken until 1280 ms, recognized in 157 ms)
+  1710 ms  heard: Öffne den Rechner und rechne  (spoken until 1536 ms, recognized in 173 ms)
+  2107 ms  heard: Öffne den Rechner und rechne ein.  (spoken until 1824 ms, recognized in 282 ms)
+  2454 ms  heard: Öffne den Rechner und rechne 180  (spoken until 2272 ms, recognized in 182 ms)
+  2787 ms  heard: Öffne den Rechner und rechne 108  (spoken until 2560 ms, recognized in 226 ms)
+  3121 ms  heard: Öffne den Rechner und rechne 128  (spoken until 2912 ms, recognized in 208 ms)
+  3469 ms  heard: Öffne den Rechner und rechne 128  (spoken until 3232 ms, recognized in 236 ms)
+  3867 ms  heard: Öffne den Rechner und rechne 128 mal 6.  (spoken until 3616 ms, recognized in 250 ms)
+  4340 ms  heard: Öffne den Rechner und rechne 128 x 6 und fertig.  (spoken until 4000 ms, recognized in 340 ms)
+  4796 ms  heard: Öffne den Rechner und rechne 128 mal 46.  (spoken until 4512 ms, recognized in 283 ms)
+  4797 ms  complete: Öffne den Rechner und rechne 128 mal 46.
+Speech ended after 4300 ms
+  1167 ms  Local · open_app  {"app":"calculator"}
+  1204 ms  Opening calculator, while speaking  
+  4909 ms  Local · type_text  {"press_enter":true,"text":"128*46"}
+  4933 ms  Typing "128*46"  
+Finished after 4935 ms: Opening calculator (37 ms, while speaking)
+Typing "128*46" (136 ms)
+
+B
+cohere_v2@629: sched buffer CPU -> 12.5 MB
+cohere_v2@629: sched buffer CPU -> 3.5 MB
+cohere_v2@629: sched buffer CPU -> 5.3 MB
+cohere_v2@629: sched buffer CPU -> 7.1 MB
+cohere_v2@629: sched buffer CPU -> 8.8 MB
+cohere_v2@629: sched buffer CPU -> 10.4 MB
+cohere_v2@629: sched buffer CPU -> 12.5 MB
+cohere_v2@629: sched buffer CPU -> 15.5 MB
+cohere_v2@629: sched buffer CPU -> 17.5 MB
+cohere_v2@629: sched buffer CPU -> 19.8 MB
+cohere_v2@629: sched buffer CPU -> 22.0 MB
+cohere_v2@629: sched buffer CPU -> 24.5 MB
+cohere_v2@629: sched buffer CPU -> 27.3 MB
+cohere_v2@629: sched buffer CPU -> 30.6 MB
+
+--- desktop_observe heard-sum 101 ms error=False
+WIN: "Calculator" (win32calc.exe) [52,52..280,375]
+OPEN: ["Calculator (win32calc)", "Calculator (win32calc)", "Translate page from German? (msedge)", "Berlin – Wikipedia and 11 mor… (msedge)", "Calculator (win32calc)", "Calculator (win32calc)", "Calculator (win32calc)", "Calculator (win32calc)"]
+UI (42 nodes, 38 interactive, 69ms):
+[menu] e40 menu "View" (collapsed) @(79,92) [inv,exp]
+[menu] e41 menu "Edit" (collapsed) @(116,92) [inv,exp]
+[menu] e42 menu "Help" (collapsed) @(152,92) [inv,exp]
+e1 win "Calculator" @(166,213)
+e2 text "Running History" @(166,122)
+e3 text "Memory" @(78,147)
+e4 text "Result" val="5888" *FOCUS* @(172,142) [val]
+e5 text "5888" @(172,146)
+e6 btn "Memory clear" @(88,181) [inv]
+e7 btn "Backspace" @(88,213) [inv]
+e8 btn "7" @(88,245) [inv]
+e9 btn "4" @(88,277) [inv]
+e10 btn "1" @(88,309) [inv]
+e11 btn "0" @(107,341) [inv]
+e12 btn "Memory recall" @(127,181) [inv]
+e13 btn "Clear entry" @(127,213) [inv]
+e14 btn "8" @(127,245) [inv]
+e15 btn "5" @(127,277) [inv]
+e16 btn "2" @(127,309) [inv]
+e17 btn "Memory store" @(166,181) [inv]
+e18 btn "Clear" @(166,213) [inv]
+e19 btn "9" @(166,245) [inv]
+e20 btn "6" @(166,277) [inv]
+e21 btn "3" @(166,309) [inv]
+e22 btn "Decimal separator" @(166,341) [inv]
+e23 btn "Memory add" @(205,181) [inv]
+e24 btn "Negate" @(205,213) [inv]
+e25 btn "Divide" @(205,245) [inv]
+e26 btn "Multiply" @(205,277) [inv]
+e27 btn "Subtract" @(205,309) [inv]
+e28 btn "Add" @(205,341) [inv]
+e29 btn "Memory subtract" @(244,181) [inv]
+e30 btn "Square root" @(244,213) [inv]
+e31 btn "Percentage" @(244,245) [inv]
+e32 btn "Reciprocal" @(244,277) [inv]
+e33 btn "Equals" @(244,325) [inv]
+e34 custom "" val="Calculator" @(174,69) [val]
+e35 menu "System" @(71,71)
+e36 btn "Minimize" @(156,68) [inv]
+e37 btn "Maximize" (disabled) @(203,68) [inv]
+e38 btn "Close" @(249,68) [inv]
+e39 menu "Application" @(166,92)
+
+
+
+==== RESULTS
+notepad: PASS (2.2 s)
+replace_text: PASS (1.2 s)
+old_document: PASS (2.6 s)
+web_form: PASS (1.9 s)
+shortcut: PASS (2.4 s)
+two_programs: PASS (2.6 s)
+explorer: PASS (5.8 s)
+paint: PASS (3.0 s)
+spoken_sum: PASS (4.4 s)
+spoken_note: PASS (6.2 s)
+spoken_web: PASS (6.5 s)
+ahead: PASS (8.9 s)
+everyday: PASS (26.7 s)
+logo: PASS (8.2 s)
+heard_web: PASS (13.2 s)
+heard_sum: PASS (7.8 s)
+heard_web: PASS (6.6 s)
+heard_sum: PASS (7.7 s)
+heard_web: PASS (7.4 s)
+heard_sum: PASS (7.5 s)
