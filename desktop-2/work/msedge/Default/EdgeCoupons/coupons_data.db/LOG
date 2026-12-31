@@ -1,0 +1,5 @@
+2026/12/31-01:11:41.328 1b08 Creating DB D:\a\OpenDive\OpenDive\results\work\msedge\Default\EdgeCoupons/coupons_data.db since it was missing.
+2026/12/31-01:11:41.330 1b08 Reusing MANIFEST D:\a\OpenDive\OpenDive\results\work\msedge\Default\EdgeCoupons/coupons_data.db/MANIFEST-000001
+2026/12/31-01:11:41.417 28f4 Level-0 table #5: started
+2026/12/31-01:11:41.419 28f4 Level-0 table #5: 683273 bytes OK
+2026/12/31-01:11:41.420 28f4 Delete type=0 #3

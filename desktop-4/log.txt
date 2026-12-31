@@ -1,0 +1,281 @@
+--- desktop_observe start 337 ms error=False
+WIN: "C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent" (WindowsTerminal.exe) [44,52..1088,687]
+OPEN: ["C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "System Properties (SystemPropertiesPerformance)"]
+USER'S MOUSE: (512,384) over text "Default" (what "this" or "here" means)
+UI (15 nodes, 12 interactive, 183ms):
+e1 win "C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent" @(566,369)
+e2 tab #TabView @(222,77)
+e3 list #TabListView @(203,77) [scr]
+e4 tab "C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent" (selected) @(203,77) [sel]
+e5 btn "Close Tab" @(302,77) [inv]
+e6 btn "New Tab" (collapsed) @(360,77) [inv,exp]
+e7 text "Default" *FOCUS* @(566,386)
+e8 custom "Vertical" @(1072,386)
+e9 btn "Vertical Small Decrease" @(1072,101) [inv]
+e10 btn "Vertical Large Decrease" @(1072,332) [inv]
+e11 btn "Vertical Small Increase" @(1072,671) [inv]
+e12 menu "System" @(63,71)
+e13 btn "Minimize" @(964,68) [inv]
+e14 btn "Maximize" @(1011,68) [inv]
+e15 btn "Close" @(1057,68) [inv]
+
+
+--- desktop_run document 200 ms error=False
+1. Wrote Eiffelturm Steckbrief (170ms)
+   In front: "C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent"
+Total 198ms
+The finished document is saved as C:\Users\runneradmin\Documents\OpenDive\Eiffelturm Steckbrief.html and opens now in the browser, because no Word was found.
+SCREEN NOW
+WIN: "C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent" (WindowsTerminal.exe) [44,52..1088,687]
+OPEN: ["C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "System Properties (SystemPropertiesPerformance)"]
+USER'S MOUSE: (512,384) over text "Default" (what "this" or "here" means)
+UI (15 nodes, 12 interactive, 33ms):
+e1 win "C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent" @(566,369)
+e2 tab #TabView @(222,77)
+e3 list #TabListView @(203,77) [scr]
+e4 tab "C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent" (selected) @(203,77) [sel]
+e5 btn "Close Tab" @(302,77) [inv]
+e6 btn "New Tab" (collapsed) @(360,77) [inv,exp]
+e7 text "Default" *FOCUS* @(566,386)
+e8 custom "Vertical" @(1072,386)
+e9 btn "Vertical Small Decrease" @(1072,101) [inv]
+e10 btn "Vertical Large Decrease" @(1072,332) [inv]
+e11 btn "Vertical Small Increase" @(1072,671) [inv]
+e12 menu "System" @(63,71)
+e13 btn "Minimize" @(964,68) [inv]
+e14 btn "Maximize" @(1011,68) [inv]
+e15 btn "Close" @(1057,68) [inv]
+
+
+--- desktop_observe document 263 ms error=False
+WIN: "Eiffelturm Steckbrief - Profile 1 - Microsoft​ Edge" (msedge.exe) [10,10..1014,710]
+OPEN: ["Eiffelturm Steckbrief - Profi… (msedge)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "System Properties (SystemPropertiesPerformance)"]
+TABS: ["*ACTIVE* Eiffelturm Steckbrief"]
+USER'S MOUSE: (512,384) over text "Geschichte" (what "this" or "here" means)
+UI (22 nodes, 18 interactive, 151ms):
+e1 win "Eiffelturm Steckbrief - Profile 1 - Microsoft​ Edge" *FOCUS* @(512,360)
+e2 pane "Eiffelturm Steckbrief - Microsoft Edge" @(512,356)
+e3 btn "Minimize" @(891,30) [inv]
+e4 btn "Maximize" @(937,30) [inv]
+e5 btn "Close" @(983,30) [inv]
+e6 toolbar "App bar" @(512,70)
+e7 btn "Back" @(38,70) [inv]
+e8 btn "Refresh" @(74,70) [inv]
+e9 btn "File" (collapsed) @(123,70) [exp]
+e10 edit "Address and search bar" val="C:/Users/runneradmin/Documents/OpenDive/Eiffelturm%20Steckbrief…" (collapsed) @(468,70) [val,exp]
+e11 btn "Add this page to favorites (Ctrl+D)" (collapsed) @(803,70) [exp]
+e12 btn "Favorites" @(839,70) [exp]
+e13 btn "Profile 1 Profile, Please sign in" (collapsed) @(875,70) [exp]
+e14 btn "Settings and more (Alt+F)" @(911,70) [exp]
+e15 btn "Chat" @(966,70) [exp]
+e16 text "For quick access, place your favorites here on the favorites bar." @(408,90)
+e17 link "Manage favorites now" @(666,90) [inv,val]
+e18 tab "Tab bar" @(444,30)
+e19 btn "Search tabs" (collapsed) @(38,28) [exp]
+e20 tab "Eiffelturm Steckbrief" (selected) @(178,30) [sel]
+e21 btn "Close tab" @(282,30) [inv]
+e22 btn "New Tab" @(318,30) [inv]
+
+
+--- speak: Erstell in Downloads einen Ordner namens Rechnungen Test
+Speech ended after 3200 ms
+  3675 ms  Local · file  {"action":"folder","in":"Downloads","name":"Rechnungen Test"}
+  3678 ms  Made the folder Rechnungen Test in Down…  
+Finished after 3696 ms: Made the folder Rechnungen Test in Down… (3 ms)
+
+
+--- speak: Öffne die neueste Datei in Downloads
+Speech ended after 2400 ms
+  2866 ms  Local · file  {"action":"newest","in":"Downloads"}
+  2915 ms  Opened neu.txt  
+Finished after 2919 ms: Opened neu.txt (48 ms)
+
+
+--- desktop_observe newest-file 135 ms error=False
+WIN: "neu.txt - Notepad" (notepad.exe) [130,130..898,649]
+OPEN: ["neu.txt - Notepad", "Eiffelturm Steckbrief - Profi… (msedge)", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "System Properties (SystemPropertiesPerformance)"]
+USER'S MOUSE: (512,384) over edit "Text Editor" (what "this" or "here" means)
+UI (24 nodes, 16 interactive, 28ms):
+[menu] e20 menu "File" (collapsed) @(154,170) [inv,exp]
+[menu] e21 menu "Edit" (collapsed) @(187,170) [inv,exp]
+[menu] e22 menu "Format" (collapsed) @(230,170) [inv,exp]
+[menu] e23 menu "View" (collapsed) @(275,170) [inv,exp]
+[menu] e24 menu "Help" (collapsed) @(314,170) [inv,exp]
+e1 win "neu.txt - Notepad" @(514,389)
+e2 edit "Text Editor" val="the newest file" *FOCUS* @(514,399) [val]
+e3 custom "Vertical" (disabled) @(881,391)
+e4 btn "Line up" (disabled) @(881,189) [inv]
+e5 btn "Line down" (disabled) @(881,592) [inv]
+e6 custom "Horizontal" (disabled) @(505,609)
+e7 btn "Column left" (disabled) @(146,609) [inv]
+e8 btn "Column right" (disabled) @(864,609) [inv]
+e9 custom "Status Bar" @(514,629)
+e10 text "Ln 1, Col 1" @(531,630)
+e11 text "100%" @(626,630)
+e12 text "Windows (CRLF)" @(711,630)
+e13 text "UTF-8" @(823,630)
+e14 custom "" val="neu.txt - Notepad" @(522,147) [val]
+e15 menu "System" @(149,149)
+e16 btn "Minimize" @(774,146) [inv]
+e17 btn "Maximize" @(821,146) [inv]
+e18 btn "Close" @(867,146) [inv]
+e19 menu "Application" @(514,170)
+
+
+--- desktop_run film 424 ms error=False
+1. Opening http://127.0.0.1:8123/vid… (356ms)
+   In front: "Eiffel Tower - YouTube and 1 more page - Profile 1 - Microsoft​ Edge"
+2. Watching DOM: appear 'A film' (39ms)
+Total 422ms
+[DOM TRIGGERED in 39ms]: Element matching 'A film' appeared: e19 text "A film"
+SCREEN NOW
+WIN: "Eiffel Tower - YouTube and 1 more page - Profile 1 - Microsoft​ Edge" (msedge.exe) [10,10..1014,710]
+OPEN: ["Eiffel Tower - YouTube and 1 … (msedge)", "neu.txt - Notepad", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "System Properties (SystemPropertiesPerformance)"]
+TABS: ["Eiffelturm Steckbrief", "*ACTIVE* Eiffel Tower - YouTube"]
+USER'S MOUSE: (512,384) over e18 doc "Eiffel Tower - YouTube" (what "this" or "here" means)
+UI (26 nodes, 21 interactive, 39ms):
+e1 win "Eiffel Tower - YouTube and 1 more page - Profile 1 - Microsoft​…" *FOCUS* @(512,360)
+e2 pane "Eiffel Tower - YouTube - Microsoft Edge" @(512,356)
+e3 btn "Minimize" @(891,30) [inv]
+e4 btn "Maximize" @(937,30) [inv]
+e5 btn "Close" @(983,30) [inv]
+e6 toolbar "App bar" @(512,70)
+e7 btn "Back" @(38,70) [inv]
+e8 btn "Refresh" @(74,70) [inv]
+e9 btn "View site information" (collapsed) @(110,70) [exp]
+e10 edit "Address and search bar" val="127.0.0.1:8123/video" (collapsed) @(454,70) [val,exp]
+e11 btn "Add this page to favorites (Ctrl+D)" (collapsed) @(803,70) [exp]
+e12 btn "Favorites" @(839,70) [exp]
+e13 btn "Profile 1 Profile, Please sign in" (collapsed) @(875,70) [exp]
+e14 btn "Settings and more (Alt+F)" @(911,70) [exp]
+e15 btn "Chat" @(966,70) [exp]
+e16 text "For quick access, place your favorites here on the favorites bar." @(408,90)
+e17 link "Manage favorites now" @(666,90) [inv,val]
+e18 doc "Eiffel Tower - YouTube" val="http://127.0.0.1:8123/video" *FOCUS* @(512,394) [val,scr]
+e19 text "A film" @(512,130)
+e20 tab "Tab bar" @(444,30)
+e21 btn "Search tabs" (collapsed) @(38,28) [exp]
+e22 tab "Eiffelturm Steckbrief - Memory usage - 20.0 MB" @(178,30) [sel]
+e23 btn "Close tab" @(282,30) [inv]
+e24 tab "Eiffel Tower - YouTube" (selected) @(417,30) [sel]
+e25 btn "Close tab" @(521,30) [inv]
+e26 btn "New Tab" @(557,30) [inv]
+
+
+--- speak: Spul 20 Sekunden vor und mach das Video schneller
+Speech ended after 3600 ms
+  2311 ms  Local · video  {"action":"forward","seconds":20.0}
+  2396 ms  Video: forward, while speaking  
+  4064 ms  Local · video  {"action":"faster"}
+  4119 ms  Video: faster  
+Finished after 4122 ms: Video: forward (85 ms, while speaking)
+Video: faster (55 ms)
+
+
+--- speak: Leg eine Runde Kopfrechnen los
+[2m2026-12-31T01:09:27.803045Z[0m [32m INFO[0m [2mopendive_agent::foresight[0m[2m:[0m Plan for 3 words began after 901 ms
+[2m2026-12-31T01:09:27.823442Z[0m [32m INFO[0m [2mopendive_agent::foresight[0m[2m:[0m Plan for 3 words complete after 922 ms (0 steps)
+[2m2026-12-31T01:09:28.725266Z[0m [32m INFO[0m [2mopendive_agent::foresight[0m[2m:[0m Plan for 5 words began after 901 ms
+[2m2026-12-31T01:09:29.036846Z[0m [32m INFO[0m [2mopendive_agent::foresight[0m[2m:[0m Plan for 5 words complete after 1212 ms (3 steps)
+Speech ended after 2000 ms
+  3664 ms  Ahead · open_url  {"url":"http://127.0.0.1:8123/game"}
+  3892 ms  Opened URL http://127.0.0.1:8123/game  
+  3896 ms  Tool: wait  {"ms":8000,"wait_for":"Start the round"}
+  3988 ms  Watching DOM: appear 'Start the round' (91ms)  
+  3989 ms  Tool: click  {"name":"Start the round"}
+  4235 ms  Clicking "Start the round" (245ms)  
+Finished after 5204 ms: Die Runde läuft.
+
+
+--- speak: Leg bitte mal eine Runde Kopfrechnen los
+Speech ended after 2800 ms
+  3587 ms  Local · open_url  {"url":"http://127.0.0.1:8123/game"}
+  3639 ms  Opening http://127.0.0.1:8123/game, as last time  
+  4038 ms  Local · click  {"name":"Start the round"}
+  4049 ms  Clicking "Start the round", as last time  
+Finished after 4060 ms: Opening http://127.0.0.1:8123/game (52 ms, as last time)
+Clicking "Start the round" (408 ms, as last time)
+
+
+--- desktop_observe remembered 173 ms error=False
+WIN: "Done and 3 more pages - Profile 1 - Microsoft​ Edge" (msedge.exe) [10,10..1014,710]
+OPEN: ["Done and 3 more pages - Profi… (msedge)", "neu.txt - Notepad", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "System Properties (SystemPropertiesPerformance)"]
+TABS: ["Eiffelturm Steckbrief", "Eiffel Tower - YouTube", "Done", "*ACTIVE* Done"]
+USER'S MOUSE: (512,384) over e18 doc "Done" (what "this" or "here" means)
+UI (28 nodes, 23 interactive, 59ms):
+e1 win "Done and 3 more pages - Profile 1 - Microsoft​ Edge" *FOCUS* @(512,360)
+e2 pane "Done - Microsoft Edge" @(512,356)
+e3 btn "Minimize" @(891,30) [inv]
+e4 btn "Maximize" @(937,30) [inv]
+e5 btn "Close" @(983,30) [inv]
+e6 toolbar "App bar" @(512,70)
+e7 btn "Back" @(38,70) [inv]
+e8 btn "Refresh" @(74,70) [inv]
+e9 btn "View site information" (collapsed) @(110,70) [exp]
+e10 edit "Address and search bar" val="127.0.0.1:8123/order?go=1" (collapsed) @(454,70) [val,exp]
+e11 btn "Add this page to favorites (Ctrl+D)" (collapsed) @(803,70) [exp]
+e12 btn "Favorites" @(839,70) [exp]
+e13 btn "Profile 1 Profile, Please sign in" (collapsed) @(875,70) [exp]
+e14 btn "Settings and more (Alt+F)" @(911,70) [exp]
+e15 btn "Chat" @(966,70) [exp]
+e16 text "For quick access, place your favorites here on the favorites bar." @(408,90)
+e17 link "Manage favorites now" @(666,90) [inv,val]
+e18 doc "Done" val="http://127.0.0.1:8123/order?go=1" *FOCUS* @(512,394) [val,scr]
+e19 text "Request number 4102" @(512,130)
+e20 tab "Tab bar" @(444,30)
+e21 btn "Search tabs" (collapsed) @(38,28) [exp]
+e22 tab "Eiffelturm Steckbrief - Memory usage - 20.0 MB" @(150,30) [sel]
+e23 btn "Close tab" @(226,30) [inv]
+e24 tab "Eiffel Tower - YouTube - Memory usage - 21.6 MB" @(333,30) [sel]
+e25 btn "Close tab" @(409,30) [inv]
+e26 tab "Done - Memory usage - 21.2 MB" @(516,30) [sel]
+e27 tab "Done" (selected) @(698,30) [sel]
+e28 btn "New Tab" @(810,30) [inv]
+
+
+--- speak: Öffne den Editor, nein, den Taschenrechner
+Speech ended after 2400 ms
+  1520 ms  Local · open_app  {"app":"notepad"}
+  1558 ms  Opening notepad, while speaking  
+  2879 ms  Local · open_app  {"app":"calculator"}
+  2893 ms  Opening calculator  
+Finished after 2898 ms: Opening notepad (37 ms, while speaking)
+Opening calculator (15 ms)
+
+
+ No  done   first step   finished   model  request
+  1  yes        +0.5       +0.5       0  Öffne den Taschenrechner
+  2  yes           -       +0.5       1  Rechne 128 mal 46
+  3  yes        +0.5       +0.5       0  Schließ den Taschenrechner
+  4  yes        -1.1       +0.5       0  Öffne den Editor und schreib Hallo Welt
+  6  yes        -1.5       +0.5       0  Geh auf Wikipedia und such nach Albert Einstein
+  8  yes        +1.4       +1.4       0  Scroll ein Stück runter
+ 11  yes        +0.5       +1.1       1  Such nach Infos zum Eiffelturm
+ 15  yes        +0.5       +0.5       0  Pausier das Video
+ 16  yes        -0.3       +1.2       1  Öffne die Einstellungen für Bluetooth
+ 17  yes        +0.6       +0.6       0  Öffne meine Downloads
+ 19  yes        +0.5       +0.5       2  Zeig mir den Weg von Berlin nach Hamburg
+ 20  yes        -0.8       +0.5       1  Öffne Paint, nein, den Taschenrechner
+ 30  yes        +0.5       +0.5       1  Mach alle Fenster klein
+13 of 13 done. In the middle, the first step came +0.5 s and the end +0.5 s after the last word.
+ 
+--- desktop_observe everyday-list 124 ms error=False
+WIN: "Program Manager" (explorer.exe) [0,0..1024,768]
+OPEN: ["Downloads - File Explorer", "System Properties (SystemPropertiesPerformance)", "Calculator (win32calc)", "Untitled - Paint (mspaint)", "Settings (ApplicationFrameHost)", "*Untitled - Notepad", "Untitled - Notepad", "neu.txt - Notepad"]
+USER'S MOUSE: (512,384) over list "Desktop" (what "this" or "here" means)
+UI (7 nodes, 5 interactive, 19ms):
+e1 pane "Program Manager" @(512,384)
+e2 list "Desktop" *FOCUS* @(512,384)
+e3 item "Recycle Bin" *FOCUS* @(39,40) [inv,sel]
+e4 item "Firefox" @(39,138) [inv,sel]
+e5 item "Google Chrome" @(39,243) [inv,sel]
+e6 item "Microsoft Edge" @(39,341) [inv,sel]
+e7 item "R 4.6.2" @(39,432) [inv,sel]
+
+
+
+==== RESULTS
+tools: PASS (30.0 s)
+remembered: PASS (18.6 s)
+redirected: PASS (9.0 s)
+everyday_list: PASS (57.5 s)

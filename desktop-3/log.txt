@@ -1,0 +1,822 @@
+--- desktop_observe start 397 ms error=False
+WIN: "C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent" (WindowsTerminal.exe) [44,52..1088,687]
+OPEN: ["C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "System Properties (SystemPropertiesPerformance)"]
+USER'S MOUSE: (512,384) over text "Default" (what "this" or "here" means)
+UI (15 nodes, 12 interactive, 274ms):
+e1 win "C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent" @(566,369)
+e2 tab #TabView @(222,77)
+e3 list #TabListView @(203,77) [scr]
+e4 tab "C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent" (selected) @(203,77) [sel]
+e5 btn "Close Tab" @(302,77) [inv]
+e6 btn "New Tab" (collapsed) @(360,77) [inv,exp]
+e7 text "Default" *FOCUS* @(566,386)
+e8 custom "Vertical" @(1072,386)
+e9 btn "Vertical Small Decrease" @(1072,101) [inv]
+e10 btn "Vertical Large Decrease" @(1072,332) [inv]
+e11 btn "Vertical Small Increase" @(1072,671) [inv]
+e12 menu "System" @(63,71)
+e13 btn "Minimize" @(964,68) [inv]
+e14 btn "Maximize" @(1011,68) [inv]
+e15 btn "Close" @(1057,68) [inv]
+
+
+--- desktop_run logo-start 502 ms error=False
+1. Opening notepad (479ms)
+   In front: "Untitled - Notepad"
+Total 501ms
+Launched 'notepad' via notepad.exe [CV: screen changed (48/48 tiles, window switched, onset 24ms, settled in 90ms)]
+SCREEN NOW
+WIN: "Untitled - Notepad" (notepad.exe) [104,104..872,623]
+OPEN: ["Untitled - Notepad", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "System Properties (SystemPropertiesPerformance)"]
+USER'S MOUSE: (512,384) over edit "Text Editor" (what "this" or "here" means)
+UI (24 nodes, 16 interactive, 28ms):
+[menu] e20 menu "File" (collapsed) @(128,144) [inv,exp]
+[menu] e21 menu "Edit" (collapsed) @(161,144) [inv,exp]
+[menu] e22 menu "Format" (collapsed) @(204,144) [inv,exp]
+[menu] e23 menu "View" (collapsed) @(249,144) [inv,exp]
+[menu] e24 menu "Help" (collapsed) @(288,144) [inv,exp]
+e1 win "Untitled - Notepad" @(488,363)
+e2 edit "Text Editor" *FOCUS* @(488,373) [val]
+e3 custom "Vertical" (disabled) @(855,365)
+e4 btn "Line up" (disabled) @(855,163) [inv]
+e5 btn "Line down" (disabled) @(855,566) [inv]
+e6 custom "Horizontal" (disabled) @(479,583)
+e7 btn "Column left" (disabled) @(120,583) [inv]
+e8 btn "Column right" (disabled) @(838,583) [inv]
+e9 custom "Status Bar" @(488,603)
+e10 text "Ln 1, Col 1" @(505,604)
+e11 text "100%" @(600,604)
+e12 text "Windows (CRLF)" @(685,604)
+e13 text "UTF-8" @(797,604)
+e14 custom "" val="Untitled - Notepad" @(496,121) [val]
+e15 menu "System" @(123,123)
+e16 btn "Minimize" @(748,120) [inv]
+e17 btn "Maximize" @(795,120) [inv]
+e18 btn "Close" @(841,120) [inv]
+e19 menu "Application" @(488,144)
+
+
+frames with the logo: 90
+--- speak: 
+[2m2026-12-31T01:09:12.119928Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Loaded native ONNX Runtime dynamically from C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\onnxruntime.dll
+[2m2026-12-31T01:09:12.141472Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Neural Silero VAD ready (C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\silero_vad.onnx)
+   598 ms  heard: Öffne  (spoken until 512 ms, recognized in 86 ms)
+   873 ms  heard: Öffne Wikipedia.  (spoken until 768 ms, recognized in 104 ms)
+  1166 ms  heard: Öffne Wikipedia.  (spoken until 1024 ms, recognized in 141 ms)
+  1415 ms  heard: Öffne Wikipedia und  (spoken until 1280 ms, recognized in 134 ms)
+  1677 ms  heard: Öffne Wikipedia und  (spoken until 1536 ms, recognized in 140 ms)
+  1936 ms  heard: Öffne Wikipedia und suche nach  (spoken until 1792 ms, recognized in 143 ms)
+  2207 ms  heard: Öffne Wikipedia und suche nach Berlin.  (spoken until 2048 ms, recognized in 158 ms)
+  2474 ms  heard: Öffne Wikipedia und suche nach Berlin.  (spoken until 2304 ms, recognized in 169 ms)
+  2755 ms  heard: Öffne Wikipedia und suche nach Berlin und dann  (spoken until 2560 ms, recognized in 195 ms)
+  3143 ms  heard: Öffne Wikipedia und suche nach Berlin und dann öffne die  (spoken until 2880 ms, recognized in 262 ms)
+  3630 ms  heard: Öffne Wikipedia und suche nach Berlin und dann öffne den Rechner.  (spoken until 3296 ms, recognized in 333 ms)
+  4040 ms  heard: Öffne Wikipedia und suche nach Berlin und dann öffne den Rechner.  (spoken until 3520 ms, recognized in 397 ms)
+  4056 ms  complete: Öffne Wikipedia und suche nach Berlin und dann öffne den Rechner.
+Speech ended after 3293 ms
+   878 ms  Local · open_url  {"url":"https://www.wikipedia.org/"}
+  1095 ms  Switched to Wikipedia, while speaking  
+  2759 ms  Local · open_url  {"url":"https://de.wikipedia.org/w/index.php?search=Berlin"}
+  2805 ms  Opening https://de.wikipedia.org/…, while speaking  
+  3632 ms  Local · open_app  {"app":"calculator"}
+  3698 ms  Opening calculator, while speaking  
+Finished after 4114 ms: Switched to Wikipedia (217 ms, while speaking)
+Opening https://de.wikipedia.org/… (46 ms, while speaking)
+Opening calculator (65 ms, while speaking)
+
+B
+cohere_v2@629: sched buffer CPU -> 10.4 MB
+cohere_v2@629: sched buffer CPU -> 12.2 MB
+cohere_v2@629: sched buffer CPU -> 3.5 MB
+cohere_v2@629: sched buffer CPU -> 5.3 MB
+cohere_v2@629: sched buffer CPU -> 7.1 MB
+cohere_v2@629: sched buffer CPU -> 8.8 MB
+cohere_v2@629: sched buffer CPU -> 10.4 MB
+cohere_v2@629: sched buffer CPU -> 12.2 MB
+cohere_v2@629: sched buffer CPU -> 14.0 MB
+cohere_v2@629: sched buffer CPU -> 15.7 MB
+cohere_v2@629: sched buffer CPU -> 17.5 MB
+cohere_v2@629: sched buffer CPU -> 19.7 MB
+cohere_v2@629: sched buffer CPU -> 22.4 MB
+cohere_v2@629: sched buffer CPU -> 24.0 MB
+
+--- desktop_observe heard-web 289 ms error=False
+WIN: "Calculator" (win32calc.exe) [156,120..384,443]
+OPEN: ["Calculator (win32calc)", "Untitled - Notepad", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "System Properties (SystemPropertiesPerformance)"]
+USER'S MOUSE: (512,384) over group "Berlin" (what "this" or "here" means)
+UI (42 nodes, 38 interactive, 239ms):
+[menu] e40 menu "View" (collapsed) @(183,160) [inv,exp]
+[menu] e41 menu "Edit" (collapsed) @(220,160) [inv,exp]
+[menu] e42 menu "Help" (collapsed) @(256,160) [inv,exp]
+e1 win "Calculator" @(270,281)
+e2 text "Running History" @(270,190)
+e3 text "Memory" @(182,215)
+e4 text "Result" val="0" *FOCUS* @(276,210) [val]
+e5 text "0" @(276,214)
+e6 btn "Memory clear" @(192,249) [inv]
+e7 btn "Backspace" @(192,281) [inv]
+e8 btn "7" @(192,313) [inv]
+e9 btn "4" @(192,345) [inv]
+e10 btn "1" @(192,377) [inv]
+e11 btn "0" @(211,409) [inv]
+e12 btn "Memory recall" @(231,249) [inv]
+e13 btn "Clear entry" @(231,281) [inv]
+e14 btn "8" @(231,313) [inv]
+e15 btn "5" @(231,345) [inv]
+e16 btn "2" @(231,377) [inv]
+e17 btn "Memory store" @(270,249) [inv]
+e18 btn "Clear" @(270,281) [inv]
+e19 btn "9" @(270,313) [inv]
+e20 btn "6" @(270,345) [inv]
+e21 btn "3" @(270,377) [inv]
+e22 btn "Decimal separator" @(270,409) [inv]
+e23 btn "Memory add" @(309,249) [inv]
+e24 btn "Negate" @(309,281) [inv]
+e25 btn "Divide" @(309,313) [inv]
+e26 btn "Multiply" @(309,345) [inv]
+e27 btn "Subtract" @(309,377) [inv]
+e28 btn "Add" @(309,409) [inv]
+e29 btn "Memory subtract" @(348,249) [inv]
+e30 btn "Square root" @(348,281) [inv]
+e31 btn "Percentage" @(348,313) [inv]
+e32 btn "Reciprocal" @(348,345) [inv]
+e33 btn "Equals" @(348,393) [inv]
+e34 custom "" val="Calculator" @(278,137) [val]
+e35 menu "System" @(175,139)
+e36 btn "Minimize" @(260,136) [inv]
+e37 btn "Maximize" (disabled) @(307,136) [inv]
+e38 btn "Close" @(353,136) [inv]
+e39 menu "Application" @(270,160)
+
+
+--- speak: 
+[2m2026-12-31T01:09:22.437979Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Loaded native ONNX Runtime dynamically from C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\onnxruntime.dll
+[2m2026-12-31T01:09:22.456658Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Neural Silero VAD ready (C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\silero_vad.onnx)
+   598 ms  heard: Öffnen  (spoken until 512 ms, recognized in 85 ms)
+   857 ms  heard: Öffne den  (spoken until 768 ms, recognized in 89 ms)
+  1128 ms  heard: Öffne den Rechner.  (spoken until 1024 ms, recognized in 103 ms)
+  1412 ms  heard: Öffne den Rechner und  (spoken until 1280 ms, recognized in 132 ms)
+  1671 ms  heard: Öffne den Rechner und rechne  (spoken until 1536 ms, recognized in 135 ms)
+  1932 ms  heard: Öffne den Rechner und rechne ein.  (spoken until 1792 ms, recognized in 139 ms)
+  2216 ms  heard: Öffne den Rechner und rechne 100  (spoken until 2048 ms, recognized in 167 ms)
+  2463 ms  heard: Öffne den Rechner und rechne 180  (spoken until 2304 ms, recognized in 158 ms)
+  2753 ms  heard: Öffne den Rechner und rechne 108  (spoken until 2560 ms, recognized in 192 ms)
+  3097 ms  heard: Öffne den Rechner und rechne 108 und 20.  (spoken until 2880 ms, recognized in 217 ms)
+  3423 ms  heard: Öffne den Rechner und rechne 128 Mal.  (spoken until 3232 ms, recognized in 191 ms)
+  3755 ms  heard: Öffne den Rechner und rechne 128 mal 6.  (spoken until 3520 ms, recognized in 234 ms)
+  4136 ms  heard: Öffne den Rechner und rechne 128 mal 6 und  (spoken until 3872 ms, recognized in 263 ms)
+  4538 ms  heard: Öffne den Rechner und rechne 128 x 46.  (spoken until 4288 ms, recognized in 250 ms)
+  4771 ms  complete: Öffne den Rechner und rechne 128 x 46.
+Speech ended after 4303 ms
+  1132 ms  Local · open_app  {"app":"calculator"}
+  1162 ms  Opening calculator, while speaking  
+  4933 ms  Local · type_text  {"press_enter":true,"text":"128*46"}
+  4957 ms  Typing "128*46"  
+Finished after 5020 ms: Opening calculator (31 ms, while speaking)
+Typing "128*46" (186 ms)
+
+
+cohere_v2@629: sched buffer CPU -> 5.3 MB
+cohere_v2@629: sched buffer CPU -> 7.1 MB
+cohere_v2@629: sched buffer CPU -> 8.8 MB
+cohere_v2@629: sched buffer CPU -> 10.4 MB
+cohere_v2@629: sched buffer CPU -> 12.2 MB
+cohere_v2@629: sched buffer CPU -> 14.0 MB
+cohere_v2@629: sched buffer CPU -> 15.7 MB
+cohere_v2@629: sched buffer CPU -> 17.5 MB
+cohere_v2@629: sched buffer CPU -> 19.7 MB
+cohere_v2@629: sched buffer CPU -> 22.0 MB
+cohere_v2@629: sched buffer CPU -> 24.0 MB
+cohere_v2@629: sched buffer CPU -> 26.3 MB
+cohere_v2@629: sched buffer CPU -> 29.2 MB
+cohere_v2@629: sched buffer CPU -> 30.6 MB
+
+--- desktop_observe heard-sum 104 ms error=False
+WIN: "Calculator" (win32calc.exe) [182,0..410,323]
+OPEN: ["Calculator (win32calc)", "Calculator (win32calc)", "Translate page from German? (msedge)", "Berlin – Wikipedia and 2 more… (msedge)", "Untitled - Notepad", "C:\ProgramData\GitHub\HostedC… (WindowsTerminal)", "System Properties (SystemPropertiesPerformance)"]
+USER'S MOUSE: (512,384) over group "Berlin" (what "this" or "here" means)
+UI (42 nodes, 38 interactive, 69ms):
+[menu] e40 menu "View" (collapsed) @(209,40) [inv,exp]
+[menu] e41 menu "Edit" (collapsed) @(246,40) [inv,exp]
+[menu] e42 menu "Help" (collapsed) @(282,40) [inv,exp]
+e1 win "Calculator" @(296,161)
+e2 text "Running History" @(296,70)
+e3 text "Memory" @(208,95)
+e4 text "Result" val="5888" *FOCUS* @(302,90) [val]
+e5 text "5888" @(302,94)
+e6 btn "Memory clear" @(218,129) [inv]
+e7 btn "Backspace" @(218,161) [inv]
+e8 btn "7" @(218,193) [inv]
+e9 btn "4" @(218,225) [inv]
+e10 btn "1" @(218,257) [inv]
+e11 btn "0" @(237,289) [inv]
+e12 btn "Memory recall" @(257,129) [inv]
+e13 btn "Clear entry" @(257,161) [inv]
+e14 btn "8" @(257,193) [inv]
+e15 btn "5" @(257,225) [inv]
+e16 btn "2" @(257,257) [inv]
+e17 btn "Memory store" @(296,129) [inv]
+e18 btn "Clear" @(296,161) [inv]
+e19 btn "9" @(296,193) [inv]
+e20 btn "6" @(296,225) [inv]
+e21 btn "3" @(296,257) [inv]
+e22 btn "Decimal separator" @(296,289) [inv]
+e23 btn "Memory add" @(335,129) [inv]
+e24 btn "Negate" @(335,161) [inv]
+e25 btn "Divide" @(335,193) [inv]
+e26 btn "Multiply" @(335,225) [inv]
+e27 btn "Subtract" @(335,257) [inv]
+e28 btn "Add" @(335,289) [inv]
+e29 btn "Memory subtract" @(374,129) [inv]
+e30 btn "Square root" @(374,161) [inv]
+e31 btn "Percentage" @(374,193) [inv]
+e32 btn "Reciprocal" @(374,225) [inv]
+e33 btn "Equals" @(374,273) [inv]
+e34 custom "" val="Calculator" @(304,17) [val]
+e35 menu "System" @(201,19)
+e36 btn "Minimize" @(286,16) [inv]
+e37 btn "Maximize" (disabled) @(333,16) [inv]
+e38 btn "Close" @(379,16) [inv]
+e39 menu "Application" @(296,40)
+
+
+--- speak: 
+[2m2026-12-31T01:09:33.657063Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Loaded native ONNX Runtime dynamically from C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\onnxruntime.dll
+[2m2026-12-31T01:09:33.674448Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Neural Silero VAD ready (C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\silero_vad.onnx)
+   597 ms  heard: Die.  (spoken until 512 ms, recognized in 84 ms)
+   852 ms  heard: Die Aufkunft  (spoken until 768 ms, recognized in 83 ms)
+  1118 ms  heard: Die auf Chrome.  (spoken until 1024 ms, recognized in 94 ms)
+  1354 ms  heard: Die auf Chrome.  (spoken until 1248 ms, recognized in 105 ms)
+  1628 ms  heard: Die auf Chrome. Such.  (spoken until 1504 ms, recognized in 124 ms)
+  1892 ms  heard: Die auf Chrome. Suche nach  (spoken until 1760 ms, recognized in 131 ms)
+  2159 ms  heard: Die auf Chrome. Suche nach Infos.  (spoken until 2016 ms, recognized in 142 ms)
+[2m2026-12-31T01:09:35.863314Z[0m [32m INFO[0m [2mopendive_agent::foresight[0m[2m:[0m Plan for 3 words began after 901 ms
+[2m2026-12-31T01:09:35.883880Z[0m [32m INFO[0m [2mopendive_agent::foresight[0m[2m:[0m Plan for 3 words complete after 922 ms (0 steps)
+  2423 ms  heard: Die auf Chrome. Suche nach Infos zu  (spoken until 2272 ms, recognized in 150 ms)
+  2700 ms  heard: Die auf Chrome. Suche nach Infos zum iPhone.  (spoken until 2528 ms, recognized in 171 ms)
+  3021 ms  heard: Die auf Chrome. Suche nach Infos zum Eiffelturm.  (spoken until 2816 ms, recognized in 204 ms)
+[2m2026-12-31T01:09:36.696292Z[0m [32m INFO[0m [2mopendive_agent::foresight[0m[2m:[0m Plan for 6 words began after 901 ms
+[2m2026-12-31T01:09:36.716745Z[0m [32m INFO[0m [2mopendive_agent::foresight[0m[2m:[0m Plan for 6 words complete after 921 ms (0 steps)
+  3347 ms  heard: Die auf Chrome, suche nach Infos zum Eiffelturm und  (spoken until 3136 ms, recognized in 210 ms)
+  3674 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne  (spoken until 3456 ms, recognized in 218 ms)
+  4060 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Pine.  (spoken until 3808 ms, recognized in 251 ms)
+  4427 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint.  (spoken until 4128 ms, recognized in 298 ms)
+  4798 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn.  (spoken until 4672 ms, recognized in 125 ms)
+[2m2026-12-31T01:09:38.615415Z[0m [32m INFO[0m [2mopendive_providers::claude_stream[0m[2m:[0m No started Claude is free, this takes longer
+  5062 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und...  (spoken until 4928 ms, recognized in 133 ms)
+  5342 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und mache.  (spoken until 5184 ms, recognized in 157 ms)
+  5597 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und mache ein  (spoken until 5440 ms, recognized in 157 ms)
+  5858 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und mache ein Steckbruch.  (spoken until 5696 ms, recognized in 161 ms)
+  6120 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und mache einen Steckbrief.  (spoken until 5952 ms, recognized in 168 ms)
+  6439 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und mache einen Steckbrief von ihm.  (spoken until 6208 ms, recognized in 230 ms)
+  6637 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und mache einen Steckbrief von ihm.  (spoken until 6464 ms, recognized in 172 ms)
+  7041 ms  complete: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und mache einen Steckbrief von ihm.
+Speech ended after 6225 ms
+  3683 ms  Local · open_app  {"app":"chrome"}
+  3728 ms  Opening chrome, while speaking  
+  4432 ms  Ahead · open_url  {"url":"https://www.google.com/search?q=Eiffelturm"}
+  4728 ms  Opened URL https://www.google.com/search?q=Eiffelturm, while speaking  
+  4729 ms  Ahead · open_app  {"app":"paint"}
+  4982 ms  Launched 'paint' via mspaint.exe, while speaking  
+  8260 ms  Tool: draw_strokes  {"strokes":[{"points":[[430,600],[480,430],[500,280],[520,430],[570,600]]},{"points":[[455,520],[545,520]]},{"points":[[480,430],[520,430]]}]}
+  9353 ms  Drawing 3 stroke(s) (1092ms)  
+Finished after 11715 ms: Der Steckbrief ist fertig.
+
+B
+cohere_v2@629: sched buffer CPU -> 17.2 MB
+cohere_v2@629: sched buffer CPU -> 19.1 MB
+cohere_v2@629: sched buffer CPU -> 21.3 MB
+cohere_v2@629: sched buffer CPU -> 23.5 MB
+cohere_v2@629: sched buffer CPU -> 25.9 MB
+cohere_v2@629: sched buffer CPU -> 28.1 MB
+cohere_v2@629: sched buffer CPU -> 3.5 MB
+cohere_v2@629: sched buffer CPU -> 5.3 MB
+cohere_v2@629: sched buffer CPU -> 7.1 MB
+cohere_v2@629: sched buffer CPU -> 8.8 MB
+cohere_v2@629: sched buffer CPU -> 10.4 MB
+cohere_v2@629: sched buffer CPU -> 12.2 MB
+cohere_v2@629: sched buffer CPU -> 14.0 MB
+cohere_v2@629: sched buffer CPU -> 15.7 MB
+
+--- speak: 
+[2m2026-12-31T01:09:51.098148Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Loaded native ONNX Runtime dynamically from C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\onnxruntime.dll
+[2m2026-12-31T01:09:51.120261Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Neural Silero VAD ready (C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\silero_vad.onnx)
+   601 ms  heard: Öffne  (spoken until 512 ms, recognized in 88 ms)
+   882 ms  heard: Öffne Wikipedia.  (spoken until 768 ms, recognized in 113 ms)
+  1161 ms  heard: Öffne Wikipedia.  (spoken until 1024 ms, recognized in 136 ms)
+  1420 ms  heard: Öffne Wikipedia und  (spoken until 1280 ms, recognized in 139 ms)
+  1689 ms  heard: Öffne Wikipedia und suche  (spoken until 1536 ms, recognized in 152 ms)
+  1943 ms  heard: Öffne Wikipedia und suche nach  (spoken until 1792 ms, recognized in 150 ms)
+  2225 ms  heard: Öffne Wikipedia und suche nach Berlin.  (spoken until 2048 ms, recognized in 176 ms)
+  2536 ms  heard: Öffne Wikipedia und suche nach Berlin.  (spoken until 2336 ms, recognized in 199 ms)
+  3189 ms  heard: Öffne Wikipedia und suche nach Berlin und dann öffne  (spoken until 2656 ms, recognized in 532 ms)
+  3878 ms  heard: Öffne Wikipedia und suche nach Berlin und dann öffne den Rechner.  (spoken until 3360 ms, recognized in 517 ms)
+  5088 ms  complete: Öffne Wikipedia und suche nach Berlin und dann öffne den Rechner.
+Speech ended after 3259 ms
+   888 ms  Local · open_url  {"url":"https://www.wikipedia.org/"}
+  1114 ms  Switched to Wikipedia, while speaking  
+  3193 ms  Local · open_url  {"url":"https://de.wikipedia.org/w/index.php?search=Berlin"}
+  3264 ms  Opening https://de.wikipedia.org/…, while speaking  
+  3881 ms  Local · open_app  {"app":"calculator"}
+  4049 ms  Opening calculator, while speaking  
+Finished after 5144 ms: Switched to Wikipedia (226 ms, while speaking)
+Opening https://de.wikipedia.org/… (71 ms, while speaking)
+Opening calculator (169 ms, while speaking)
+
+MB
+cohere_v2@629: sched buffer CPU -> 8.8 MB
+cohere_v2@629: sched buffer CPU -> 10.4 MB
+cohere_v2@629: sched buffer CPU -> 12.2 MB
+cohere_v2@629: sched buffer CPU -> 3.5 MB
+cohere_v2@629: sched buffer CPU -> 5.3 MB
+cohere_v2@629: sched buffer CPU -> 7.1 MB
+cohere_v2@629: sched buffer CPU -> 8.8 MB
+cohere_v2@629: sched buffer CPU -> 10.4 MB
+cohere_v2@629: sched buffer CPU -> 12.2 MB
+cohere_v2@629: sched buffer CPU -> 14.0 MB
+cohere_v2@629: sched buffer CPU -> 15.9 MB
+cohere_v2@629: sched buffer CPU -> 18.0 MB
+cohere_v2@629: sched buffer CPU -> 22.9 MB
+cohere_v2@629: sched buffer CPU -> 24.0 MB
+
+--- desktop_observe heard-web 527 ms error=False
+WIN: "Calculator" (win32calc.exe) [208,26..436,349]
+OPEN: ["Calculator (win32calc)", "Translate page from German? (msedge)", "Berlin – Wikipedia and 4 more… (msedge)", "Untitled - Paint (mspaint)", "Google Chrome", "Calculator (win32calc)", "Calculator (win32calc)", "Untitled - Notepad"]
+USER'S MOUSE: (512,384) over group "Berlin" (what "this" or "here" means)
+UI (42 nodes, 38 interactive, 469ms):
+[menu] e40 menu "View" (collapsed) @(235,66) [inv,exp]
+[menu] e41 menu "Edit" (collapsed) @(272,66) [inv,exp]
+[menu] e42 menu "Help" (collapsed) @(308,66) [inv,exp]
+e1 win "Calculator" @(322,187)
+e2 text "Running History" @(322,96)
+e3 text "Memory" @(234,121)
+e4 text "Result" val="0" *FOCUS* @(328,116) [val]
+e5 text "0" @(328,120)
+e6 btn "Memory clear" @(244,155) [inv]
+e7 btn "Backspace" @(244,187) [inv]
+e8 btn "7" @(244,219) [inv]
+e9 btn "4" @(244,251) [inv]
+e10 btn "1" @(244,283) [inv]
+e11 btn "0" @(263,315) [inv]
+e12 btn "Memory recall" @(283,155) [inv]
+e13 btn "Clear entry" @(283,187) [inv]
+e14 btn "8" @(283,219) [inv]
+e15 btn "5" @(283,251) [inv]
+e16 btn "2" @(283,283) [inv]
+e17 btn "Memory store" @(322,155) [inv]
+e18 btn "Clear" @(322,187) [inv]
+e19 btn "9" @(322,219) [inv]
+e20 btn "6" @(322,251) [inv]
+e21 btn "3" @(322,283) [inv]
+e22 btn "Decimal separator" @(322,315) [inv]
+e23 btn "Memory add" @(361,155) [inv]
+e24 btn "Negate" @(361,187) [inv]
+e25 btn "Divide" @(361,219) [inv]
+e26 btn "Multiply" @(361,251) [inv]
+e27 btn "Subtract" @(361,283) [inv]
+e28 btn "Add" @(361,315) [inv]
+e29 btn "Memory subtract" @(400,155) [inv]
+e30 btn "Square root" @(400,187) [inv]
+e31 btn "Percentage" @(400,219) [inv]
+e32 btn "Reciprocal" @(400,251) [inv]
+e33 btn "Equals" @(400,299) [inv]
+e34 custom "" val="Calculator" @(330,43) [val]
+e35 menu "System" @(227,45)
+e36 btn "Minimize" @(312,42) [inv]
+e37 btn "Maximize" (disabled) @(359,42) [inv]
+e38 btn "Close" @(405,42) [inv]
+e39 menu "Application" @(322,66)
+
+
+--- speak: 
+[2m2026-12-31T01:10:02.691131Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Loaded native ONNX Runtime dynamically from C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\onnxruntime.dll
+[2m2026-12-31T01:10:02.712352Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Neural Silero VAD ready (C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\silero_vad.onnx)
+   601 ms  heard: Öffnen  (spoken until 512 ms, recognized in 89 ms)
+   861 ms  heard: Öffne den  (spoken until 768 ms, recognized in 92 ms)
+  1138 ms  heard: Öffne den Rechner.  (spoken until 1024 ms, recognized in 113 ms)
+  1435 ms  heard: Öffne den Rechner  (spoken until 1280 ms, recognized in 154 ms)
+  1684 ms  heard: Öffne den Rechner und rechne  (spoken until 1536 ms, recognized in 148 ms)
+  1955 ms  heard: Öffne den Rechner und rechne  (spoken until 1792 ms, recognized in 162 ms)
+  2200 ms  heard: Öffne den Rechner und rechne 100.  (spoken until 2048 ms, recognized in 151 ms)
+  2456 ms  heard: Öffne den Rechner und rechne 100  (spoken until 2304 ms, recognized in 151 ms)
+  2757 ms  heard: Öffne den Rechner und rechne 108  (spoken until 2560 ms, recognized in 197 ms)
+  3091 ms  heard: Öffne den Rechner und rechne 108 und  (spoken until 2880 ms, recognized in 210 ms)
+  3426 ms  heard: Öffne den Rechner und rechne 128.  (spoken until 3200 ms, recognized in 225 ms)
+  3749 ms  heard: Öffne den Rechner und rechne 128 mal 6.  (spoken until 3552 ms, recognized in 197 ms)
+  4113 ms  heard: Öffne den Rechner und rechne 128 mal 6 und  (spoken until 3872 ms, recognized in 241 ms)
+  4517 ms  heard: Öffne den Rechner und rechne 128 mal 46.  (spoken until 4256 ms, recognized in 260 ms)
+  4846 ms  heard: Öffne den Rechner und rechne 128 mal 46.  (spoken until 4544 ms, recognized in 301 ms)
+  4849 ms  complete: Öffne den Rechner und rechne 128 mal 46.
+Speech ended after 4330 ms
+  1142 ms  Local · open_app  {"app":"calculator"}
+  1176 ms  Opening calculator, while speaking  
+  5038 ms  Local · type_text  {"press_enter":true,"text":"128*46"}
+  5062 ms  Typing "128*46"  
+Finished after 5066 ms: Opening calculator (34 ms, while speaking)
+Typing "128*46" (212 ms)
+
+
+cohere_v2@629: sched buffer CPU -> 5.3 MB
+cohere_v2@629: sched buffer CPU -> 7.1 MB
+cohere_v2@629: sched buffer CPU -> 8.8 MB
+cohere_v2@629: sched buffer CPU -> 10.4 MB
+cohere_v2@629: sched buffer CPU -> 12.2 MB
+cohere_v2@629: sched buffer CPU -> 14.0 MB
+cohere_v2@629: sched buffer CPU -> 15.7 MB
+cohere_v2@629: sched buffer CPU -> 17.5 MB
+cohere_v2@629: sched buffer CPU -> 19.7 MB
+cohere_v2@629: sched buffer CPU -> 21.8 MB
+cohere_v2@629: sched buffer CPU -> 24.1 MB
+cohere_v2@629: sched buffer CPU -> 26.3 MB
+cohere_v2@629: sched buffer CPU -> 28.9 MB
+cohere_v2@629: sched buffer CPU -> 30.9 MB
+
+--- desktop_observe heard-sum 111 ms error=False
+WIN: "Calculator" (win32calc.exe) [0,0..228,323]
+OPEN: ["Calculator (win32calc)", "Calculator (win32calc)", "Translate page from German? (msedge)", "Berlin – Wikipedia and 4 more… (msedge)", "Untitled - Paint (mspaint)", "Google Chrome", "Calculator (win32calc)", "Calculator (win32calc)"]
+USER'S MOUSE: (512,384) over group "Berlin" (what "this" or "here" means)
+UI (42 nodes, 38 interactive, 74ms):
+[menu] e40 menu "View" (collapsed) @(27,40) [inv,exp]
+[menu] e41 menu "Edit" (collapsed) @(64,40) [inv,exp]
+[menu] e42 menu "Help" (collapsed) @(100,40) [inv,exp]
+e1 win "Calculator" @(114,161)
+e2 text "Running History" @(114,70)
+e3 text "Memory" @(26,95)
+e4 text "Result" val="5888" *FOCUS* @(120,90) [val]
+e5 text "5888" @(120,94)
+e6 btn "Memory clear" @(36,129) [inv]
+e7 btn "Backspace" @(36,161) [inv]
+e8 btn "7" @(36,193) [inv]
+e9 btn "4" @(36,225) [inv]
+e10 btn "1" @(36,257) [inv]
+e11 btn "0" @(55,289) [inv]
+e12 btn "Memory recall" @(75,129) [inv]
+e13 btn "Clear entry" @(75,161) [inv]
+e14 btn "8" @(75,193) [inv]
+e15 btn "5" @(75,225) [inv]
+e16 btn "2" @(75,257) [inv]
+e17 btn "Memory store" @(114,129) [inv]
+e18 btn "Clear" @(114,161) [inv]
+e19 btn "9" @(114,193) [inv]
+e20 btn "6" @(114,225) [inv]
+e21 btn "3" @(114,257) [inv]
+e22 btn "Decimal separator" @(114,289) [inv]
+e23 btn "Memory add" @(153,129) [inv]
+e24 btn "Negate" @(153,161) [inv]
+e25 btn "Divide" @(153,193) [inv]
+e26 btn "Multiply" @(153,225) [inv]
+e27 btn "Subtract" @(153,257) [inv]
+e28 btn "Add" @(153,289) [inv]
+e29 btn "Memory subtract" @(192,129) [inv]
+e30 btn "Square root" @(192,161) [inv]
+e31 btn "Percentage" @(192,193) [inv]
+e32 btn "Reciprocal" @(192,225) [inv]
+e33 btn "Equals" @(192,273) [inv]
+e34 custom "" val="Calculator" @(122,17) [val]
+e35 menu "System" @(19,19)
+e36 btn "Minimize" @(104,16) [inv]
+e37 btn "Maximize" (disabled) @(151,16) [inv]
+e38 btn "Close" @(197,16) [inv]
+e39 menu "Application" @(114,40)
+
+
+--- speak: 
+[2m2026-12-31T01:10:14.218716Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Loaded native ONNX Runtime dynamically from C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\onnxruntime.dll
+[2m2026-12-31T01:10:14.239209Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Neural Silero VAD ready (C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\silero_vad.onnx)
+   606 ms  heard: Die.  (spoken until 512 ms, recognized in 94 ms)
+   860 ms  heard: Die Aufkunft  (spoken until 768 ms, recognized in 92 ms)
+  1119 ms  heard: Die auf Chrome.  (spoken until 1024 ms, recognized in 94 ms)
+  1358 ms  heard: Die auf Chrome.  (spoken until 1248 ms, recognized in 110 ms)
+  1896 ms  heard: Die auf Chrome. Suche nach  (spoken until 1760 ms, recognized in 135 ms)
+  2172 ms  heard: Die auf Chrome. Suche nach Infos.  (spoken until 2016 ms, recognized in 155 ms)
+[2m2026-12-31T01:10:16.381799Z[0m [32m INFO[0m [2mopendive_agent::foresight[0m[2m:[0m Plan for 3 words began after 919 ms
+[2m2026-12-31T01:10:16.402350Z[0m [32m INFO[0m [2mopendive_agent::foresight[0m[2m:[0m Plan for 3 words complete after 940 ms (0 steps)
+  2437 ms  heard: Gehe auf Chrome. Suche nach Infos zum  (spoken until 2272 ms, recognized in 164 ms)
+  2724 ms  heard: Gehe auf Chrome. Suche nach Infos zum iPhone.  (spoken until 2528 ms, recognized in 195 ms)
+  3061 ms  heard: Gehe auf Chrome. Suche nach Infos zum Eiffelturm.  (spoken until 2848 ms, recognized in 213 ms)
+  3383 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und  (spoken until 3168 ms, recognized in 215 ms)
+  3765 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne  (spoken until 3520 ms, recognized in 244 ms)
+  4178 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint.  (spoken until 3904 ms, recognized in 273 ms)
+  4924 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn.  (spoken until 4576 ms, recognized in 122 ms)
+  5142 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und...  (spoken until 4832 ms, recognized in 212 ms)
+  5329 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und mache.  (spoken until 5152 ms, recognized in 177 ms)
+[2m2026-12-31T01:10:19.555687Z[0m [32m INFO[0m [2mopendive_agent::foresight[0m[2m:[0m Plan for 8 words began after 1850 ms
+  5777 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und mache einen Steck.  (spoken until 5440 ms, recognized in 336 ms)
+  6148 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und mache einen Steckbrief von  (spoken until 5888 ms, recognized in 259 ms)
+  6552 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und mache einen Steckbrief von ihm.  (spoken until 6304 ms, recognized in 247 ms)
+  6553 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und mache einen Steckbrief von ihm.  (spoken until 6336 ms, recognized in 0 ms)
+  6944 ms  complete: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und mache einen Steckbrief von ihm.
+Speech ended after 6134 ms
+  2445 ms  Local · open_app  {"app":"chrome"}
+  2466 ms  Focused Google Chrome, while speaking  
+  4184 ms  Ahead · open_url  {"url":"https://www.google.com/search?q=Eiffelturm"}
+  4399 ms  Opened URL https://www.google.com/search?q=Eiffelturm, while speaking  
+  4400 ms  Ahead · open_app  {"app":"paint"}
+  4849 ms  Launched 'paint' via mspaint.exe, while speaking  
+  8371 ms  Tool: draw_strokes  {"strokes":[{"points":[[430,600],[480,430],[500,280],[520,430],[570,600]]},{"points":[[455,520],[545,520]]},{"points":[[480,430],[520,430]]}]}
+  9450 ms  Drawing 3 stroke(s) (1078ms)  
+Finished after 11789 ms: Der Steckbrief ist fertig.
+
+B
+cohere_v2@629: sched buffer CPU -> 13.7 MB
+cohere_v2@629: sched buffer CPU -> 15.5 MB
+cohere_v2@629: sched buffer CPU -> 17.2 MB
+cohere_v2@629: sched buffer CPU -> 19.4 MB
+cohere_v2@629: sched buffer CPU -> 21.6 MB
+cohere_v2@629: sched buffer CPU -> 24.0 MB
+cohere_v2@629: sched buffer CPU -> 26.6 MB
+cohere_v2@629: sched buffer CPU -> 27.7 MB
+cohere_v2@629: sched buffer CPU -> 3.5 MB
+cohere_v2@629: sched buffer CPU -> 5.3 MB
+cohere_v2@629: sched buffer CPU -> 7.5 MB
+cohere_v2@629: sched buffer CPU -> 9.4 MB
+cohere_v2@629: sched buffer CPU -> 12.5 MB
+cohere_v2@629: sched buffer CPU -> 15.3 MB
+
+--- speak: 
+[2m2026-12-31T01:10:32.097754Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Loaded native ONNX Runtime dynamically from C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\onnxruntime.dll
+[2m2026-12-31T01:10:32.121896Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Neural Silero VAD ready (C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\silero_vad.onnx)
+   611 ms  heard: Öffne  (spoken until 512 ms, recognized in 98 ms)
+   880 ms  heard: Öffne Wikipedia.  (spoken until 768 ms, recognized in 111 ms)
+  1165 ms  heard: Öffne Wikipedia.  (spoken until 1024 ms, recognized in 141 ms)
+  1428 ms  heard: Öffne Wikipedia und  (spoken until 1280 ms, recognized in 147 ms)
+  1704 ms  heard: Öffne Wikipedia und such  (spoken until 1536 ms, recognized in 167 ms)
+  1954 ms  heard: Öffne Wikipedia und suche nach  (spoken until 1792 ms, recognized in 161 ms)
+  2221 ms  heard: Öffne Wikipedia und suche nach Berlin  (spoken until 2048 ms, recognized in 172 ms)
+  2509 ms  heard: Öffne Wikipedia und suche nach Berlin und  (spoken until 2336 ms, recognized in 172 ms)
+  2840 ms  heard: Öffne Wikipedia und suche nach Berlin und dann öffne  (spoken until 2624 ms, recognized in 215 ms)
+  3258 ms  heard: Öffne Wikipedia und suche nach Berlin und dann öffne den Rest.  (spoken until 2976 ms, recognized in 281 ms)
+  3871 ms  heard: Öffne Wikipedia und suche nach Berlin und dann öffne den Rechner.  (spoken until 3424 ms, recognized in 445 ms)
+  3872 ms  heard: Öffne Wikipedia und suche nach Berlin und dann öffne den Rechner.  (spoken until 3456 ms, recognized in 0 ms)
+  3883 ms  complete: Öffne Wikipedia und suche nach Berlin und dann öffne den Rechner.
+Speech ended after 3224 ms
+   884 ms  Local · open_url  {"url":"https://www.wikipedia.org/"}
+  1118 ms  Switched to Wikipedia, while speaking  
+  2843 ms  Local · open_url  {"url":"https://de.wikipedia.org/w/index.php?search=Berlin"}
+  2891 ms  Opening https://de.wikipedia.org/…, while speaking  
+  3873 ms  Local · open_app  {"app":"calculator"}
+  3905 ms  Opening calculator, while speaking  
+Finished after 3942 ms: Switched to Wikipedia (233 ms, while speaking)
+Opening https://de.wikipedia.org/… (48 ms, while speaking)
+Opening calculator (32 ms, while speaking)
+
+MB
+cohere_v2@629: sched buffer CPU -> 8.8 MB
+cohere_v2@629: sched buffer CPU -> 10.4 MB
+cohere_v2@629: sched buffer CPU -> 12.2 MB
+cohere_v2@629: sched buffer CPU -> 3.5 MB
+cohere_v2@629: sched buffer CPU -> 5.3 MB
+cohere_v2@629: sched buffer CPU -> 7.1 MB
+cohere_v2@629: sched buffer CPU -> 8.8 MB
+cohere_v2@629: sched buffer CPU -> 10.4 MB
+cohere_v2@629: sched buffer CPU -> 12.2 MB
+cohere_v2@629: sched buffer CPU -> 14.0 MB
+cohere_v2@629: sched buffer CPU -> 15.9 MB
+cohere_v2@629: sched buffer CPU -> 17.9 MB
+cohere_v2@629: sched buffer CPU -> 20.2 MB
+cohere_v2@629: sched buffer CPU -> 23.3 MB
+
+--- desktop_observe heard-web 622 ms error=False
+WIN: "Berlin – Wikipedia and 6 more pages - Profile 1 - Microsoft​ Edge" (msedge.exe) [10,10..1014,710]
+OPEN: ["Translate page from German? (msedge)", "Berlin – Wikipedia and 6 more… (msedge)", "Untitled - Paint (mspaint)", "Google Chrome", "Calculator (win32calc)", "Calculator (win32calc)", "Untitled - Paint (mspaint)", "Calculator (win32calc)"]
+TABS: ["Wikipedia", "Berlin – Wikipedia", "Berlin – Wikipedia", "Eiffelturm - Google Search", "Berlin – Wikipedia", "Google Search", "*ACTIVE* Berlin – Wikipedia"]
+USER'S MOUSE: (512,384) over group "Berlin" (what "this" or "here" means)
+UI (78 nodes, 63 interactive, 580ms):
+e1 win "Berlin – Wikipedia and 6 more pages - Profile 1 - Microsoft​ Ed…" @(512,360)
+e2 pane "Berlin – Wikipedia - Microsoft Edge" @(512,356)
+e3 btn "Minimize" @(891,30) [inv]
+e4 btn "Maximize" @(937,30) [inv]
+e5 btn "Close" @(983,30) [inv]
+e6 toolbar "App bar" @(512,70)
+e7 btn "Back" @(38,70) [inv]
+e8 btn "Refresh" @(74,70) [inv]
+e9 btn "View site information" (collapsed) @(110,70) [exp]
+e10 edit "Address and search bar" val="https://de.wikipedia.org/wiki/Berlin" (collapsed) @(426,70) [val,exp]
+e11 btn "Translate" (collapsed) @(747,70) [exp]
+e12 btn "Enter Reading mode (F9)" @(775,70) [inv]
+e13 btn "Add this page to favorites (Ctrl+D)" (collapsed) @(803,70) [exp]
+e14 btn "Favorites" @(839,70) [exp]
+e15 btn "Profile 1 Profile, Please sign in" (collapsed) @(875,70) [exp]
+e16 btn "Settings and more (Alt+F)" @(911,70) [exp]
+e17 btn "Chat" @(966,70) [exp]
+e18 text "For quick access, place your favorites here on the favorites bar." @(408,90)
+e19 link "Manage favorites now" @(666,90) [inv,val]
+e20 doc "Berlin – Wikipedia" val="https://de.wikipedia.org/wiki/Berlin" *FOCUS* @(512,394) [val,scr]
+e21 group "Website" @(56,123)
+e22 btn "Hauptmenü" (collapsed) @(56,123) [exp]
+e23 link "Wikipedia" val="https://de.wikipedia.org/wiki/Wikipedia:Hauptseite" @(176,123) [inv,val]
+e24 img "Wikipedia" @(206,114)
+e25 link "Suche" val="https://de.wikipedia.org/wiki/Spezial:Suche" @(595,123) [inv,val]
+e26 group "Meine Werkzeuge" @(790,123)
+e27 item "Jetzt spenden" @(669,123)
+e28 link "Jetzt spenden" val="https://donate.wikimedia.org/?wmf_source=donate&wmf_medium=side…" @(669,123) [inv,val]
+e29 item "Benutzerkonto erstellen" @(802,123)
+e30 link "Benutzerkonto erstellen" val="https://de.wikipedia.org/w/index.php?title=Spezial:Benutzerkont…" @(802,123) [inv,val]
+e31 item "Anmelden" @(923,123)
+e32 link "Anmelden" val="https://de.wikipedia.org/w/index.php?title=Spezial:Anmelden&ret…" @(923,123) [inv,val]
+e33 group "Inhaltsverzeichnis" @(66,202)
+e34 btn "Inhaltsverzeichnis umschalten" (collapsed) @(56,202) [exp]
+e35 text "Berlin" @(425,202)
+e36 btn "269 weitere Sprachen" (collapsed) @(869,202) [exp]
+e37 group "Namensräume" @(107,240)
+e38 item "Artikel" @(65,240)
+e39 link "Artikel" val="https://de.wikipedia.org/wiki/Berlin" @(65,240) [inv,val]
+e40 item "Diskussion" @(134,240)
+e41 link "Diskussion" val="https://de.wikipedia.org/wiki/Diskussion:Berlin" @(134,240) [inv,val]
+e42 group "Ansichten" @(715,240)
+e43 item "Lesen" @(518,240)
+e44 link "Lesen" val="https://de.wikipedia.org/wiki/Berlin" @(518,240) [inv,val]
+e45 item "Bearbeiten" @(587,240)
+e46 link "Bearbeiten" val="https://de.wikipedia.org/w/index.php?title=Berlin&veaction=edit" @(587,240) [inv,val]
+e47 item "Quelltext bearbeiten" @(700,240)
+e48 link "Quelltext bearbeiten" val="https://de.wikipedia.org/w/index.php?title=Berlin&action=edit" @(700,240) [inv,val]
+e49 item "Versionsgeschichte" @(838,240)
+e50 link "Versionsgeschichte" val="https://de.wikipedia.org/w/index.php?title=Berlin&action=history" @(838,240) [inv,val]
+e51 item "Speichern" @(923,240)
+e52 link "Speichern" val="https://de.wikipedia.org/wiki/Berlin#" @(923,240) [inv,val]
+e53 group "Seitenwerkzeuge" @(955,240)
+e54 btn "Werkzeuge" (collapsed) @(955,240) [exp]
+e55 group "Berlin" @(504,32315)
+e56 link "Verlinkung mit einem vorgelesenen Text des Seiteninhalts als Audio-Datei." val="https://de.wikipedia.org/wiki/Berlin#Vorlage_Gesprochene_Versio…" @(932,276) [inv,val]
+e57 img "Verlinkung mit einem vorgelesenen Text des Seiteninhalts als Au…" @(932,277)
+e58 link "Dies ist ein als lesenswert ausgezeichneter Artikel." val="https://de.wikipedia.org/wiki/Berlin#Vorlage_Lesenswert" @(955,276) [inv,val]
+e59 link "Berlin (Begriffsklärung)" val="https://de.wikipedia.org/wiki/Berlin_(Begriffskl%C3%A4rung)" @(775,322) [inv,val]
+e60 link "Die Landesflagge von Berlin besteht aus zwei äußeren roten Querstreifen und einem breiteren weißen Querstreifen im Inne…" val="https://de.wikipedia.org/wiki/Datei:Flag_of_Berlin.svg" @(673,463) [inv,val]
+e61 doc "Karte" @(860,553)
+e62 link "Berlin" val="https://de.wikipedia.org/wiki/Berlin" @(919,507) [inv,val]
+e63 link "Bremen" val="https://de.wikipedia.org/wiki/Freie_Hansestadt_Bremen" @(826,488) [inv,val]
+e64 link "Bremen" val="https://de.wikipedia.org/wiki/Freie_Hansestadt_Bremen" @(823,474) [inv,val]
+e65 link "Hamburg" val="https://de.wikipedia.org/wiki/Hamburg" @(852,474) [inv,val]
+e66 link "Niedersachsen" val="https://de.wikipedia.org/wiki/Niedersachsen" @(833,506) [inv,val]
+e67 link "Bayern" val="https://de.wikipedia.org/wiki/Bayern" @(882,625) [inv,val]
+e68 link "Saarland" val="https://de.wikipedia.org/wiki/Saarland" @(784,610) [inv,val]
+e69 link "Schleswig-Holstein" val="https://de.wikipedia.org/wiki/Schleswig-Holstein" @(845,452) [inv,val]
+e70 link "Brandenburg" val="https://de.wikipedia.org/wiki/Brandenburg" @(914,508) [inv,val]
+e71 link "Sachsen" val="https://de.wikipedia.org/wiki/Sachsen" @(923,560) [inv,val]
+e72 link "Thüringen" val="https://de.wikipedia.org/wiki/Th%C3%BCringen" @(877,560) [inv,val]
+e73 link "Sachsen-Anhalt" val="https://de.wikipedia.org/wiki/Sachsen-Anhalt" @(890,526) [inv,val]
+e74 link "Mecklenburg-Vorpommern" val="https://de.wikipedia.org/wiki/Mecklenburg-Vorpommern" @(902,460) [inv,val]
+e75 link "Baden-Württemberg" val="https://de.wikipedia.org/wiki/Baden-W%C3%BCrttemberg" @(827,636) [inv,val]
+e76 btn "Search tabs" (collapsed) @(38,28) [exp]
+e77 btn "New Tab" @(810,30) [inv]
+e78 combo "Translate to" val="English" (collapsed) @(598,173) [val,exp]
+
+
+--- speak: 
+[2m2026-12-31T01:10:42.659098Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Loaded native ONNX Runtime dynamically from C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\onnxruntime.dll
+[2m2026-12-31T01:10:42.681672Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Neural Silero VAD ready (C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\silero_vad.onnx)
+   607 ms  heard: Öffnen.  (spoken until 512 ms, recognized in 94 ms)
+   856 ms  heard: Öffne den  (spoken until 768 ms, recognized in 88 ms)
+  1128 ms  heard: Öffne den Rechner.  (spoken until 1024 ms, recognized in 104 ms)
+  1430 ms  heard: Öffne den Rechner.  (spoken until 1280 ms, recognized in 149 ms)
+  1684 ms  heard: Öffne den Rechner und rechne  (spoken until 1536 ms, recognized in 148 ms)
+  1953 ms  heard: Öffne den Rechner und rechne  (spoken until 1792 ms, recognized in 161 ms)
+  2210 ms  heard: Öffne den Rechner und rechne ein  (spoken until 2048 ms, recognized in 162 ms)
+  2474 ms  heard: Öffne den Rechner und rechne 100  (spoken until 2304 ms, recognized in 169 ms)
+  2780 ms  heard: Öffne den Rechner und rechne 180  (spoken until 2560 ms, recognized in 220 ms)
+  3147 ms  heard: Öffne den Rechner und rechne 108 und  (spoken until 2912 ms, recognized in 233 ms)
+  3474 ms  heard: Öffne den Rechner und rechne 128.  (spoken until 3264 ms, recognized in 210 ms)
+  3813 ms  heard: Öffne den Rechner und rechne 128 mal 6.  (spoken until 3584 ms, recognized in 229 ms)
+  4215 ms  heard: Öffne den Rechner und rechne 128 mal 6  (spoken until 3936 ms, recognized in 278 ms)
+  4646 ms  heard: Öffne den Rechner und rechne 128 mal 46.  (spoken until 4384 ms, recognized in 261 ms)
+  4966 ms  heard: Öffne den Rechner und rechne 128 mal 46.  (spoken until 4704 ms, recognized in 261 ms)
+  4994 ms  complete: Öffne den Rechner und rechne 128 mal 46.
+Speech ended after 4497 ms
+  1132 ms  Local · open_app  {"app":"calculator"}
+  1165 ms  Opening calculator, while speaking  
+  5161 ms  Local · type_text  {"press_enter":true,"text":"128*46"}
+  5186 ms  Typing "128*46"  
+Finished after 5189 ms: Opening calculator (34 ms, while speaking)
+Typing "128*46" (191 ms)
+
+
+cohere_v2@629: sched buffer CPU -> 5.3 MB
+cohere_v2@629: sched buffer CPU -> 7.1 MB
+cohere_v2@629: sched buffer CPU -> 8.8 MB
+cohere_v2@629: sched buffer CPU -> 10.4 MB
+cohere_v2@629: sched buffer CPU -> 12.2 MB
+cohere_v2@629: sched buffer CPU -> 14.0 MB
+cohere_v2@629: sched buffer CPU -> 15.7 MB
+cohere_v2@629: sched buffer CPU -> 17.5 MB
+cohere_v2@629: sched buffer CPU -> 19.8 MB
+cohere_v2@629: sched buffer CPU -> 22.2 MB
+cohere_v2@629: sched buffer CPU -> 24.4 MB
+cohere_v2@629: sched buffer CPU -> 26.7 MB
+cohere_v2@629: sched buffer CPU -> 29.8 MB
+cohere_v2@629: sched buffer CPU -> 32.0 MB
+
+--- desktop_observe heard-sum 118 ms error=False
+WIN: "Calculator" (win32calc.exe) [52,52..280,375]
+OPEN: ["Calculator (win32calc)", "Calculator (win32calc)", "Translate page from German? (msedge)", "Berlin – Wikipedia and 6 more… (msedge)", "Untitled - Paint (mspaint)", "Google Chrome", "Calculator (win32calc)", "Calculator (win32calc)"]
+USER'S MOUSE: (512,384) over group "Berlin" (what "this" or "here" means)
+UI (42 nodes, 38 interactive, 81ms):
+[menu] e40 menu "View" (collapsed) @(79,92) [inv,exp]
+[menu] e41 menu "Edit" (collapsed) @(116,92) [inv,exp]
+[menu] e42 menu "Help" (collapsed) @(152,92) [inv,exp]
+e1 win "Calculator" @(166,213)
+e2 text "Running History" @(166,122)
+e3 text "Memory" @(78,147)
+e4 text "Result" val="5888" *FOCUS* @(172,142) [val]
+e5 text "5888" @(172,146)
+e6 btn "Memory clear" @(88,181) [inv]
+e7 btn "Backspace" @(88,213) [inv]
+e8 btn "7" @(88,245) [inv]
+e9 btn "4" @(88,277) [inv]
+e10 btn "1" @(88,309) [inv]
+e11 btn "0" @(107,341) [inv]
+e12 btn "Memory recall" @(127,181) [inv]
+e13 btn "Clear entry" @(127,213) [inv]
+e14 btn "8" @(127,245) [inv]
+e15 btn "5" @(127,277) [inv]
+e16 btn "2" @(127,309) [inv]
+e17 btn "Memory store" @(166,181) [inv]
+e18 btn "Clear" @(166,213) [inv]
+e19 btn "9" @(166,245) [inv]
+e20 btn "6" @(166,277) [inv]
+e21 btn "3" @(166,309) [inv]
+e22 btn "Decimal separator" @(166,341) [inv]
+e23 btn "Memory add" @(205,181) [inv]
+e24 btn "Negate" @(205,213) [inv]
+e25 btn "Divide" @(205,245) [inv]
+e26 btn "Multiply" @(205,277) [inv]
+e27 btn "Subtract" @(205,309) [inv]
+e28 btn "Add" @(205,341) [inv]
+e29 btn "Memory subtract" @(244,181) [inv]
+e30 btn "Square root" @(244,213) [inv]
+e31 btn "Percentage" @(244,245) [inv]
+e32 btn "Reciprocal" @(244,277) [inv]
+e33 btn "Equals" @(244,325) [inv]
+e34 custom "" val="Calculator" @(174,69) [val]
+e35 menu "System" @(71,71)
+e36 btn "Minimize" @(156,68) [inv]
+e37 btn "Maximize" (disabled) @(203,68) [inv]
+e38 btn "Close" @(249,68) [inv]
+e39 menu "Application" @(166,92)
+
+
+--- speak: 
+[2m2026-12-31T01:10:54.432074Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Loaded native ONNX Runtime dynamically from C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\onnxruntime.dll
+[2m2026-12-31T01:10:54.455623Z[0m [32m INFO[0m [2mopendive_voice::silero[0m[2m:[0m Neural Silero VAD ready (C:\Users\runneradmin\AppData\Local\OpenDive\voice-0.6\silero_vad.onnx)
+   606 ms  heard: Die.  (spoken until 512 ms, recognized in 93 ms)
+   866 ms  heard: Die Aufgabe  (spoken until 768 ms, recognized in 97 ms)
+  1132 ms  heard: Die Aufkürzung  (spoken until 1024 ms, recognized in 107 ms)
+  1417 ms  heard: Die Aufkühlung.  (spoken until 1280 ms, recognized in 136 ms)
+  1418 ms  heard: Die Aufkühlung.  (spoken until 1312 ms, recognized in 0 ms)
+  1665 ms  heard: Die Aufkurren.  (spoken until 1536 ms, recognized in 129 ms)
+  1933 ms  heard: Geh auf Chrome. Suche nach  (spoken until 1792 ms, recognized in 140 ms)
+  2212 ms  heard: Die auf Chrome Suche nach Infos  (spoken until 2048 ms, recognized in 163 ms)
+  2476 ms  heard: Gehe auf Chrome. Suche nach Infos zum  (spoken until 2304 ms, recognized in 171 ms)
+  2796 ms  heard: Gehe auf Chrome. Suche nach Infos zum Eiffel.  (spoken until 2592 ms, recognized in 203 ms)
+  3111 ms  heard: Gehe auf Chrome. Suche nach Infos zum Eiffelturm.  (spoken until 2912 ms, recognized in 198 ms)
+  3461 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und  (spoken until 3232 ms, recognized in 228 ms)
+  3835 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne  (spoken until 3584 ms, recognized in 250 ms)
+  4240 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint.  (spoken until 3968 ms, recognized in 271 ms)
+  4870 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn.  (spoken until 4640 ms, recognized in 137 ms)
+[2m2026-12-31T01:10:59.281739Z[0m [32m INFO[0m [2mopendive_agent::foresight[0m[2m:[0m Plan for 8 words began after 1296 ms
+[2m2026-12-31T01:10:59.284985Z[0m [32m INFO[0m [2mopendive_agent::foresight[0m[2m:[0m Plan for 8 words complete after 1299 ms (1 steps)
+  5089 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und...  (spoken until 4896 ms, recognized in 192 ms)
+  5388 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und mache.  (spoken until 5216 ms, recognized in 171 ms)
+  5728 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und mach einen Steck.  (spoken until 5504 ms, recognized in 223 ms)
+  6060 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und mache einen Steckbrief.  (spoken until 5856 ms, recognized in 203 ms)
+  6398 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und mache einen Steckbrief von ihm.  (spoken until 6176 ms, recognized in 221 ms)
+  6662 ms  heard: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und mache einen Steckbrief von ihm.  (spoken until 6432 ms, recognized in 229 ms)
+  7008 ms  complete: Gehe auf Chrome, suche nach Infos zum Eiffelturm und öffne Paint. Male ihn und mache einen Steckbrief von ihm.
+Speech ended after 6202 ms
+  1937 ms  Local · open_app  {"app":"chrome"}
+  1952 ms  Focused Google Chrome, while speaking  
+  4245 ms  Ahead · open_url  {"url":"https://www.google.com/search?q=Eiffelturm"}
+  4467 ms  Opened URL https://www.google.com/search?q=Eiffelturm, while speaking  
+  4468 ms  Ahead · open_app  {"app":"paint"}
+  4877 ms  Launched 'paint' via mspaint.exe, while speaking  
+  8299 ms  Tool: draw_strokes  {"strokes":[{"points":[[430,600],[480,430],[500,280],[520,430],[570,600]]},{"points":[[455,520],[545,520]]},{"points":[[480,430],[520,430]]}]}
+  9373 ms  Drawing 3 stroke(s) (1073ms)  
+Finished after 11726 ms: Der Steckbrief ist fertig.
+
+B
+cohere_v2@629: sched buffer CPU -> 15.7 MB
+cohere_v2@629: sched buffer CPU -> 17.6 MB
+cohere_v2@629: sched buffer CPU -> 19.8 MB
+cohere_v2@629: sched buffer CPU -> 22.0 MB
+cohere_v2@629: sched buffer CPU -> 24.4 MB
+cohere_v2@629: sched buffer CPU -> 27.0 MB
+cohere_v2@629: sched buffer CPU -> 28.1 MB
+cohere_v2@629: sched buffer CPU -> 3.5 MB
+cohere_v2@629: sched buffer CPU -> 5.3 MB
+cohere_v2@629: sched buffer CPU -> 7.5 MB
+cohere_v2@629: sched buffer CPU -> 9.4 MB
+cohere_v2@629: sched buffer CPU -> 11.8 MB
+cohere_v2@629: sched buffer CPU -> 14.0 MB
+cohere_v2@629: sched buffer CPU -> 15.7 MB
+
+
+==== RESULTS
+logo: PASS (11.8 s)
+heard_web: PASS (10.2 s)
+heard_sum: PASS (11.5 s)
+heard_loose: PASS (17.3 s)
+heard_web: PASS (11.4 s)
+heard_sum: PASS (11.6 s)
+heard_loose: PASS (17.7 s)
+heard_web: PASS (10.6 s)
+heard_sum: PASS (11.8 s)
+heard_loose: PASS (17.8 s)
