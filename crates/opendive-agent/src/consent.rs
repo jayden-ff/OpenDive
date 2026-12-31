@@ -235,7 +235,7 @@ fn node_risk(node: &UiNode, allow_unlabeled: bool) -> Option<String> {
 }
 
 /// Asks for a label that sends, buys or deletes, and for a button that has no label at all.
-fn risk(role: &str, labels: &[&str], allow_unlabeled: bool) -> Option<String> {
+pub(crate) fn risk(role: &str, labels: &[&str], allow_unlabeled: bool) -> Option<String> {
     if let Some(label) = labels.iter().find(|l| is_consequential_label(l)) {
         return Some(label.trim().to_string());
     }

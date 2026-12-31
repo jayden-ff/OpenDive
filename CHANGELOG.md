@@ -15,6 +15,7 @@
 
 ### Faster and steadier
 - The window in front is read from your first word on, so a task no longer begins with waiting for the screen.
+- Windows no longer saves power on OpenDive while its window is hidden, which could slow down speech recognition.
 - `opendive tasks` works through 30 everyday requests and shows which ones were done and how long they took.
 
 ### For every model, not only Claude

@@ -500,8 +500,18 @@ impl TranscribeEngine {
         // although it needs them only for a moment.
         #[cfg(windows)]
         unsafe {
-            use windows::Win32::System::Threading::{ABOVE_NORMAL_PRIORITY_CLASS, GetCurrentProcess, SetPriorityClass};
+            use windows::Win32::System::Threading::{
+                ABOVE_NORMAL_PRIORITY_CLASS, GetCurrentProcess, PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+                PROCESS_POWER_THROTTLING_STATE, ProcessPowerThrottling, SetPriorityClass, SetProcessInformation,
+            };
             let _ = SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
+            // OpenDive's window is mostly hidden, and Windows 11 may run such programs slowly on the small cores.
+            let full_speed = PROCESS_POWER_THROTTLING_STATE {
+                Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION, ControlMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED, StateMask: 0,
+            };
+            if let Err(e) = SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, (&raw const full_speed).cast(), size_of_val(&full_speed) as u32) {
+                tracing::debug!("Windows may slow down recognition: {e}");
+            }
         }
         engine.cohere_vietnamese = cfg.cohere_vietnamese;
         engine.romanian_speech = cfg.romanian_speech;

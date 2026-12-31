@@ -68,7 +68,7 @@ fn portable(did: &Did, goal: &str) -> Option<Step> {
         "scroll" if text("id").is_none() && args["x"].is_null() => step("scroll", args.clone()),
         "hotkey" => {
             let keys = crate::executor::extract_hotkey_string(args).to_lowercase().replace(' ', "");
-            let harmless = matches!(keys.as_str(), "enter" | "escape" | "tab" | "home" | "end" | "pagedown" | "pageup" | "space" | "f" | "k" | "f11" | "ctrl+t" | "ctrl+l" | "ctrl+f" | "ctrl+tab" | "ctrl+n");
+            let harmless = matches!(keys.as_str(), "escape" | "tab" | "home" | "end" | "pagedown" | "pageup" | "f" | "k" | "f11" | "ctrl+t" | "ctrl+l" | "ctrl+f" | "ctrl+tab" | "ctrl+n");
             (harmless && args["x"].is_null()).then(|| step("hotkey", json!({"keys": keys})))?
         }
         "click" | "select" | "toggle" | "expand" => {
@@ -76,7 +76,8 @@ fn portable(did: &Did, goal: &str) -> Option<Step> {
             let name = did.name.as_deref().map(str::trim).filter(|n| (2..=60).contains(&n.chars().count()))?;
             // The model may click by name before the window was read.
             let role = did.control.as_ref().map_or("btn", |(role, _)| role.as_str());
-            (args["double"] != true && args["right"] != true && !name.chars().all(|c| c.is_ascii_digit())
+            // What sends, buys or deletes is decided anew each time.
+            (crate::consent::risk(role, &[name], false).is_none() && args["double"] != true && args["right"] != true && !name.chars().all(|c| c.is_ascii_digit())
                 && matches!(role, "btn" | "link" | "tab" | "menu" | "item" | "chk" | "rad" | "radio" | "edit" | "combo")).then(|| {
                 let mut kept = json!({"name": name});
                 if args["expect_checked"].is_boolean() { kept["expect_checked"] = args["expect_checked"].clone(); }
@@ -90,7 +91,13 @@ fn portable(did: &Did, goal: &str) -> Option<Step> {
             if typed_words.is_empty() || !format!(" {said} ").contains(&format!(" {typed_words} ")) { return None; }
             let mut kept = json!({"text": typed});
             if let Some(name) = did.name.as_deref().map(str::trim).filter(|n| !n.is_empty() && n.chars().count() <= 60) { kept["name"] = json!(name); }
-            for key in ["press_enter", "clear"] { if args[key] == true { kept[key] = json!(true); } }
+            if args["clear"] == true { kept["clear"] = json!(true); }
+            if args["press_enter"] == true || typed.contains('\n') {
+                // Enter in a search field searches. Elsewhere it may send a message.
+                let field = did.name.as_deref().map(fold)?;
+                if !["such", "search", "adress", "address", "url"].iter().any(|w| field.contains(w)) { return None; }
+                kept["press_enter"] = json!(true);
+            }
             step("type_text", kept)
         }
         _ => None,
@@ -241,10 +248,12 @@ mod tests {
         assert!(habits.learn(goal, &[editor(), did("type_text", json!({"text": "Hallo Welt", "id": "e3"}), Some(("doc", "Text editor")))]));
         for step in [
             did("type_text", json!({"text": "Etwas Eigenes"}), None), did("click", json!({"x": 10, "y": 20}), None), did("click", json!({"id": "e9"}), Some(("btn", "7"))),
-            did("hotkey", json!({"keys": "ctrl+w"}), None), did("whiteboard", json!({"cards": []}), None), did("drag", json!({}), None),
+            did("hotkey", json!({"keys": "ctrl+w"}), None), did("hotkey", json!({"keys": "enter"}), None), did("click", json!({"id": "e9"}), Some(("btn", "Senden"))),
+            did("type_text", json!({"text": "Hallo Welt", "press_enter": true}), Some(("edit", "Nachricht an Tom"))), did("whiteboard", json!({"cards": []}), None), did("drag", json!({}), None),
         ] {
             assert!(!habits.learn(goal, &[editor(), step.clone()]), "{} {}", step.tool, step.args);
         }
+        assert!(habits.learn(goal, &[editor(), did("type_text", json!({"text": "Hallo Welt", "press_enter": true}), Some(("edit", "Suche")))]));
         assert!(!habits.learn(goal, &zetamac()[1..]), "nothing opens the page");
         assert!(!habits.learn(goal, &vec![editor(); 9]));
     }
