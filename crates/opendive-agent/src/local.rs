@@ -100,45 +100,8 @@ pub fn launch_with_catalog(goal: &str, apps: Option<&AppCatalog>) -> Option<(&'s
 
 fn known_site_url(name: &str) -> Option<&'static str> {
     match name {
-        "youtube" | "you tube" | "yt" => Some("https://www.youtube.com/"),
-        "google docs" | "docs" | "google doc" => Some("https://docs.google.com/"),
-        "google sheets" | "sheets" => Some("https://sheets.google.com/"),
-        "google slides" | "slides" => Some("https://slides.google.com/"),
-        "gmail" | "google mail" => Some("https://mail.google.com/"),
-        "whatsapp" | "whats app" => Some("https://web.whatsapp.com/"),
-        "x" | "twitter" => Some("https://x.com/"),
-        "chatgpt" | "chat gpt" => Some("https://chatgpt.com/"),
-        "claude" => Some("https://claude.ai/"),
-        "gemini" => Some("https://gemini.google.com/"),
-        "github" | "git hub" => Some("https://github.com/"),
-        "google" => Some("https://www.google.com/"),
-        "excalidraw" | "xcalidraw" | "excalibur" | "xcalid" | "excalid" | "xkly draw" | "x carry draw" | "x-carry draw"
-        | "excaliber draw" | "excalibur draw" => Some("https://excalidraw.com/"),
-        "geogebra" | "geo gebra" => Some("https://www.geogebra.org/calculator"),
-        "desmos" => Some("https://www.desmos.com/calculator"),
-        "zetamac" | "zeta mac" => Some("https://arithmetic.zetamac.com/"),
-        "figma" => Some("https://www.figma.com/"),
-        "krea" | "krea ai" => Some("https://www.krea.ai/"),
-        "reddit" => Some("https://www.reddit.com/"),
-        "linkedin" | "linked in" => Some("https://www.linkedin.com/"),
-        "notion" => Some("https://www.notion.so/"),
-        "vercel" => Some("https://vercel.com/"),
-        "perplexity" => Some("https://www.perplexity.ai/"),
-        "netflix" => Some("https://www.netflix.com/"),
-        "twitch" => Some("https://www.twitch.tv/"),
-        "instagram" => Some("https://www.instagram.com/"),
-        "amazon" => Some("https://www.amazon.com/"),
-        "wikipedia" => Some("https://www.wikipedia.org/"),
-        "google drive" | "drive" => Some("https://drive.google.com/"),
-        "google calendar" | "calendar" => Some("https://calendar.google.com/"),
-        "google maps" | "maps" => Some("https://maps.google.com/"),
-        "chess" | "chess.com" | "chess dot com" => Some("https://www.chess.com/"),
-        "tic tac toe" | "tic-tac-toe" | "tictactoe" => {
-            Some("https://www.google.com/search?q=tic+tac+toe")
-        }
-        "krillion" | "krillian" | "krilion" | "krilian" | "grillian" | "guralian" | "crillion"
-        | "krillion game" => Some("https://krillion.io/"),
-        _ => None,
+        "docs" => Some("https://docs.google.com/"),
+        _ => opendive_core::names::page(name).map(|(_, url)| url),
     }
 }
 
@@ -364,7 +327,7 @@ pub fn launch_with_catalog_state(
     // Finalized bare well-known site/app utterance (e.g. user says "LinkedIn." or "Excalidraw."
     // as a quick follow-up correction) — execute locally in <50ms instead of a 10s LLM turn!
     if is_final && cmd.split_whitespace().count() <= 2 {
-        if let Some(url) = known_site_url(&cmd).filter(|_| cmd != "x" && cmd != "google") {
+        if let Some(url) = known_site_url(&cmd).filter(|_| opendive_core::names::speaks_for_itself(&cmd)) {
             return Some(("switch_tab", json!({"target": cmd, "fallback_url": url})));
         }
         if let Some(app) = known_desktop_app(&cmd) {
@@ -397,6 +360,17 @@ pub fn launch_with_catalog_state(
     .iter()
     .find_map(|sfx| name.strip_suffix(sfx).map(|s| (s.trim(), sfx.contains("browser"))))
     .unwrap_or((name, false));
+    if let Some(url) = known_site_url(name).filter(|_| !matches!(name, "youtube" | "you tube" | "docs" | "google docs" | "google doc" | "sheets" | "google sheets" | "slides" | "google slides")) {
+        // An "x" is often the beginning of "xcalidraw", and "Google" of "Google Kalender".
+        if !is_final && (name == "x" || opendive_core::names::may_grow(name)) { return None; }
+        // Who has installed the program wants the program.
+        let app = apps.filter(|_| !explicit_browser && !matches!(name, "google" | "gmail" | "chess" | "maps" | "calendar"))
+            .and_then(|c| c.search(Some(name), 1).into_iter().next()).filter(|best| best.name.eq_ignore_ascii_case(name));
+        return Some(match app {
+            Some(app) => ("open_app", json!({"app": app.name})),
+            None => ("open_url", json!({"url": url})),
+        });
+    }
     match name {
         "youtube" | "you tube" => Some(("open_url", json!({"url":"https://www.youtube.com/"}))),
         "google docs" | "docs" | "google doc" | "a google doc" if is_go_to => {
@@ -412,47 +386,10 @@ pub fn launch_with_catalog_state(
         "google slides" | "slides" | "new slide" | "a new slide" => {
             Some(("open_url", json!({"url":"https://slides.new"})))
         }
-        "gmail" | "google mail" => Some(("open_url", json!({"url":"https://mail.google.com/"}))),
-        "whatsapp" | "whats app" => Some(("open_url", json!({"url":"https://web.whatsapp.com/"}))),
-        // Single-letter "x" on partial speech is frequently the prefix of "xcalidraw" (Excalidraw) —
-        // only fast-launch x.com on finalized speech (or explicit "twitter")!
-        "x" if is_final => Some(("open_url", json!({"url":"https://x.com/"}))),
-        "twitter" => Some(("open_url", json!({"url":"https://x.com/"}))),
-        "chatgpt" | "chat gpt" => Some(("open_url", json!({"url":"https://chatgpt.com/"}))),
-        "claude" => Some(("open_url", json!({"url":"https://claude.ai/"}))),
-        "gemini" => Some(("open_url", json!({"url":"https://gemini.google.com/"}))),
-        "github" => Some(("open_url", json!({"url":"https://github.com/"}))),
-        "google" => Some(("open_url", json!({"url":"https://www.google.com/"}))),
-        "excalidraw" | "xcalidraw" | "xkly draw" | "x carry draw" | "x-carry draw"
-        | "excaliber draw" | "excalibur draw" => {
-            Some(("open_url", json!({"url":"https://excalidraw.com/"})))
-        }
-        "geogebra" | "geo gebra" | "desmos" | "zetamac" | "zeta mac" => known_site_url(name).map(|url| ("open_url", json!({"url": url}))),
-        "figma" => Some(("open_url", json!({"url":"https://www.figma.com/"}))),
-        "krea" | "krea ai" => Some(("open_url", json!({"url":"https://www.krea.ai/"}))),
-        "reddit" => Some(("open_url", json!({"url":"https://www.reddit.com/"}))),
-        "linkedin" | "linked in" => Some(("open_url", json!({"url":"https://www.linkedin.com/"}))),
-        "notion" => Some(("open_url", json!({"url":"https://www.notion.so/"}))),
-        "vercel" => Some(("open_url", json!({"url":"https://vercel.com/"}))),
-        "perplexity" => Some(("open_url", json!({"url":"https://www.perplexity.ai/"}))),
-        "netflix" => Some(("open_url", json!({"url":"https://www.netflix.com/"}))),
-        "twitch" => Some(("open_url", json!({"url":"https://www.twitch.tv/"}))),
-        "instagram" => Some(("open_url", json!({"url":"https://www.instagram.com/"}))),
-        "amazon" => Some(("open_url", json!({"url":"https://www.amazon.com/"}))),
-        "wikipedia" => Some(("open_url", json!({"url":"https://www.wikipedia.org/"}))),
-        "google drive" | "drive" => Some(("open_url", json!({"url":"https://drive.google.com/"}))),
-        "google calendar" | "calendar" => Some(("open_url", json!({"url":"https://calendar.google.com/"}))),
-        "google maps" | "maps" => Some(("open_url", json!({"url":"https://maps.google.com/"}))),
         "browser" | "my browser" | "the browser" | "web browser" => {
             Some(("window_control", json!({"action":"focus","title":"browser"})))
         }
         "dia" | "dia browser" => Some(("open_app", json!({"app":"Dia"}))),
-        "chess" | "chess.com" | "chess dot com" => Some(("open_url", json!({"url":"https://www.chess.com/"}))),
-        "tic tac toe" | "tic-tac-toe" | "tictactoe" => {
-            Some(("open_url", json!({"url":"https://www.google.com/search?q=tic+tac+toe"})))
-        }
-        "krillion" | "krillian" | "krilion" | "krilian" | "grillian" | "guralian" | "crillion"
-        | "krillion game" => Some(("open_url", json!({"url":"https://krillion.io/"}))),
         "downloads" | "my downloads" | "downloads folder" | "file explorer downloads" => {
             Some(("open_path", json!({"path":"Downloads"})))
         }
@@ -1392,7 +1329,7 @@ mod tests {
         assert_eq!(file_url.args["url"], "file:///C:/Temp/Form.html");
         assert!(file_url.has_trailing_clause);
 
-        assert!(early_launch(&partial("Open YouTube Music"), None).is_none());
+        assert!(early_launch(&partial("Open YouTube Kids"), None).is_none());
         assert!(early_launch(&partial("Open my account"), None).is_none());
         assert!(early_launch(&partial("Don't open YouTube"), None).is_none());
     }

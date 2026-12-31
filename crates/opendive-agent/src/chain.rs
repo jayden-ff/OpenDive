@@ -55,6 +55,8 @@ pub(crate) const VERBS: &[&str] = &[
     "programmier", "programmiere", "bestell", "bestelle", "beantworte", "bearbeite", "korrigier", "korrigiere", "sortier", "sortiere", "formatier",
     "formatiere", "skizzier", "skizziere", "entwirf", "gestalte", "verfass", "verfasse", "ersetz", "ersetze", "entfern", "entferne",
     "bau", "baue", "full", "fulle", "bastel", "bastle", "fill", "build",
+    "spul", "spule", "spring", "springe", "uberspring", "uberspringe", "minimier", "maximier", "verschieb", "verschiebe", "dreh", "drehe", "bring", "bringe", "leg", "lege",
+    "aktivier", "aktiviere", "deaktivier", "deaktiviere", "beende", "skip", "rewind", "pause", "resume",
     "explain", "describe", "compare", "summarize", "analyze", "paint", "sketch", "add", "remove", "replace",
 ];
 
@@ -329,19 +331,15 @@ fn strip_end<'a>(text: &'a str, suffixes: &[&str]) -> Option<&'a str> {
     })
 }
 
-pub(crate) const SITES: &[(&str, &str, &str)] = &[
-    ("youtube", "youtube.com", "https://www.youtube.com/results?search_query="),
-    ("google", "google.com", "https://www.google.com/search?q="),
-    ("wikipedia", "wikipedia.org", "https://de.wikipedia.org/w/index.php?search="),
-    ("amazon", "amazon.", "https://www.amazon.de/s?k="),
-    ("github", "github.com", "https://github.com/search?q="),
-    ("google maps", "maps.google.com", "https://www.google.com/maps/search/"),
-];
+pub(crate) use opendive_core::names::SEARCH as SITES;
 
 pub(crate) fn search_address(site: &str, query: &str, german: bool) -> Option<String> {
-    let base = SITES.iter().find(|s| s.0 == site)?.2;
-    let base = if german { base.to_string() } else { base.replace("//de.", "//en.").replace("amazon.de", "amazon.com") };
-    Some(format!("{base}{}", crate::local::encode_query_param(query)))
+    let mut base = SITES.iter().find(|s| s.0 == site)?.2.to_string();
+    if !german {
+        base = base.replace("//de.", "//en.").replace("/de/de/", "/us/en/");
+        for name in ["amazon", "ebay", "airbnb", "tripadvisor"] { base = base.replace(&format!("{name}.de/"), &format!("{name}.com/")); }
+    }
+    Some(opendive_core::names::search_address(&base, &crate::local::encode_query_param(query)))
 }
 
 fn search(clause: &str, previous: Option<&Step>) -> Option<Value> {
@@ -536,8 +534,9 @@ fn compile(clause: &str, ended: bool, is_final: bool, previous: Option<&Step>, a
 
 fn moves_only(tool: &str, args: &Value) -> bool {
     match tool {
-        "open_app" | "open_url" | "open_path" | "switch_tab" | "scroll" => true,
-        "window_control" => matches!(args["action"].as_str(), Some("focus" | "minimize" | "maximize")),
+        "open_app" | "open_url" | "open_path" | "switch_tab" | "scroll" | "video" => true,
+        "file" => args["action"] == "newest",
+        "window_control" => matches!(args["action"].as_str(), Some("focus" | "minimize" | "maximize" | "left" | "right")),
         "hotkey" => matches!(args["keys"].as_str(), Some("alt+left" | "alt+right" | "cmd+[" | "cmd+]" | "ctrl+tab" | "ctrl+shift+tab"
             | "ctrl+t" | "cmd+t" | "home" | "end" | "pagedown" | "pageup" | "ctrl++" | "ctrl+-" | "ctrl+0" | "ctrl+f"
             | "volume_up" | "volume_down" | "media_next" | "media_prev" | "win+left" | "win+right" | "win+d" | "win+tab")),
@@ -563,6 +562,18 @@ fn ends_with_opening(rest: &str) -> bool {
 
 /// The next thing to do, given the steps already done for this sentence.
 pub fn next(text: &str, is_final: bool, done: &[Step], apps: Option<&AppCatalog>) -> Next {
+    if let Some((before, command)) = redirected(text).filter(|_| is_final) {
+        let clause = plain(&command);
+        // What was said first may already have run while the user was still speaking.
+        let (seen, finished) = match done.last() {
+            Some(last) if last.clause == clause => (&done[..done.len() - 1], true),
+            _ => (done, false),
+        };
+        if seen.is_empty() || seen.len() == 1 && seen[0].clause == plain(before) {
+            if finished { return Next::Finished; }
+            if let Some(step) = compile(&command, true, true, None, apps) { return Next::Run(Step { clause, ..step }); }
+        }
+    }
     let clauses = split(text, is_final);
     // A changed beginning means the recognizer corrected a part that has already run.
     if done.len() > clauses.len() || done.iter().zip(&clauses).any(|(d, c)| d.clause != plain(c.text)) {
@@ -599,6 +610,32 @@ pub fn upcoming_video(text: &str, done: &[Step]) -> Option<String> {
     let clauses = split(text, false);
     let step = compile(clauses.get(done.len())?.text, true, true, done.last(), None)?;
     (step.tool == "play_video").then(|| step.args["query"].as_str().map(str::to_string))?
+}
+
+/// "Öffne Paint, nein, den Editor": what was said first, and what is meant instead as a whole command.
+fn redirected(text: &str) -> Option<(&str, String)> {
+    let spans = words(text);
+    let all: Vec<String> = spans.iter().map(|(a, b)| word(&text[*a..*b])).collect();
+    let no = all.iter().position(|w| matches!(w.as_str(), "nein" | "nee" | "ne" | "quatsch" | "no")).filter(|at| *at >= 2)?;
+    if all.iter().skip(no + 1).any(|w| NEGATIONS.contains(&w.as_str())) { return None; }
+    let mut end = no;
+    while end > 0 && matches!(all[end - 1].as_str(), "oder" | "ach" | "ah" | "ahm" | "warte" | "halt" | "or" | "wait" | "oh") { end -= 1; }
+    let mut from = no + 1;
+    while all.get(from).is_some_and(|w| matches!(w.as_str(), "lieber" | "doch" | "warte" | "ich" | "meinte" | "meine" | "besser" | "i" | "meant" | "mean" | "wait" | "sorry" | "quatsch")) { from += 1; }
+    if end == 0 || from >= all.len() { return None; }
+    let before = text[..spans[end - 1].1].trim_end_matches([',', '.', '-', ' ']);
+    let tail = text[spans[from].0..].trim();
+    // A title may contain the word.
+    let marked = end < no || from > no + 1 || text[..spans[no].0].trim_end().ends_with([',', '.', '-', '?']);
+    if dictates(before) || !marked && searches(before) || split(before, true).len() != 1 || split(tail, true).len() != 1 || all.len() - from > 8 { return None; }
+    if compile(tail, true, true, None, None).is_some() || VERBS.contains(&all[from].as_str()) { return Some((before, tail.to_string())); }
+    // Without a verb of its own it takes over the first one, with its preposition.
+    let verb = all[..end].iter().position(|w| VERBS.contains(&w.as_str()))?;
+    if verb > 2 { return None; }
+    let small = |w: &str| matches!(w, "auf" | "nach" | "zu" | "zum" | "zur" | "in" | "to" | "for");
+    let lead = if all.get(verb + 1).is_some_and(|w| small(w)) && !small(&all[from]) { verb + 1 } else { verb };
+    if lead + 1 >= end { return None; }
+    Some((before, format!("{} {tail}", &text[spans[verb].0..spans[lead].1])))
 }
 
 fn sum_begins(clause: &str) -> bool {
@@ -638,6 +675,37 @@ pub fn is_complete(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_change_of_mind_within_the_sentence() {
+        let run = |text: &str, mut done: Vec<Step>| { while let Next::Run(step) = next(text, true, &done, None) { done.push(step); } assert_eq!(next(text, true, &done, None), Next::Finished, "{text}"); done };
+        for (text, tool, wanted) in [
+            ("öffne Paint nein den Editor", "open_app", "notepad"), ("Öffne Paint, nein, öffne den Editor.", "open_app", "notepad"),
+            ("öffne Paint oder nein lieber den Taschenrechner", "open_app", "calc"), ("geh auf YouTube, nein, auf Netflix", "open_url", "netflix"), ("Open Paint, no wait, Netflix", "switch_tab", "netflix"),
+        ] {
+            let done = run(text, Vec::new());
+            assert_eq!((done.len(), done[0].tool), (1, tool), "{text}: {done:?}");
+            assert!(done[0].args.to_string().contains(wanted), "{text}: {done:?}");
+        }
+        let Next::Run(paint) = next("öffne Paint", true, &[], None) else { panic!() };
+        assert_eq!(run("öffne Paint, nein, den Editor", vec![paint]).len(), 2);
+        for text in ["schreib ich sage nein danke", "such nach dem Lied Nein Mann"] {
+            assert!(redirected(text).is_none(), "{text}");
+        }
+    }
+
+    /// Which of the sentences in the file OPENDIVE_PHRASES still need the model.
+    #[test]
+    #[ignore]
+    fn corpus() {
+        for text in std::fs::read_to_string(std::env::var("OPENDIVE_PHRASES").unwrap()).unwrap().lines() {
+            let mut done = Vec::new();
+            while let Next::Run(step) = next(text, true, &done, None) { done.push(step); }
+            let all = next(text, true, &done, None) == Next::Finished;
+            let shown: Vec<String> = done.iter().map(|s| format!("{} {}", s.tool, s.args)).collect();
+            println!("{} {text} -> {}", if all { "OK   " } else { "MODEL" }, shown.join(" | "));
+        }
+    }
 
     /// cargo test free_wording -- --ignored --nocapture, with the sentences in OPENDIVE_PHRASES and OPENDIVE_WHOLE.
     #[test]

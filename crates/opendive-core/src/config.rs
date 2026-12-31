@@ -308,6 +308,9 @@ pub struct VoiceConfig {
     /// Automatically unload the local STT model from RAM after this many idle seconds (0 = never unload)
     #[serde(default = "default_voice_idle_unload_secs")]
     pub idle_unload_secs: u64,
+    /// Names the user has taught, separated by commas: "Zetamac, Seta Mac = Zetamac"
+    #[serde(default)]
+    pub own_words: String,
 }
 
 /// Speech library, speech model and voice detector.
@@ -389,6 +392,7 @@ impl Default for VoiceConfig {
             speaker_threshold: default_speaker_threshold(),
             feedback_mode: VoiceFeedbackMode::Silent,
             idle_unload_secs: default_voice_idle_unload_secs(),
+            own_words: String::new(),
         }
     }
 }
@@ -705,6 +709,9 @@ pub struct AppConfig {
     /// Let Claude plan while the user is still speaking. Faster, but uses more of the plan's limits.
     #[serde(default = "default_true")]
     pub think_ahead: bool,
+    /// Repeat what has worked for the same words before, without asking the model
+    #[serde(default = "default_true")]
+    pub learn_routines: bool,
     /// Strict pointer-independent mode: never move the physical OS cursor; explain when foreground pointer is required
     #[serde(default = "default_pointer_protection")]
     pub pointer_independent_mode: bool,
@@ -787,6 +794,7 @@ impl Default for AppConfig {
             human_override_enabled: false,
             streaming_execution: true,
             think_ahead: true,
+            learn_routines: true,
             pointer_independent_mode: default_pointer_protection(),
             controller_observation_mode: false,
             readiness_ttl_secs: default_readiness_ttl_secs(),

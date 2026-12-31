@@ -9,6 +9,8 @@ pub struct CorrectionContext {
     pub visible_labels: Vec<String>,
     pub installed_apps: Vec<String>,
     pub custom_vocabulary: Vec<String>,
+    /// What was heard, in lower case, and what the user means by it.
+    pub own_spellings: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -107,6 +109,22 @@ impl ContextSpeechCorrector {
         self.ctx.write().installed_apps = apps;
     }
 
+    /// The user's own words from the settings: "Zetamac" or "Seta Mac = Zetamac".
+    pub fn set_own_words(&self, words: &str) {
+        let mut ctx = self.ctx.write();
+        ctx.custom_vocabulary.clear();
+        ctx.own_spellings.clear();
+        for line in words.split([',', ';', '\n']) {
+            let (heard, meant) = match line.split_once('=') {
+                Some((heard, meant)) => (heard.trim().to_lowercase(), meant.trim()),
+                None => (line.trim().to_lowercase(), line.trim()),
+            };
+            if heard.chars().count() < 2 || meant.is_empty() { continue; }
+            ctx.custom_vocabulary.push(meant.to_string());
+            ctx.own_spellings.push((heard, meant.to_string()));
+        }
+    }
+
     pub fn correct(&self, raw: &str) -> CorrectionOutcome {
         self.correct_with(raw, true)
     }
@@ -155,8 +173,10 @@ impl ContextSpeechCorrector {
             applied.push(("stuck_space".into(), "split_verb_brand".into()));
         }
 
+        let ctx_words = self.ctx.read().own_spellings.clone();
         // 1. Approved technical/brand homophone normalization on word boundaries
-        for &(from, to) in BUILTIN_HOMOPHONES {
+        for (from, to) in ctx_words.iter().map(|(a, b)| (a.as_str(), b.as_str()))
+            .chain(BUILTIN_HOMOPHONES.iter().chain(opendive_core::names::HEARD).copied()) {
             if let Some(updated) = replace_phrase_ci(&working, from, to) {
                 applied.push((from.to_string(), to.to_string()));
                 working = updated;
@@ -422,6 +442,8 @@ fn build_context_vocabulary(ctx: &CorrectionContext) -> Vec<String> {
         .iter()
         .chain(ctx.installed_apps.iter())
         .chain(ctx.visible_labels.iter())
+        .map(String::as_str)
+        .chain(opendive_core::names::KNOWN.iter().copied())
     {
         let clean = src.trim();
         if clean.len() >= 5 && clean.len() <= 32 && clean.split_whitespace().count() <= 2 {
@@ -532,6 +554,26 @@ mod tests {
         assert_eq!(out.corrected, "Open Excalidraw and find Niko Omilana");
         assert!(out.was_modified());
         assert_eq!(out.applied_replacements.len(), 2);
+    }
+
+    #[test]
+    fn learns_the_users_own_words() {
+        let corr = ContextSpeechCorrector::new();
+        corr.set_own_words("Krambambuli, Lies Müller = Liesl Miller;x, = ,");
+        let said = |text: &str| corr.correct(text).corrected;
+        assert_eq!(said("öffne krambambuli"), "öffne Krambambuli");
+        assert_eq!(said("öffne Krambambuly und ruf lies müller an"), "öffne Krambambuli und ruf Liesl Miller an");
+        corr.set_own_words("");
+        assert_eq!(said("ruf lies müller an"), "ruf lies müller an");
+    }
+
+    #[test]
+    fn common_names_are_heard_in_many_spellings() {
+        let corr = ContextSpeechCorrector::new();
+        for (heard, meant) in [("öffne exel draw", "öffne Excalidraw"), ("geh auf seta mac", "geh auf Zetamac"), ("frag mal chat gbt", "frag mal ChatGPT"), ("mach ju tube auf", "mach YouTube auf"),
+            ("öffne klein anzeigen", "öffne klein anzeigen"), ("discard the changes", "discard the changes"), ("schick ein Telegramm", "schick ein Telegramm"), ("open Netflik", "open Netflix")] {
+            assert_eq!(corr.correct(heard).corrected, meant);
+        }
     }
 
     #[test]

@@ -102,7 +102,7 @@ fn adding_a_clause_keeps_the_valid_prefix() {
 fn unsafe_or_incomplete_prefix_does_not_qualify_for_local_execution() {
     for text in [
         "Don't open YouTube",
-        "Open YouTube Music",
+        "Open YouTube Kids",
         "Send it",
         "Delete it",
         "Go back",

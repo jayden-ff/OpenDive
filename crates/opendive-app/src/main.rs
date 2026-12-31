@@ -8,6 +8,7 @@ mod art;
 mod confirm;
 mod connect;
 mod install;
+mod tasks;
 mod companion;
 mod instance;
 mod mcp;
@@ -107,6 +108,21 @@ enum Commands {
         /// Do not wait for the end of the sentence before typing, and do not ask
         #[arg(long)]
         at_once: bool,
+    },
+    /// Work through 30 everyday requests on this desktop and show how well each went
+    Tasks {
+        /// Another list, written like scripts/tasks.json
+        #[arg(long)]
+        file: Option<String>,
+        /// Only these, such as "3-7,12"
+        #[arg(long)]
+        only: Option<String>,
+        #[arg(long, default_value_t = 150)]
+        words_per_minute: u64,
+        #[arg(long)]
+        provider: Option<String>,
+        #[arg(long)]
+        model: Option<String>,
     },
     /// Inspect foreground window accessibility DOM + estimated token count
     UiaDump {
@@ -315,6 +331,8 @@ fn main() -> Result<()> {
         )),
         Commands::Speak { text, wav, words_per_minute, provider, model, at_once } =>
             run_desktop_task(&rt, speak(text, wav, words_per_minute, provider, model, at_once)),
+        Commands::Tasks { file, only, words_per_minute, provider, model } =>
+            run_desktop_task(&rt, tasks::run(file, only, words_per_minute, provider, model)),
         Commands::UiaDump { max_nodes } => rt.block_on(run_uia_dump(max_nodes)),
         Commands::Providers { discover } => rt.block_on(run_providers_probe(discover)),
         Commands::TestStt { wav, model } => run_test_stt(wav, model),
@@ -554,6 +572,8 @@ fn run_gui(rt: tokio::runtime::Runtime, start_in_background: bool) -> Result<()>
         .map(|a| a.name)
         .collect();
     voice.corrector().set_installed_apps(installed_names);
+    voice.corrector().set_own_words(&cfg.read().voice.own_words);
+    harness = harness.with_habits(AppConfig::config_path().with_file_name("habits.json"));
     let speech_corrector = voice.corrector().clone();
     harness = harness.with_context_sync(move |title, labels| {
         speech_corrector.set_visible_labels(title, labels);
@@ -1023,98 +1043,131 @@ async fn say(hub: &opendive_core::SteeringHub, words: &[String], begins: std::ti
     }
 }
 
+/// Everything that is needed to work on this desktop without the window of the app.
+struct Desk {
+    cfg: AppConfig,
+    hub: SteeringHub,
+    traces: TraceStore,
+    providers: ProviderEngine,
+    harness: AgentHarness,
+}
+
+impl Desk {
+    async fn set_up(at_once: bool, provider: Option<String>, model: Option<String>) -> Result<Self> {
+        let mut cfg = AppConfig::load();
+        cfg.confirm_dialog_enabled &= !at_once;
+        if let Some(p) = provider.and_then(|s| ProviderKind::from_id(&s)) {
+            cfg.provider = p;
+        }
+        if let Some(m) = model {
+            cfg.model = m;
+        }
+        if cfg.model.trim().is_empty() {
+            cfg.model = "local".into();
+        }
+        let hub = SteeringHub::new();
+        let traces = TraceStore::new();
+        let uia = UiaEngine::start()?;
+        let providers = ProviderEngine::new();
+        let logo = cfg.animate_cursor.then(|| CursorAnimator::start(hub.clone(), false).ok()).flatten();
+        let executor = ToolExecutor::new(uia, logo.clone(), AppCatalog::new_indexed());
+        let harness = AgentHarness::new(providers.clone(), executor, traces.clone(), hub.clone())
+            .with_habits(AppConfig::config_path().with_file_name("habits.json"));
+        if let Some(logo) = logo {
+            let status = Arc::clone(&harness.live_status);
+            logo.watch(move || if is_working(&status.read()) { working(&status.read()) } else { Mood::Listening(0.5) });
+        }
+        // The companion does the same as soon as it runs.
+        let prompt = opendive_agent::harness::standby_system_prompt(&cfg);
+        let _ = providers.for_account(cfg.account_id(&cfg.provider)).with_cli_isolation(cfg.cli_isolation_enabled()).planning_ahead(cfg.think_ahead)
+            .warm_up_session(cfg.provider.clone(), &cfg.model, cfg.reasoning_effort, &prompt).await;
+        providers.for_account(cfg.account_id(&cfg.provider)).wake_local(&cfg, &prompt).await;
+        if ProviderEngine::can_think_ahead(&cfg.provider) {
+            // It reads the instructions in the background, long before someone speaks.
+            tokio::time::sleep(Duration::from_secs(4)).await;
+        }
+        Ok(Self { cfg, hub, traces, providers, harness })
+    }
+
+    /// Hears a text word by word. "|" is a pause. Returns the runs, when it began and how long speaking took.
+    async fn hear(&self, text: &str, words_per_minute: u64, before: Option<&opendive_agent::AgentRunOutcome>)
+        -> Result<(Vec<opendive_agent::AgentRunOutcome>, std::time::Instant, Duration)>
+    {
+        let sentences: Vec<Vec<String>> = text.split('|').map(|s| s.split_whitespace().map(String::from).collect::<Vec<_>>()).filter(|s| !s.is_empty()).collect();
+        anyhow::ensure!(!sentences.is_empty(), "say something");
+        let gap = Duration::from_millis(60_000 / words_per_minute.clamp(30, 600));
+        let speech_end = gap * sentences.iter().map(Vec::len).sum::<usize>() as u32 + BREATH * (sentences.len() - 1) as u32;
+        // Numbers go on, so that nothing is taken for a repetition of the task before.
+        static UTTERANCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let first = UTTERANCE.fetch_add(sentences.len() as u64, std::sync::atomic::Ordering::SeqCst);
+        let events = self.hub.subscribe();
+        // The microphone reports the first sound, and the screen is read from then on.
+        let (harness, cfg) = (self.harness.clone(), self.cfg.clone());
+        tokio::spawn(async move { harness.prepare_for_activation(&cfg).await });
+        let started = std::time::Instant::now();
+        let hub = self.hub.clone();
+        let says = tokio::spawn(async move {
+            let mut begins = started;
+            for (utterance, words) in (first..).zip(sentences) {
+                say(&hub, &words, begins, gap, utterance).await;
+                begins += gap * words.len() as u32 + BREATH;
+            }
+        });
+        Ok((self.work(says, events, before).await?, started, speech_end))
+    }
+
+    /// One run per utterance, unless a later one still finds the earlier one at work.
+    async fn work(&self, mut says: tokio::task::JoinHandle<()>, mut events: tokio::sync::broadcast::Receiver<SteerEvent>,
+        before: Option<&opendive_agent::AgentRunOutcome>) -> Result<Vec<opendive_agent::AgentRunOutcome>>
+    {
+        let mut runs: Vec<opendive_agent::AgentRunOutcome> = Vec::new();
+        loop {
+            let next = async {
+                loop {
+                    let ev = events.recv().await?;
+                    if ev.is_user_intent() && has_words(&ev) && ev.signal != opendive_core::SteerSignal::UtteranceEnd { return anyhow::Ok(ev); }
+                }
+            };
+            let first = tokio::select! {
+                biased;
+                ev = next => ev?,
+                _ = &mut says, if !says.is_finished() || runs.is_empty() => {
+                    match events.try_recv() {
+                        Ok(ev) if ev.is_user_intent() && has_words(&ev) && ev.signal != opendive_core::SteerSignal::UtteranceEnd => ev,
+                        _ if runs.is_empty() => anyhow::bail!("no words were recognized"),
+                        _ => break,
+                    }
+                }
+                else => break,
+            };
+            runs.push(self.harness.run_with_events(first, self.cfg.clone(), None, runs.last().or(before), &mut events).await?);
+            if says.is_finished() { break; }
+        }
+        Ok(runs)
+    }
+}
+
 async fn speak(text: String, wav: Option<String>, words_per_minute: u64, provider: Option<String>, model: Option<String>, at_once: bool) -> Result<()> {
-    let mut cfg = AppConfig::load();
-    cfg.confirm_dialog_enabled &= !at_once;
-    if let Some(p) = provider.and_then(|s| ProviderKind::from_id(&s)) {
-        cfg.provider = p;
-    }
-    if let Some(m) = model {
-        cfg.model = m;
-    }
-    if cfg.model.trim().is_empty() {
-        cfg.model = "local".into();
-    }
-    let hub = SteeringHub::new();
-    let traces = TraceStore::new();
-    let uia = UiaEngine::start()?;
-    let providers = ProviderEngine::new();
-    let logo = cfg.animate_cursor.then(|| CursorAnimator::start(hub.clone(), false).ok()).flatten();
-    let executor = ToolExecutor::new(uia, logo.clone(), AppCatalog::new_indexed());
-    let harness = AgentHarness::new(providers.clone(), executor, traces.clone(), hub.clone());
-    if let Some(logo) = logo {
-        let status = Arc::clone(&harness.live_status);
-        logo.watch(move || if is_working(&status.read()) { working(&status.read()) } else { Mood::Listening(0.5) });
-    }
-    // The companion does the same as soon as it runs.
-    let prompt = opendive_agent::harness::standby_system_prompt(&cfg);
-    let _ = providers.for_account(cfg.account_id(&cfg.provider)).with_cli_isolation(cfg.cli_isolation_enabled()).planning_ahead(cfg.think_ahead)
-        .warm_up_session(cfg.provider.clone(), &cfg.model, cfg.reasoning_effort, &prompt).await;
-    providers.for_account(cfg.account_id(&cfg.provider)).wake_local(&cfg, &prompt).await;
-    if ProviderEngine::can_think_ahead(&cfg.provider) {
-        // It reads the instructions in the background, long before someone speaks.
-        tokio::time::sleep(Duration::from_secs(4)).await;
-    }
-    let mut events = hub.subscribe();
-    let started;
-    let speech_end;
-    let says = if let Some(path) = wav {
-        let voice = installed_voice(&cfg).await?;
+    let desk = Desk::set_up(at_once, provider, model).await?;
+    let (runs, started, speech_end) = if let Some(path) = wav {
+        let events = desk.hub.subscribe();
+        let voice = installed_voice(&desk.cfg).await?;
         let mut recognizer = TranscribeEngine::load_for_voice(&voice)?;
         let (samples, ..) = load_pcm16_wav_resampled(&path)?;
         let loud = samples.iter().rposition(|s| s.abs() > 0.02).unwrap_or(samples.len());
-        speech_end = Duration::from_millis(loud as u64 / 16);
         // The first decode after loading is slow. The companion has long been running when someone speaks.
         recognizer.begin_stream()?;
         for frame in samples.chunks(512).take(60) { let _ = recognizer.feed_voiced(frame, true); }
         recognizer.reset();
-        started = std::time::Instant::now();
-        let hub = hub.clone();
-        tokio::task::spawn_blocking(move || {
+        let started = std::time::Instant::now();
+        let hub = desk.hub.clone();
+        let says = tokio::task::spawn_blocking(move || {
             if let Err(e) = play_recording(&samples, recognizer, &voice, &hub, started) { eprintln!("{e:#}"); }
-        })
+        });
+        (desk.work(says, events, None).await?, started, Duration::from_millis(loud as u64 / 16))
     } else {
-        let sentences: Vec<Vec<String>> = text.split('|').map(|s| s.split_whitespace().map(String::from).collect::<Vec<_>>()).filter(|s| !s.is_empty()).collect();
-        anyhow::ensure!(!sentences.is_empty(), "say something");
-        let gap = Duration::from_millis(60_000 / words_per_minute.clamp(30, 600));
-        speech_end = gap * sentences.iter().map(Vec::len).sum::<usize>() as u32 + BREATH * (sentences.len() - 1) as u32;
-        started = std::time::Instant::now();
-        tokio::spawn({
-            let hub = hub.clone();
-            async move {
-                let mut begins = started;
-                for (utterance, words) in (1..).zip(sentences) {
-                    say(&hub, &words, begins, gap, utterance).await;
-                    begins += gap * words.len() as u32 + BREATH;
-                }
-            }
-        })
+        desk.hear(&text, words_per_minute, None).await?
     };
-    let mut says = says;
-    let mut runs: Vec<opendive_agent::AgentRunOutcome> = Vec::new();
-    // One run per utterance, unless a later one still finds the earlier one at work.
-    loop {
-        let next = async {
-            loop {
-                let ev = events.recv().await?;
-                if ev.is_user_intent() && has_words(&ev) && ev.signal != opendive_core::SteerSignal::UtteranceEnd { return anyhow::Ok(ev); }
-            }
-        };
-        let first = tokio::select! {
-            biased;
-            ev = next => ev?,
-            _ = &mut says, if !says.is_finished() || runs.is_empty() => {
-                match events.try_recv() {
-                    Ok(ev) if ev.is_user_intent() && has_words(&ev) && ev.signal != opendive_core::SteerSignal::UtteranceEnd => ev,
-                    _ if runs.is_empty() => anyhow::bail!("no words were recognized"),
-                    _ => break,
-                }
-            }
-            else => break,
-        };
-        runs.push(harness.run_with_events(first, cfg.clone(), None, runs.last(), &mut events).await?);
-        if says.is_finished() { break; }
-    }
     let outcome = runs.last().cloned().ok_or_else(|| anyhow::anyhow!("nothing was said"))?;
     println!("Speech ended after {} ms", speech_end.as_millis());
     let origin = chrono::Utc::now() - chrono::Duration::from_std(started.elapsed()).unwrap_or_default();
@@ -1125,7 +1178,7 @@ async fn speak(text: String, wav: Option<String>, words_per_minute: u64, provide
         // A run that is continued keeps its id.
         if shown.contains(&done.run_id.as_str()) { continue; }
         shown.push(&done.run_id);
-        let Some(run) = traces.get_run(&done.run_id) else { continue };
+        let Some(run) = desk.traces.get_run(&done.run_id) else { continue };
         for event in run.events.iter().filter(|e| all || matches!(e.kind, opendive_core::TraceEventKind::ToolCall | opendive_core::TraceEventKind::ToolResult | opendive_core::TraceEventKind::Error)) {
             println!("{:>6} ms  {}  {}", (event.timestamp - origin).num_milliseconds(), event.title,
                 event.tool_args.as_ref().map(|a| a.to_string()).unwrap_or_default());
@@ -1134,7 +1187,7 @@ async fn speak(text: String, wav: Option<String>, words_per_minute: u64, provide
     println!("Finished after {} ms: {}", started.elapsed().as_millis(), outcome.summary);
     // The arrows fly home before a recording ends.
     if std::env::var_os("OPENDIVE_CAPTURE_OVERLAYS").is_some() { tokio::time::sleep(Duration::from_millis(2500)).await; }
-    providers.shutdown_all().await;
+    desk.providers.shutdown_all().await;
     anyhow::ensure!(outcome.success, "{}", outcome.summary);
     Ok(())
 }

@@ -1,6 +1,21 @@
 # Changes
 
-## 0.9.0
+## 0.8.1
+
+### Much more works without a model
+- Over 200 sites and programs are known by name, 57 of them can be searched directly, and commands work in any word order. New are Windows settings pages, routes, videos, folders, alarms, translations and much more.
+- About 170 ways to mishear common names are corrected, such as "Exe draw" or "Seta Mac". Add your own words under **Settings → Voice**.
+- OpenDive remembers what worked. The same words run at once the next time, without the model. A "no" or "undo that" right after it makes OpenDive forget it. **Settings → Model** turns it off or forgets everything.
+- "Open Paint, no, the calculator" opens the calculator. "No, the other one" in the middle of a task changes that task instead of starting a new one.
+
+### More finished tools
+- A document with headings, lists and tables appears in one step, in Word or in the browser.
+- The newest download opens, new folders are created, files are renamed, moved and copied. Nothing is overwritten.
+- YouTube can be paused, wound, sped up and shown full screen. Songs start in Spotify.
+
+### Faster and steadier
+- The window in front is read from your first word on, so a task no longer begins with waiting for the screen.
+- `opendive tasks` works through 30 everyday requests and shows which ones were done and how long they took.
 
 ### For every model, not only Claude
 - OpenAI, Anthropic, Gemini and local models plan while you speak. "Plan while you speak" turns it off, because it uses more requests.

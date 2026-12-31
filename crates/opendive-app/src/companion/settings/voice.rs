@@ -111,6 +111,14 @@ pub(super) fn voice_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                     k,
                 )
             }))
+            .child(col().w_full().gap(4.)
+                .child(field_label("Your own words, separated by commas"))
+                .child(TextInput::new(&s.own_words_edit).width(None)
+                    .placeholder("Excalidraw, Seta Mac = Zetamac")
+                    .on_edit(|s: &mut CompanionState| &mut s.own_words_edit)
+                    .on_blur(|s: &mut CompanionState, _| s.commit_config(true))
+                    .label("Your own words").build(k))
+                .child(field_label("Names OpenDive should know. Write what it hears = what you mean if it keeps getting one wrong.")))
             .child(toggle_row(
                 "Listen on startup",
                 "The shortcut toggles listening. Stop cancels the task.",

@@ -44,6 +44,11 @@ pub(crate) async fn run(args: &Value) -> Result<String> {
             platform::theme(dark)?;
             Ok(if dark { "Dark mode on" } else { "Dark mode off" }.into())
         }
+        "battery" => match platform::battery() {
+            Some((level, true)) => Ok(format!("{level} %, charging")),
+            Some((level, false)) => Ok(format!("{level} %")),
+            None => bail!("this computer has no battery"),
+        },
         "lock" => platform::lock().map(|()| "Locked".into()),
         "recycle_bin" => platform::recycle_bin().map(|()| "Opened the recycle bin".into()),
         "timer" if args["cancel"].as_bool() == Some(true) => {
@@ -55,7 +60,7 @@ pub(crate) async fn run(args: &Value) -> Result<String> {
             timer(Duration::from_secs(seconds), args["label"].as_str().unwrap_or("").trim().to_string());
             Ok(format!("Timer: {}", spoken(seconds)))
         }
-        other => bail!("unknown system action '{other}' (volume, mute, brightness, theme, lock, recycle_bin, timer)"),
+        other => bail!("unknown system action '{other}' (volume, mute, brightness, theme, lock, recycle_bin, battery, timer)"),
     }
 }
 
@@ -134,6 +139,13 @@ mod platform {
     pub fn sound() -> Result<(u8, bool)> {
         let speaker = endpoint()?;
         unsafe { Ok(((speaker.GetMasterVolumeLevelScalar()? * 100.).round() as u8, speaker.GetMute()?.as_bool())) }
+    }
+
+    /// In percent, and whether it is plugged in.
+    pub fn battery() -> Option<(u8, bool)> {
+        let mut now = windows::Win32::System::Power::SYSTEM_POWER_STATUS::default();
+        unsafe { windows::Win32::System::Power::GetSystemPowerStatus(&mut now) }.ok()?;
+        (now.BatteryLifePercent <= 100).then_some((now.BatteryLifePercent, now.ACLineStatus == 1))
     }
 
     pub fn is_dark() -> Option<bool> {
@@ -216,6 +228,7 @@ mod platform {
     pub fn mute(_: bool) -> Result<()> { missing() }
     pub fn sound() -> Result<(u8, bool)> { missing() }
     pub fn is_dark() -> Option<bool> { None }
+    pub fn battery() -> Option<(u8, bool)> { None }
     pub fn brightness(_: Option<u8>, _: i64) -> Result<u8> { missing() }
     pub fn theme(_: bool) -> Result<()> { missing() }
     pub fn lock() -> Result<()> { missing() }

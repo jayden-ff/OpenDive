@@ -53,7 +53,7 @@ pub(crate) fn approval_label(
         "wait" | "watch_dom" | "inspect" | "list_windows" | "list_apps" | "list_files"
         | "scroll" | "drag" | "relative_move" | "draw_strokes" | "whiteboard" | "picture" | "annotate_screen" | "highlight"
         | "clear_annotations" | "undo" | "show_numbers" | "hide_numbers" | "memory_search"
-        | "memory_read" | "memory_save" | "app_control" | "system" | "done" | "switch_tab" | "close_tab"
+        | "memory_read" | "memory_save" | "app_control" | "system" | "document" | "video" | "music" | "done" | "switch_tab" | "close_tab"
         | "screenshot" | "snippet" | "clipboard_write" | "escape" => None,
         // Hardened high-risk tools (#62): gate dangerous URI schemes, executable paths, shell
         // interpreters, sensitive files (config.json/.ssh/.env/keys), and clipboard exfiltration!
@@ -104,17 +104,21 @@ pub(crate) fn approval_label(
             sensitive.map(|p| format!("copy '{}'", p.chars().take(48).collect::<String>()))
         }
         "drag_drop" => None,
+        // Never deletes or overwrites, stays in the user's own folders and can be taken back.
+        "file" => ["path", "in", "to"].iter().filter_map(|key| args[*key].as_str()).chain(args["paths"].as_array().into_iter().flatten().filter_map(Value::as_str))
+            .find(|p| is_sensitive_path(p)).map(|p| format!("change '{}'", p.chars().take(48).collect::<String>())),
         "window_control" | "focus_window" => None,
         // Default-deny any unrecognized/future tool (#62).
         other => Some(format!("run tool '{other}'")),
     }
 }
 
-fn is_executable_path(raw: &str) -> bool {
+pub(crate) fn is_executable_path(raw: &str) -> bool {
     let low = raw.trim().trim_matches('"').to_ascii_lowercase();
     [
         ".exe", ".bat", ".cmd", ".com", ".msi", ".ps1", ".vbs", ".vbe", ".js", ".jse",
         ".wsf", ".wsh", ".scr", ".lnk", ".pif", ".reg", ".sh", ".command", ".appimage",
+        ".hta", ".jar", ".chm", ".msix", ".appx", ".application", ".msc", ".cpl", ".py", ".iso",
     ]
     .iter()
     .any(|ext| low.ends_with(ext))

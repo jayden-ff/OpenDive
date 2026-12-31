@@ -79,6 +79,10 @@ FORM = """<!doctype html><title>Order desk</title><h1>Order desk</h1>
 <label>Amount <input name=amount></label><br><label><input type=checkbox name=gift>Gift wrap</label><br>
 <label>Note <textarea name=note></textarea></label><br><button>Place request</button></form>"""
 ORDERS = []
+VIDEO = """<!doctype html><title>Eiffel Tower - YouTube</title><h1>A film</h1>
+<script>onkeydown = e => fetch('/key?' + encodeURIComponent(e.key))</script>"""
+KEYS = []
+GAME = """<!doctype html><title>Mental arithmetic</title><h1>Ready?</h1><form action=/order><button name=go value=1>Start the round</button></form>"""
 
 
 class Pages(http.server.BaseHTTPRequestHandler):
@@ -87,6 +91,11 @@ class Pages(http.server.BaseHTTPRequestHandler):
         if url.path == "/order":
             ORDERS.append({k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()})
             page = f"<!doctype html><title>Done</title><h1>Request number {4100 + len(ORDERS)}</h1>"
+        elif url.path == "/key":
+            KEYS.append(urllib.parse.unquote(url.query))
+            page = ""
+        elif url.path in ("/video", "/game"):
+            page = VIDEO if url.path == "/video" else GAME
         elif url.path == "/page":
             page = f"<!doctype html><title>{urllib.parse.unquote(url.query)}</title><h1>{urllib.parse.unquote(url.query)}</h1>"
         else:
@@ -501,6 +510,58 @@ def undone(c):
     assert "Undone" in out and "Guten Morgen" not in text, (out, text[:900])
 
 
+def tools(c):
+    """Finished documents, files and the open video, each in one step."""
+    home = os.path.expanduser("~")
+    c.run(("document", {"title": "Eiffelturm Steckbrief", "sections": [{"heading": "Zahlen", "table": [["Höhe", "330 m"], ["Ort", "Paris"]]},
+                                                                {"heading": "Geschichte", "text": "Gebaut für die Weltausstellung.", "bullets": ["1889 fertig"]}]}), title="document")
+    time.sleep(3)
+    text = c.look("document")
+    assert "330 m" in text and "Weltausstellung" in text, text[:900]
+    folder = os.path.join(home, "Downloads", "Rechnungen Test")
+    out = speak("Erstell in Downloads einen Ordner namens Rechnungen Test")
+    assert os.path.isdir(folder), (out, os.listdir(os.path.join(home, "Downloads")))
+    with open(os.path.join(home, "Downloads", "neu.txt"), "w") as f:
+        f.write("the newest file")
+    speak("Öffne die neueste Datei in Downloads")
+    time.sleep(2)
+    assert any("neu" in w["title"] for w in windows()), windows()
+    c.look("newest-file")
+    c.run(("open_url", {"url": "http://127.0.0.1:8123/video"}), ("wait", {"wait_for": "A film", "ms": 9000}), title="film")
+    out = speak("Spul 20 Sekunden vor und mach das Video schneller")
+    time.sleep(1)
+    assert KEYS[:2] == ["l", "l"] and len(KEYS) > 2, (KEYS, out)
+
+
+def remembered(c):
+    """What the model did once runs without it the next time."""
+    before = len(ORDERS)
+    first = with_stand_in("Leg eine Runde Kopfrechnen los")
+    assert len(ORDERS) == before + 1, (ORDERS, first)
+    time.sleep(1)
+    again = with_stand_in("Leg bitte mal eine Runde Kopfrechnen los")
+    c.look("remembered")
+    assert len(ORDERS) == before + 2 and "as last time" in again, (ORDERS, again)
+
+
+def redirected(c):
+    """A change of mind within the sentence."""
+    subprocess.run(["taskkill", "/F", "/IM", "CalculatorApp.exe"], capture_output=True)
+    speak("Öffne den Editor, nein, den Taschenrechner")
+    time.sleep(2)
+    assert any("Calculator" in w["title"] for w in windows()), windows()
+
+
+def everyday_list(c):
+    """The part of the 30 everyday requests that needs no model."""
+    done = subprocess.run([sys.argv[1], "tasks", "--only", "1-4,6,8,11,15-17,19,20,30"], capture_output=True, text=True, encoding="utf-8", timeout=600)
+    say(done.stdout, done.stderr[-900:])
+    c.look("everyday-list")
+    good, of = map(int, re.search(r"(\d+) of (\d+) done", done.stdout).groups())
+    # Pages on the internet may refuse a computer at GitHub. The list above shows which ones were missed.
+    assert good >= of - 3, done.stdout
+
+
 def windows():
     """Titles of all visible windows, from Windows itself."""
     found = []
@@ -595,6 +656,7 @@ PARTS = (
     (finished_content, notepad, replace_text, old_document, web_form, shortcut, two_programs, explorer, paint, spoken_sum, spoken_note, spoken_web, typed_in_app),
     (ahead, loose, parts, free_words, pauses, closing, tabs, stays_visible, at_once, undone, everyday),
     (logo, *(heard_web, heard_sum, heard_loose) * 3),  # what is heard differs each time
+    (tools, remembered, redirected, everyday_list),
 )
 
 

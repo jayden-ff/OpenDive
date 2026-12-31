@@ -94,6 +94,7 @@ pub(crate) fn action(clause: &str, ended: bool, apps: Option<&AppCatalog>) -> Op
         return window(action, object, apps);
     }
     if !ended { return None; }
+    if let Some(action) = side(&folded, apps) { return Some(action); }
     music(&asked(clause))
 }
 
@@ -186,6 +187,7 @@ fn volume(by: i64, little: bool) -> Action {
 fn size<'a>(words: &'a [&'a str]) -> Option<(&'static str, &'a [&'a str], bool)> {
     Some(match words {
         ["mach" | "mache", rest @ .., "klein"] => ("minimize", rest, true),
+        ["mach" | "mache", rest @ .., "fenster", "groser"] => ("maximize", &words[1..rest.len() + 2], true),
         ["mach" | "mache", rest @ .., "gros"] => ("maximize", rest, true),
         ["minimiere" | "minimier" | "minimize", rest @ ..] => ("minimize", rest, false),
         ["maximiere" | "maximier" | "maximize", rest @ ..] => ("maximize", rest, false),
@@ -193,6 +195,19 @@ fn size<'a>(words: &'a [&'a str]) -> Option<(&'static str, &'a [&'a str], bool)>
         [rest @ .., "maximieren"] => ("maximize", rest, true),
         _ => return None,
     })
+}
+
+/// "Schieb Chrome nach links"
+fn side(words: &[&str], apps: Option<&AppCatalog>) -> Option<Action> {
+    let (name, side) = match words {
+        ["schieb" | "schiebe" | "pack" | "packe" | "mach" | "mache" | "setz" | "setze" | "zieh" | "ziehe" | "move" | "put" | "snap" | "leg" | "lege", name @ .., side] => (name, *side),
+        _ => return None,
+    };
+    let name = name.strip_suffix(&["nach"]).or(name.strip_suffix(&["to", "the"])).or(name.strip_suffix(&["on", "the"])).or(name.strip_suffix(&["to"])).unwrap_or(name);
+    let action = match side { "links" | "left" => "left", "rechts" => "right", _ => return None };
+    let name: Vec<&str> = name.iter().copied().filter(|w| !ARTICLES.contains(w)).collect();
+    if name.is_empty() || name.len() > 3 || !cfg!(any(windows, test)) { return None; }
+    named(action, &name.join(" "), apps)
 }
 
 fn window(action: &str, object: &[&str], apps: Option<&AppCatalog>) -> Option<Action> {
@@ -211,6 +226,21 @@ fn music(words: &[Said]) -> Option<Action> {
     if !matches!(folded.first(), Some(&("spiel" | "spiele" | "play"))) { return None; }
     let mut end = words.len();
     while end > 1 && matches!(folded[end - 1], "ab" | "bitte" | "please" | "danke") { end -= 1; }
+    const VAGUE: &[&str] = &["auf", "on", "in", "bei", "vorhin", "gestern", "ihm", "ihr", "ihnen", "him", "her", "them", "dem", "der", "playlist", "nochmal", "zuletzt", "und", "and", "das", "es", "it",
+        "erste", "ersten", "zweite", "neueste", "neuste", "neuesten", "letzte", "letztes", "latest", "newest", "first", "last", "that", "this", "mein", "meine", "my", "weiter", "gegen", "mit", "with", "spiel", "game", "runde"];
+    let vague = |at: usize| words[at..end].iter().any(|w| VAGUE.contains(&w.fold.as_str()));
+    let title = |words: &[Said]| Some(("play_video", json!({"query": words.iter().map(|w| w.raw).collect::<Vec<_>>().join(" ")})));
+    let first = folded[1..end].iter().position(|w| !matches!(*w, "mir" | "me" | "mal" | "bitte" | "uns" | "etwas" | "some" | "ein" | "bisschen") && !is_idle(w)).map_or(end, |n| n + 1);
+    if first < end && end - first <= 9 && !vague(first) {
+        // "Spiel Lofi Musik"
+        if end - first >= 2 && matches!(folded[end - 1], "musik" | "music") { return title(&words[first..end]); }
+        // "Spiel Blinding Lights von The Weeknd"
+        if let Some(by) = folded[first..end].iter().position(|w| matches!(*w, "von" | "by")).map(|n| n + first)
+            && by > first && by + 1 < end && !matches!(folded[by - 1], "musik" | "music" | "lied" | "lieder" | "song" | "songs" | "titel" | "video" | "videos" | "was")
+        {
+            return Some(("play_video", json!({"query": words[first..end].iter().enumerate().filter(|(n, _)| first + n != by).map(|(_, w)| w.raw).collect::<Vec<_>>().join(" ")})));
+        }
+    }
     let mut at = 1;
     let mut kind = false;
     while at < end && matches!(folded[at], "etwas" | "was" | "ein" | "einen" | "das" | "den" | "die" | "paar" | "some" | "a" | "the" | "musik" | "music" | "lied"
@@ -218,7 +248,7 @@ fn music(words: &[Said]) -> Option<Action> {
         kind |= matches!(folded[at], "musik" | "music" | "lied" | "lieder" | "song" | "songs" | "titel" | "video" | "was" | "etwas" | "something");
         at += 1;
     }
-    if at < end && matches!(folded[at], "von" | "vom" | "by" | "from") { at += 1; } else if !matches!(folded[at - 1], "lied" | "song" | "titel" | "video") { return None; }
+    if at < end && matches!(folded[at], "von" | "vom" | "by" | "from" | "uber" | "about" | "zu") { at += 1; } else if !matches!(folded[at - 1], "lied" | "song" | "titel" | "video") { return None; }
     let rest = &words[at.min(end)..end];
     // "… auf Spotify", "das Lied von eben"
     let unclear = |w: &Said| matches!(w.fold.as_str(), "auf" | "on" | "in" | "bei" | "vorhin" | "gestern" | "ihm" | "ihr" | "ihnen" | "him" | "her" | "them" | "dem" | "der"
@@ -312,6 +342,7 @@ mod tests {
             ("mach mal lauter", "volume 12"), ("mach bitte die Musik ein bisschen leiser", "volume -6"), ("dreh den Ton mal auf", "volume 12"),
             ("turn it up a bit", "volume 6"), ("make it louder", "volume 12"), ("viel lauter", "volume 30"), ("turn the volume down", "volume -12"),
             ("mach das Fenster klein", "minimize"), ("minimiere Chrome", "minimize chrome"), ("mach mal das Fenster groß", "maximize"),
+            ("schieb Chrome mal nach links", "left chrome"), ("pack Paint nach rechts", "right paint"),
             ("mach das Bild kleiner", "model"), ("mach Paint auf", "model"), ("mach das Licht an", "model"), ("turn it off", "model"),
         ] {
             assert_eq!(run(text), wants, "{text}");
@@ -323,7 +354,9 @@ mod tests {
         for (text, wants) in [
             ("spiel mir mal Musik von Coldplay ab", "play_video Coldplay"), ("play some music by Queen", "play_video Queen"),
             ("spiel das Lied Bohemian Rhapsody", "play_video Bohemian Rhapsody"), ("spiel was von Max Raabe", "play_video Max Raabe"),
-            ("spiel Musik von Coldplay auf Spotify", "model"), ("spiel Queen", "model"), ("spiel das Lied von vorhin", "model"), ("spiel Musik", "model"),
+            ("spiel Musik von Coldplay auf Spotify", "model"), ("spiel mal bisschen Lofi Musik", "play_video Lofi Musik"),
+            ("spiel Blinding Lights von The Weeknd", "play_video Blinding Lights The Weeknd"), ("spiel ein Video über Quantenphysik", "play_video Quantenphysik"),
+            ("spiel das neueste Video von MrBeast", "model"), ("spiel Schach mit mir", "model"), ("spiel das Spiel von eben", "model"), ("spiel Queen", "model"), ("spiel das Lied von vorhin", "model"), ("spiel Musik", "model"),
         ] {
             assert_eq!(run(text), wants, "{text}");
         }

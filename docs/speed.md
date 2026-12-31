@@ -59,7 +59,15 @@ Drawing a whiteboard or a picture by hand takes a model dozens of clicks and str
 
 “Automatic” uses a stronger and somewhat slower Claude for such tasks and for your remarks about them, because one good reply is faster than five quick ones.
 
+A document works the same way: Claude writes headings, text, lists and tables, OpenDive makes the file and opens it.
+
+## Once with the model, then without
+
+When a request worked, OpenDive keeps its steps, as long as they can be repeated blindly: opening something, clicking a control by its name, typing what you said. The same words then run without the model. Requests about “this”, “today” or “the newest”, questions, and everything that writes, draws or sends are never kept. If a control is missing this time, the model takes over and the steps are forgotten.
+
 ## Ready before you speak
+
+From your first word on, OpenDive reads the window in front again and again, until the task begins.
 
 The first reply of a new Claude process takes about a second longer than the later ones. So OpenDive gives two of them the instructions before you say anything, and a plan that is ready hands its process to the next one. In a test with a stand-in for Claude and a sentence of 6 s, this opened the first page after 4.4 s instead of 5.9 s and finished after 8.7 s instead of 10.0 s.
 

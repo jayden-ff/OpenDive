@@ -48,7 +48,9 @@ Alles andere plant Claude, und zwar schon, während du sprichst. Das verbraucht 
 
 ## Gut zu wissen
 
-- Whiteboards in Excalidraw und Bilder in Paint erscheinen in einem Schritt.
+- Whiteboards in Excalidraw, Bilder in Paint und fertige Dokumente erscheinen in einem Schritt.
+- Was einmal geklappt hat, läuft mit denselben Worten beim nächsten Mal sofort und ohne KI-Modell. Ein „Nein“ direkt danach vergisst es wieder.
+- Namen, die OpenDive falsch versteht, kannst du unter **Settings → Voice** eintragen, zum Beispiel „Seta Mac = Zetamac“.
 - „Mach es schöner“, „nein, das andere“ oder „versuch es nochmal“ machen mit der letzten Aufgabe weiter. Sagst du etwas Neues, lässt OpenDive die alte liegen. **New session** vergisst alles Bisherige.
 - Vor dem Senden, Kaufen, Veröffentlichen und Löschen fragt OpenDive nach. **Act at once, without asking** schaltet das ab.
 - Sprache wird auf deinem Computer erkannt. Dein Auftrag, sichtbare Bedienelemente und Screenshots gehen an das gewählte Modell.

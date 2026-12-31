@@ -225,6 +225,14 @@ fn opening(words: &[Word], at: usize, is_final: bool, apps: Option<&AppCatalog>)
     None
 }
 
+/// A page that can be searched, and how many words its name has.
+fn site_at(words: &[Word]) -> Option<(&'static str, usize)> {
+    [2, 1].into_iter().find_map(|count| {
+        let name = words.get(..count)?.iter().map(|w| w.fold.as_str()).collect::<Vec<_>>().join(" ");
+        SITES.iter().find(|s| s.0 == name).map(|s| (s.0, count))
+    })
+}
+
 fn place(name: &str, apps: Option<&AppCatalog>) -> Option<(&'static str, serde_json::Value)> {
     let request = opendive_core::german::open_request(&format!("öffne {name}"))?;
     crate::local::launch_with_catalog_state(&request, true, apps).filter(|(tool, _)| matches!(*tool, "open_app" | "open_url" | "open_path"))
@@ -255,10 +263,10 @@ fn lookup(words: &[Word], at: usize, is_final: bool, before: &[PlannedStep]) -> 
         } else if matches!((w.fold.as_str(), next), ("ein", "paar") | ("im", "internet" | "netz" | "web") | ("the", "web") | ("ein", "bisschen")) {
             web |= w.fold != "ein";
             i += 1;
-        } else if matches!(w.fold.as_str(), "auf" | "bei" | "in" | "on") && SITES.iter().any(|s| s.0 == next) {
-            site = Some(SITES.iter().find(|s| s.0 == next)?.0);
+        } else if matches!(w.fold.as_str(), "auf" | "bei" | "in" | "on") && let Some((name, count)) = site_at(&words[i + 1..]) {
+            site = Some(name);
             web = true;
-            i += 1;
+            i += count;
         } else if matches!(w.fold.as_str(), "online" | "some" | "up") {
             web = true;
         } else if matches!(w.fold.as_str(), "da" | "dort" | "there") && !before.is_empty() {
@@ -296,9 +304,13 @@ fn lookup(words: &[Word], at: usize, is_final: bool, before: &[PlannedStep]) -> 
     if !closed && !is_final || end == i { return None; }
     let mut subject = &words[i..end];
     // "… auf Wikipedia"
-    if let [.., preposition, name] = subject && matches!(preposition.fold.as_str(), "auf" | "bei" | "on") && let Some(s) = SITES.iter().find(|s| s.0 == name.fold) {
-        (site, web) = (Some(s.0), true);
-        subject = &subject[..subject.len() - 2];
+    for count in [2, 1] {
+        let Some(at) = subject.len().checked_sub(count + 1).filter(|&at| at > 0 && matches!(subject[at].fold.as_str(), "auf" | "bei" | "on")) else { continue };
+        if let Some((name, _)) = site_at(&subject[at + 1..]).filter(|s| s.1 == count) {
+            (site, web) = (Some(name), true);
+            subject = &subject[..at];
+            break;
+        }
     }
     while let [rest @ .., last] = subject && has(FILLERS, last) { subject = rest; }
     let spoken: Vec<&str> = subject.iter().filter(|w| answers || !matches!(w.fold.as_str(), "ah" | "ahm" | "uh" | "um" | "mal" | "halt" | "heraus" | "raus"))

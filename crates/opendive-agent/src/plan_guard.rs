@@ -436,7 +436,7 @@ pub fn grows_with_the_sentence(step: &PlannedStep) -> bool {
 pub fn step_can_change_window(step: &PlannedStep) -> bool {
     match step.tool.as_str() {
         "open_app" | "open_url" | "open_path" | "focus_window" | "window_control"
-        | "switch_tab" | "close_tab" => true,
+        | "switch_tab" | "close_tab" | "document" | "video" | "music" | "file" => true,
         "hotkey" | "press" | "key" => {
             let keys = step
                 .args

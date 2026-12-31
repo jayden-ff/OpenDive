@@ -214,6 +214,7 @@ pub struct AgentHarness {
     pub lens: DiveLensStore,
     pub local_reflex: opendive_providers::LocalReflexClient,
     pub observer: crate::observer::ObservationRing,
+    pub habits: Arc<crate::habits::Habits>,
     pub context_sync: Option<Arc<dyn Fn(&str, Vec<String>) + Send + Sync>>,
     /// Optional native confirmation hook for consequential actions (e.g. un-bypassable Win32 Confirm dialog).
     pub confirm_handler: Option<Arc<dyn Fn(&str, &str, &str) -> bool + Send + Sync>>,
@@ -241,6 +242,7 @@ impl AgentHarness {
             lens: DiveLensStore::new(),
             local_reflex: opendive_providers::LocalReflexClient::new(),
             observer: crate::observer::ObservationRing::new(),
+            habits: Arc::default(),
             context_sync: None,
             confirm_handler: None,
         }
@@ -268,6 +270,12 @@ impl AgentHarness {
         self
     }
 
+    /// Where to keep what has worked.
+    pub fn with_habits(mut self, path: std::path::PathBuf) -> Self {
+        self.habits = Arc::new(crate::habits::Habits::load(path));
+        self
+    }
+
     pub fn with_context_sync<F>(mut self, f: F) -> Self
     where
         F: Fn(&str, Vec<String>) + Send + Sync + 'static,
@@ -292,16 +300,45 @@ impl AgentHarness {
                 ready_reply,
             )
             .await;
-        let mut st = self.live_status.write();
-        st.network_badge = ctx.network.notch_badge();
-        st.network_prompt = ctx.network.user_prompt();
-        drop(st);
+        {
+            let mut st = self.live_status.write();
+            st.network_badge = ctx.network.notch_badge();
+            st.network_prompt = ctx.network.user_prompt();
+        }
         if let Some(ref snap) = ctx.snapshot {
             self.record_snapshot_visit(snap);
         }
         if cfg.local_reflex_enabled && opendive_providers::discover_dive_vision().has_vision() {
             self.observer.prewarm_visual_eyes_once(ctx.snapshot.as_ref());
         }
+        self.read_along(ctx.prepared_ms).await;
+    }
+
+    /// Reads the window in front again and again from the first sound until the task starts, so that
+    /// the task never begins with waiting for the screen.
+    async fn read_along(&self, first_took: u64) {
+        static READING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if READING.swap(true, std::sync::atomic::Ordering::SeqCst) { return; }
+        let since = Instant::now();
+        // A slow page is read less often, so that at most half of the time goes into it.
+        let mut pause = first_took.clamp(150, 1200);
+        while since.elapsed() < Duration::from_secs(8) {
+            tokio::time::sleep(Duration::from_millis(pause)).await;
+            if self.status().running { break; }
+            let began = Instant::now();
+            let Ok(snap) = self.executor.uia.snapshot_foreground(90).await else { break };
+            // A task that has started meanwhile reads for itself.
+            if self.status().running { break; }
+            self.preparer.store_snapshot(snap);
+            pause = (began.elapsed().as_millis() as u64).clamp(150, 1200);
+        }
+        READING.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// The window in front as it was read last, unless another window has come to the front since.
+    fn screen_now(&self) -> Option<UiSnapshot> {
+        self.preparer.fresh_snapshot(Duration::from_millis(900))
+            .filter(|s| opendive_cursor::foreground_window_rect().is_none_or(|front| front.0 == s.window.hwnd))
     }
 
     /// Probes internet reachability/RTT and updates (or clears) the live network status badge
@@ -482,7 +519,12 @@ impl AgentHarness {
         )), 0));
         *guard_run_id.write() = Some(run_id.clone());
         // "Undo that" means the whole sentence.
-        if !same_sentence { self.executor.undo_log.begin(); }
+        if !same_sentence {
+            self.executor.undo_log.begin();
+            self.habits.begin(&input.text);
+        }
+        // Whether the steps of this run belong to one request, said once, and all of them worked.
+        let mut straight = !same_sentence;
         let attempt_id = self.traces.start_attempt(
             &run_id,
             CorrelationIds {
@@ -534,7 +576,7 @@ impl AgentHarness {
         let mut last_snap: Option<UiSnapshot> = match pinned_hwnd {
             None if crate::local::early_launch(&input, Some(&self.executor.apps)).is_some()
                 || crate::chain::begins(&input.text, input.is_final, Some(&self.executor.apps)) => {
-                self.preparer.fresh_snapshot(Duration::from_millis(350))
+                self.screen_now()
             }
             Some(hwnd) => {
                 let _ = self.executor.focus_hwnd(hwnd);
@@ -547,7 +589,7 @@ impl AgentHarness {
                     } => snap,
                 }
             }
-            None => match self.preparer.fresh_snapshot(Duration::from_millis(350)) {
+            None => match self.screen_now() {
                 Some(cached) => Some(cached),
                 None => tokio::select! {
                     biased;
@@ -884,6 +926,7 @@ impl AgentHarness {
                 break;
             }
             if let Some(change) = transition.take() {
+                straight = false;
                 bot_game = None;
                 #[cfg(target_os = "linux")]
                 { cookie_opened = false; }
@@ -1323,8 +1366,9 @@ impl AgentHarness {
             // as long as nothing but this sentence has acted.
             let by_voice = matches!(input.source, SteerSource::VoiceFinal | SteerSource::VoicePartial);
             let only_chain = streamed_actions_count == streamed_before && total_actions_count == actions_before + chain_done.len();
+            let known = cfg.learn_routines && if input.is_final { self.habits.steps(&input.text).is_some() } else { self.habits.may_become(&input.text) };
             let starts = (round == 1 || by_voice) && only_chain && chain_done.is_empty() && last_action_report.is_empty()
-                && crate::chain::begins(&input.text, input.is_final, Some(&self.executor.apps));
+                && (known || crate::chain::begins(&input.text, input.is_final, Some(&self.executor.apps)));
             let resumes = by_voice && only_chain
                 && crate::chain::resumes(&input.text, input.is_final, &chain_done, Some(&self.executor.apps));
             if (starts || resumes) && pinned_hwnd.is_none() && !cfg.controller_observation_mode
@@ -5942,6 +5986,7 @@ impl AgentHarness {
                                 #[cfg(target_os = "linux")]
                                 progress.input_failed(&planned.tool);
                                 escalation.record_stuck(strong_model);
+                                straight = false;
                                 self.live_status.write().action_flash = None;
                                 let emsg = format!("Error in {}: {err:#}", planned.tool);
                                 self.traces.push_event(
@@ -6062,6 +6107,10 @@ impl AgentHarness {
             } else {
                 final_summary.clone()
             };
+        }
+
+        if final_success && used_provider && cfg.learn_routines && straight && committed_prefix.is_empty() && input.is_final && pinned_hwnd.is_none() {
+            self.habits.learn(&input.text, &self.executor.undo_log.current());
         }
 
         // Persist a compact turn record to session-log.md for 1M+ token recall via memory_search!

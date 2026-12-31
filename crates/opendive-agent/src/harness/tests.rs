@@ -151,6 +151,12 @@ fn merges_multi_clause_voice_instructions_without_erasing_earlier_clauses() {
     assert_eq!(m2, "Niko Omilana. And play his most popular video. And comment Good video.");
     assert!(is_explicit_correction("Actually open Spotify instead"));
     assert!(!is_explicit_correction("And play his most popular video"));
+    // Redirecting keeps what it is about.
+    let said = |text: &str, utterance| SteerEvent { text: text.into(), word_count: text.split_whitespace().count(), is_final: true, session: Some(1), utterance: Some(utterance), ..SteerEvent::text_final(text, 1) };
+    let mut input = said("Klick auf das erste Video", 1);
+    let mut before = String::new();
+    apply_cumulative_voice_update(&mut input, &mut before, &said("Nein, das andere", 2));
+    assert_eq!(input.text, "Klick auf das erste Video. Nein, das andere");
 }
 
 #[test]

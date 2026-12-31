@@ -37,7 +37,8 @@ pub(super) fn apply_cumulative_voice_update(
     #[cfg(target_os = "linux")]
     let replace = replace && (matches!(agenda::route(input, ev), Some(Change::Replace(_)))
         || !opendive_voice::audience::follow_up(&ev.text));
-    if replace {
+    // "Nein, das andere" says nothing without the request before it.
+    if replace && !agenda::points_back(&ev.text) {
         committed_prefix.clear();
         *input = ev.clone();
         return;
@@ -89,6 +90,7 @@ pub(super) fn is_explicit_correction(text: &str) -> bool {
     ]
     .iter()
     .any(|p| lower.starts_with(p))
+        || agenda::corrects(text)
 }
 
 pub(super) fn merge_voice_clauses(existing: &str, addition: &str) -> String {

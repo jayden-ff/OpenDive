@@ -183,6 +183,10 @@ pub(crate) fn action_label(tool: &str) -> &'static str {
         "click_number" => "Clicking number",
         "app_control" => "Updating OpenDive",
         "system" => "Changing a setting",
+        "document" => "Writing a document",
+        "file" => "Working on files",
+        "video" => "Controlling the video",
+        "music" => "Finding music",
         "inspect" => "Reading controls",
         "wait" | "watch_dom" => "Watching for changes",
         "memory_save" => "Saving memory",
@@ -221,6 +225,8 @@ pub(crate) fn action_caption(tool: &str, args: &Value) -> String {
         "scroll" => ("Scrolling", arg("direction")),
         "hotkey" | "press" | "press_key" | "keypress" | "key" => ("Pressing", arg("keys")),
         "click" | "select" | "toggle" => (action_label(tool), arg("name")),
+        "document" => ("Writing", arg("title")),
+        "music" => ("Playing", arg("query")),
         "clipboard_write" | "clipboard_copy_files" if args["paste"] == true => return "Pasting".into(),
         _ => return action_label(tool).into(),
     };
@@ -320,7 +326,8 @@ impl ToolExecutor {
         } else {
             run.await?
         };
-        if let Some(did) = did.filter(|_| !action.aborted_by_user) {
+        if let Some(mut did) = did.filter(|_| !action.aborted_by_user) {
+            if tool == "file" { did.setting = crate::tools::BACK.lock().take(); }
             self.undo_log.add(did);
         }
         Ok(action)
@@ -1057,6 +1064,13 @@ impl ToolExecutor {
                         }
                     }
                     manage_window_hwnd(target.hwnd, action)?;
+                    if matches!(action_str, "left" | "right") {
+                        focus_for_keys(target.hwnd)?;
+                        send_hotkey(if action_str == "left" { "win+left" } else { "win+right" })?;
+                        // Windows offers the other windows for the free half. The user has not asked for that.
+                        tokio::time::sleep(Duration::from_millis(350)).await;
+                        send_hotkey("escape")?;
+                    }
                     if is_generic_browser && action_str.eq_ignore_ascii_case("focus") {
                         let deadline = Instant::now() + Duration::from_millis(200);
                         while foreground_window_rect().map(|w| w.0) != Some(target.hwnd) {
@@ -2627,6 +2641,105 @@ impl ToolExecutor {
             "system" => {
                 output = crate::system::run(args).await?;
                 summary = output.clone();
+            }
+
+            "document" => {
+                let word = args["format"] != "page" && self.apps.search(Some("word"), 6).iter()
+                    .any(|a| matches!(a.name.to_lowercase().as_str(), "word" | "microsoft word" | "word 2016" | "word 2019" | "word 2021" | "word 2024"))
+                    || args["format"] != "page" && !self.apps.search(Some("libreoffice writer"), 1).is_empty();
+                let path = crate::tools::document(args, word, &AppCatalog::resolve_known_path("documents").join("OpenDive"))?;
+                check_cancel()?;
+                AppCatalog::open_path(&path.to_string_lossy())?;
+                summary = format!("Wrote {}", short_label(&path.file_stem().unwrap_or_default().to_string_lossy(), 30));
+                output = format!("The finished document is saved as {} and opens now{}.", path.display(), if word { "" } else { " in the browser, because no Word was found" });
+                need_dom_refresh = true;
+                settle_ms = 85;
+            }
+
+            "file" => {
+                let home = opendive_core::paths::home_dir().ok_or_else(|| anyhow!("no user folder"))?;
+                // In the file manager a new folder belongs where the user is.
+                let named = args["name"].as_str().is_some_and(|n| !n.trim().is_empty()) || args["in"].as_str().is_some_and(|n| !n.trim().is_empty());
+                let explorer = last_snap.map(|s| &s.window).cloned().or(self.uia.foreground_window_info().await.ok())
+                    .filter(|w| args["action"] == "folder" && !named && w.process_name.to_lowercase().starts_with("explorer") && !w.title.is_empty() && w.title != "Program Manager");
+                if let Some(explorer) = explorer {
+                    focus_for_keys(explorer.hwnd)?;
+                    send_hotkey("ctrl+shift+n")?;
+                    *crate::tools::BACK.lock() = None;
+                    summary = "Made a new folder".into();
+                    output = "Made a new folder in the open Explorer window. Its name can be typed now.".into();
+                } else {
+                    let done = crate::tools::file(args, &home)?;
+                    *crate::tools::BACK.lock() = done.back;
+                    if let Some(open) = done.open {
+                        let path = open.to_string_lossy().to_string();
+                        // A downloaded program is only shown.
+                        let program = crate::consent::is_executable_path(&path);
+                        let shown = if program { open.parent().map(|p| p.to_string_lossy().to_string()).unwrap_or(path) } else { path };
+                        AppCatalog::open_path(&shown)?;
+                        output = if program { format!("{} is a program, so only its folder was opened", open.file_name().unwrap_or_default().to_string_lossy()) } else { done.said.clone() };
+                    } else {
+                        output = done.said.clone();
+                    }
+                    summary = short_label(&done.said, 40).to_string();
+                }
+                need_dom_refresh = true;
+                settle_ms = 85;
+            }
+
+            "video" => {
+                let keys = crate::tools::video_keys(args)?;
+                let on_youtube = |w: &WindowInfo| opendive_uia::is_browser_process(&w.process_name) && w.title.to_lowercase().contains("youtube");
+                let mut front = self.uia.foreground_window_info().await?;
+                if !on_youtube(&front) {
+                    (front, _) = self.try_activate_existing_tab("youtube", None).await.ok_or_else(|| anyhow!("no YouTube video is open"))?;
+                    tokio::time::sleep(Duration::from_millis(120)).await;
+                }
+                focus_for_keys(front.hwnd)?;
+                for key in keys {
+                    check_cancel()?;
+                    send_hotkey(key)?;
+                    tokio::time::sleep(Duration::from_millis(25)).await;
+                }
+                summary = format!("Video: {}", args["action"].as_str().unwrap_or("").replace('_', " "));
+                output = format!("{summary}. Sent to \"{}\".", front.title);
+                need_dom_refresh = true;
+                settle_ms = 40;
+            }
+
+            "music" => {
+                let query = args["query"].as_str().unwrap_or("").trim();
+                let installed = self.apps.search(Some("spotify"), 3).iter().any(|a| a.name.eq_ignore_ascii_case("spotify"));
+                let words = crate::local::encode_query_param(query).replace('+', "%20");
+                let address = match (installed, query.is_empty()) {
+                    (true, false) => format!("spotify:search:{words}"),
+                    (true, true) => "spotify:".into(),
+                    (false, false) => format!("https://open.spotify.com/search/{words}"),
+                    (false, true) => "https://open.spotify.com/".into(),
+                };
+                output = AppCatalog::open_url(&address)?;
+                if query.is_empty() {
+                    summary = "Opening Spotify".into();
+                } else {
+                    // Spotify needs a moment to find it, and longer if it has to start.
+                    let until = Instant::now() + Duration::from_secs(9);
+                    let mut playing = false;
+                    while !playing && Instant::now() < until {
+                        tokio::time::sleep(Duration::from_millis(250)).await;
+                        check_cancel()?;
+                        let Ok(now) = self.uia.snapshot_foreground(220).await else { continue };
+                        if !now.window.title.to_lowercase().contains("spotify") && !now.window.process_name.to_lowercase().contains("spotify") { continue; }
+                        let Some(button) = now.nodes.iter().find(|n| n.role == "btn" && crate::tools::plays(&n.name, query)) else { continue };
+                        let rect = button.rect;
+                        mouse_click(now.window.hwnd, (rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2, false, false)?;
+                        playing = true;
+                    }
+                    anyhow::ensure!(playing, "Spotify shows the results for \"{query}\", but nothing plays yet. Click the play button of the best result");
+                    summary = format!("Playing {}", short_label(query, 26));
+                    output = format!("Spotify plays the top result for \"{query}\".");
+                }
+                need_dom_refresh = true;
+                settle_ms = 60;
             }
 
             "app_control" => {

@@ -21,7 +21,7 @@ TOOLS (use exact schema):
 - switch_tab {target,fallback_url?,fallback_app?} (ALWAYS use for "go back to <site/app>" / returning to open TABS or OPEN windows; NEVER use alt+left for named targets)
 - close_tab {target,all?} (closes the open tab whose title contains target, all:true closes every one, such as all YouTube tabs; use it instead of clicking or ctrl+w for named tabs)
 - open_app {app,args?} | list_apps {query?} | open_path {path} | list_files {path,query?,sort?} | read_file {path}
-- list_windows {} | window_control {action:"focus|minimize|maximize|restore|close",title}
+- list_windows {} | window_control {action:"focus|minimize|maximize|restore|close|left|right",title} (left and right: that half of the screen)
 - click {id?,name?,visual?,x?,y?,double?,right?,number?} | type_text {text,id?,clear?,press_enter?} | toggle {id?,name?} | select {id?,name?} | expand {id?,expand?}
 - hotkey {keys,x?,y?} | scroll {direction:"down|up|left|right",amount (notches: 2=little,3=normal,6=lot),id?,name?,x?,y?}
 - drag {from_x?,from_y?,to_x?,to_y?,dx?,dy?,button?,modifiers?,hold_ms?,duration_ms?,easing?,relative?} | hold_key {key,duration_ms} | relative_move {dx,dy,duration_ms?,easing?}
@@ -31,7 +31,10 @@ TOOLS (use exact schema):
 - draw_strokes {strokes?,shapes?,smooth?} (only when the user wants lines by hand or something added to a drawing) | clipboard_read {max_chars?} | clipboard_write {text,paste?,x?,y?}
 - snippet {window?,crop?,max_width?,attach?,x?,y?,width?,height?,resolution?,copy_to_clipboard?,save_path?}
 - annotate_screen {id?,name?,visual?,color?,label?,duration_ms?,items?} | clear_annotations {} | app_control {action:"stop_listening|hide_notch|show_notch|open_window"}
-- system {action:"volume|mute|brightness|theme|lock|timer",level?:0-100,on?,dark?,seconds?,label?,cancel?} (sound, light, dark mode, lock, timers: never click through settings for these)
+- system {action:"volume|mute|brightness|theme|lock|timer|battery",level?:0-100,on?,dark?,seconds?,label?,cancel?} (sound, light, dark mode, lock, timers: never click through settings for these)
+- document {title,sections:[{heading?,text?,bullets?:[..],table?:[[..]]}]} (writes, saves and opens a finished document at once, in Word if there is one. ALWAYS use it for a new document, fact sheet, essay, report, letter or list, unless the user names another place or a text field is already open for it)
+- file {action:"newest|folder|rename|move|copy",path?,paths?,to?,name?,in?,kind?} (newest opens the latest file of a folder, folder makes one, to is a folder for move and copy and the new name for rename; use it instead of clicking in Explorer)
+- video {action:"forward|back|play_pause|restart|fullscreen|captions|faster|slower|next",seconds?} (controls the open YouTube video) | music {query} (plays it in Spotify, only if the user names Spotify)
 - wait {wait_for_button?,wait_for?,wait_gone?,watch_id?,watch_name?,current_value?,watch_text?,until_change?,ms?}
 - inspect {} | screenshot {resolution:"96p|144p|240p|360p|480p|720p",scope?,region?,som?}
 - memory_save {kind,key,content} | memory_search {query} | memory_read {file} | done {summary}

@@ -276,6 +276,30 @@ fn german_core(raw_text: &str) -> Vec<String> {
         .skip_while(|w| ["ja", "ok", "okay", "ah", "ahm", "eh", "ehm", "hm", "also", "so", "gut", "genau", "naja", "jo"].contains(&w.as_str())).collect()
 }
 
+/// "Nein, …", "doch lieber …", "ich meinte …", "nicht den, den anderen": what is being done is wrong.
+pub(crate) fn corrects(raw_text: &str) -> bool {
+    let words = german_core(raw_text);
+    let text = format!("{} ", words.join(" "));
+    let agrees = ["nein danke", "nein alles", "nein passt", "nein schon", "nein ist gut", "nein nichts"].iter().any(|p| text.starts_with(&format!("{p} ")));
+    !agrees && ["nein", "ne", "nee", "no", "quatsch", "falsch", "stattdessen", "halt nein", "warte nein", "doch lieber", "lieber", "ich meinte", "ich meine", "ich hab gemeint",
+        "ich habe gemeint", "ich sagte", "nicht das", "nicht den", "nicht die", "nicht da", "nicht hier", "nicht so", "doch nicht", "das falsche", "den falschen", "die falsche",
+        "das ist falsch", "das ist der falsche", "das ist die falsche", "das ist das falsche", "falsches", "falscher", "falsche",
+        "wrong", "not that", "not this", "the other one", "das andere", "den anderen", "die andere", "i meant", "i said"]
+        .iter().any(|p| text.starts_with(&format!("{p} ")))
+}
+
+/// A correction that only makes sense together with the request before it.
+pub(crate) fn points_back(raw_text: &str) -> bool {
+    if !corrects(raw_text) { return false; }
+    let words = german_core(raw_text);
+    // With a command of its own it stands alone, unless that command says "it" or "the other one".
+    let commands = words.iter().any(|w| crate::chain::VERBS.contains(&w.as_str())
+        || ["open", "launch", "close", "search", "find", "play", "go", "switch", "navigate"].contains(&w.as_str()));
+    let vague = words.iter().any(|w| ["andere", "anderen", "anderes", "anderer", "es", "ihn", "daruber", "darunter", "daneben", "nachste", "nachsten", "vorherige", "vorherigen", "obere", "oberen", "untere",
+        "unteren", "linke", "linken", "rechte", "rechten", "erste", "ersten", "zweite", "zweiten", "dritte", "dritten", "letzte", "letzten", "other", "it", "below", "above"].contains(&w.as_str()));
+    !commands || vague
+}
+
 /// "Ja, und mach noch …", "aber in Blau", "Beide, ja.": belongs to the task that is running.
 fn german_follow_up(raw_text: &str) -> bool {
     let words = german_core(raw_text);
@@ -1116,6 +1140,24 @@ pub(crate) fn route(active: &SteerEvent, ev: &SteerEvent) -> Option<Change> {
         return None;
     }
     Some(Change::Interrupt(ev.clone()))
+}
+
+#[cfg(test)]
+mod corrections {
+    use super::*;
+
+    #[test]
+    fn a_no_in_the_middle_of_a_task_is_understood() {
+        for text in ["Nein, das andere", "nein den zweiten Link", "Falsches Fenster", "ich meinte den Taschenrechner", "nicht den, den darunter", "ne doch lieber in Blau", "okay nein, klick auf das andere", "No, the other one"] {
+            assert!(corrects(text) && points_back(text), "{text}");
+        }
+        for text in ["Nein, öffne Paint", "nein such nach Katzen", "no, open Chrome"] {
+            assert!(corrects(text) && !points_back(text), "{text}");
+        }
+        for text in ["Nein danke", "nein, alles gut", "Öffne Paint", "und dann in Rot", "nichts", "Nebenan", "Lies das andere vor"] {
+            assert!(!corrects(text), "{text}");
+        }
+    }
 }
 
 #[cfg(test)]

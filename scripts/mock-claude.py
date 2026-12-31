@@ -43,6 +43,12 @@ def plan(text):
     free = re.search(r"^(.*male ihn) ach und so", goal)
     if free and "First check" in text:
         return json.dumps(dict(finished=free[1]))
+    # Two steps that no word list knows, for what is remembered.
+    if "runde kopfrechnen" in goal:
+        if "Click" in done or "click" in done:
+            return json.dumps(dict(done="Die Runde läuft."))
+        return json.dumps(dict(steps=[open_url("http://127.0.0.1:8123/game"), dict(tool="wait", args=dict(wait_for="Start the round", ms=8000)),
+                                      dict(tool="click", args=dict(name="Start the round"))]))
     # The first part of a long sentence is drawn while the rest is still being spoken.
     if "male ihn" in goal and "visual verif" in text.lower():
         return json.dumps(dict(done="Der Eiffelturm ist gemalt."))

@@ -60,12 +60,20 @@ impl AgentHarness {
                 heard.push(ev);
             }
             if heard.is_empty() {
-                match chain::next(&input.text, input.is_final, done, Some(&self.executor.apps)) {
+                let mut next = chain::next(&input.text, input.is_final, done, Some(&self.executor.apps));
+                if cfg.learn_routines && next == Next::Planner {
+                    if !input.is_final && self.habits.may_become(&input.text) {
+                        next = Next::Wait;
+                    } else if let Some(steps) = self.habits.steps(&input.text).filter(|_| input.is_final) {
+                        break self.run_habit(run_id, step, cfg, cancel_epoch, exec_gate, done, &steps, input, &mut run, &mut before_open).await;
+                    }
+                }
+                match next {
                     Next::Finished => break ChainEnd::Finished,
                     Next::Planner => break ChainEnd::Planner,
                     Next::Wait => {
                         // Loose words are understood elsewhere, and there they need not wait for their end.
-                        if !input.is_final && cfg.think_ahead && ProviderEngine::can_think_ahead(&cfg.provider)
+                        if !input.is_final && !(cfg.learn_routines && self.habits.may_become(&input.text)) && cfg.think_ahead && ProviderEngine::can_think_ahead(&cfg.provider)
                             && (chain::is_lost(&input.text, done, Some(&self.executor.apps))
                                 || chain::next(&input.text, true, done, Some(&self.executor.apps)) == Next::Planner
                                     && crate::scout::scout(&input.text, false, Some(&self.executor.apps)).steps.iter()
@@ -128,6 +136,60 @@ impl AgentHarness {
             }
         };
         run
+    }
+
+    /// Repeats what has worked for these words before. If something is different this time, the model goes on.
+    #[allow(clippy::too_many_arguments)]
+    async fn run_habit(
+        &self, run_id: &str, step: usize, cfg: &AppConfig, cancel_epoch: u64, exec_gate: &mut ExecutionGate, done: &mut Vec<crate::chain::Step>,
+        steps: &[crate::habits::Step], input: &SteerEvent, run: &mut ChainRun, before_open: &mut Option<WindowInfo>,
+    ) -> ChainEnd {
+        self.habits.used(&input.text);
+        // The first parts may have run while they were being said.
+        let already = done.iter().zip(steps).take_while(|(d, s)| d.tool == s.tool && d.args == s.args).count();
+        if already < done.len() { return ChainEnd::Planner; }
+        for next in &steps[already..] {
+            let Some(tool) = crate::habits::tool_name(&next.tool) else { return ChainEnd::Planner };
+            let next = crate::chain::Step { clause: input.text.clone(), tool, args: next.args.clone() };
+            let began = Instant::now();
+            run.first_dispatch.get_or_insert(began);
+            let result = tokio::select! {
+                biased;
+                _ = self.hub.cancelled() => {
+                    let _ = emergency_release_all_inputs();
+                    exec_gate.on_cancel();
+                    return ChainEnd::Cancelled;
+                }
+                result = self.chain_step(run_id, step, cfg, cancel_epoch, exec_gate, &next, done.last(), before_open) => result,
+            };
+            let took = began.elapsed().as_millis() as u64;
+            run.action_ms += took;
+            match result {
+                Ok(summary) => {
+                    self.traces.push_event(run_id, TraceEvent::new(step, TraceEventKind::ToolResult, format!("{summary}, as last time"), &next.clause).with_duration(took));
+                    run.log.push(format!("{summary} ({took} ms, as last time)"));
+                    done.push(next);
+                }
+                Err(e) => {
+                    self.habits.forget(&input.text);
+                    self.traces.push_event(run_id, TraceEvent::new(step, TraceEventKind::Error, "It worked differently last time", e.to_string()).with_duration(took));
+                    run.log.push(format!("Not done: {} {} ({e})", next.tool, next.args));
+                    return ChainEnd::Planner;
+                }
+            }
+        }
+        ChainEnd::Finished
+    }
+
+    /// Waits until the control with this name can be used.
+    async fn control_named(&self, name: &str) -> anyhow::Result<UiSnapshot> {
+        let until = Instant::now() + Duration::from_secs(6);
+        loop {
+            let now = self.executor.uia.snapshot_foreground(200).await?;
+            if now.nodes.iter().any(|n| n.name.trim() == name && n.is_enabled) { return Ok(now); }
+            anyhow::ensure!(Instant::now() < until, "there is no \"{name}\"");
+            tokio::time::sleep(Duration::from_millis(120)).await;
+        }
     }
 
     /// Lets the model plan the sentence while it is being spoken. Harmless steps that are certain run at once,
@@ -471,6 +533,8 @@ impl AgentHarness {
         let mut snap = None;
         if opens {
             *before_open = self.executor.uia.foreground_window_info().await.ok();
+        } else if let Some(name) = args["name"].as_str().filter(|_| matches!(tool, "click" | "select" | "toggle" | "expand" | "type_text")) {
+            snap = Some(self.control_named(name).await?);
         } else if tool == "type_text" && args["here"] == true {
             let here = self.executor.uia.snapshot_foreground(90).await?;
             let writable = here.nodes.iter().any(|n| matches!(n.role.as_str(), "edit" | "doc") && n.has_focus);

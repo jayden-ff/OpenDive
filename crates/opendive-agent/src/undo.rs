@@ -21,6 +21,8 @@ pub struct Did {
     pub windows: Vec<WindowInfo>,
     /// Role and content of the control before.
     pub control: Option<(String, Option<String>)>,
+    /// What the control is called.
+    pub name: Option<String>,
     /// The `system` arguments that bring back the earlier setting.
     pub setting: Option<Value>,
     command: u64,
@@ -56,19 +58,30 @@ impl Did {
         });
         Some(Self {
             tool: tool.into(), args: args.clone(), caption, window: snap.map(|s| s.window.clone()), windows: Vec::new(),
-            control: node.map(|n| (n.role.clone(), n.value.clone())), setting: None, command: 0, at: Instant::now(),
+            control: node.map(|n| (n.role.clone(), n.value.clone())), name: node.map(|n| n.name.clone()).or_else(|| args["name"].as_str().map(str::to_string)), setting: None, command: 0, at: Instant::now(),
         })
     }
 
     pub fn opens(&self) -> bool {
-        matches!(self.tool.as_str(), "open_app" | "open_url" | "open_path")
+        matches!(self.tool.as_str(), "open_app" | "open_url" | "open_path" | "document") || self.tool == "file" && self.args["action"] == "newest"
     }
 
     /// How to take it back.
     pub fn back(&self) -> Back {
         let role = self.control.as_ref().map_or("", |(role, _)| role.as_str());
         match self.tool.as_str() {
-            "open_app" | "open_url" | "open_path" => Back::Close,
+            "open_app" | "open_url" | "open_path" | "document" => Back::Close,
+            "file" if self.args["action"] == "newest" => Back::Close,
+            "file" => self.setting.clone().map_or(Back::Nothing, |args| Back::Step("file", args)),
+            "video" => match self.args["action"].as_str().unwrap_or("") {
+                action @ ("forward" | "back" | "faster" | "slower") => {
+                    let other = match action { "forward" => "back", "back" => "forward", "faster" => "slower", _ => "faster" };
+                    Back::Step("video", json!({"action": other, "seconds": self.args["seconds"]}))
+                }
+                "fullscreen" | "captions" | "theater" | "play_pause" | "mute" => Back::Step("video", self.args.clone()),
+                _ => Back::Nothing,
+            },
+            "music" => Back::Keys("media_play_pause"),
             // What was sent with Enter does not come back by editing the field.
             "type_text" if self.args["press_enter"] == true => Back::Nothing,
             "type_text" => Back::Text(self.control.as_ref().and_then(|(_, value)| value.clone())),
@@ -94,7 +107,7 @@ impl Did {
             "close_tab" if self.args["all"] != true => Back::Keys("ctrl+shift+t"),
             "window_control" => match self.args["action"].as_str().unwrap_or("focus") {
                 "focus" => Back::Front,
-                "minimize" | "maximize" => Back::Step("window_control", json!({"action": "restore"})),
+                "minimize" | "maximize" | "left" | "right" => Back::Step("window_control", json!({"action": "restore"})),
                 "close" if self.args["app"].is_string() => Back::Step("open_app", json!({"app": self.args["app"]})),
                 _ => Back::Nothing,
             },
@@ -141,6 +154,12 @@ impl UndoLog {
         log.1.push(did);
         let extra = log.1.len().saturating_sub(KEPT);
         log.1.drain(..extra);
+    }
+
+    /// What the current command has done so far.
+    pub fn current(&self) -> Vec<Did> {
+        let log = self.0.lock();
+        log.1.iter().filter(|d| d.command == log.0).cloned().collect()
     }
 
     /// Takes the actions of the last command, or all recent ones, the newest first.

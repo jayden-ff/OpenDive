@@ -212,6 +212,25 @@ pub(super) fn model_settings(s: &CompanionState, k: &Kit, stack: bool, overlays:
                 k,
             ));
         }
+        options = options.child(toggle_row(
+            "Remember what worked",
+            "The same words run without the model the next time, and so at once. Saying \"no\" or \"undo that\" right after it forgets it. Kept only on this computer.",
+            s.cfg_snapshot.learn_routines,
+            "sw-learn-routines",
+            |s: &mut CompanionState| {
+                s.cfg_snapshot.learn_routines = !s.cfg_snapshot.learn_routines;
+                s.commit_config(true);
+            },
+            k,
+        ));
+        let known = s.deps.as_ref().map_or(0, |deps| deps.harness.habits.count());
+        if known > 0 {
+            options = options.child(row().w_full().items_center().justify_between().gap(12.)
+                .child(field_label(&format!("{known} remembered")))
+                .child(Button::new("Forget all").variant(ButtonVariant::GhostMuted).control_size(ControlSize::Small)
+                    .on_press(|s: &mut CompanionState| if let Some(deps) = &s.deps { deps.harness.habits.clear(); })
+                    .build(k).key("btn-forget-routines")));
+        }
         if s.cfg_snapshot.provider.supports_cli_isolation() {
             options = options.child(toggle_row(
                 "Skip personal extensions",

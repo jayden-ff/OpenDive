@@ -6,7 +6,7 @@ use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT,
+    MapVirtualKeyW, VkKeyScanW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT,
     KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MAPVK_VK_TO_VSC,
     MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_HWHEEL, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
     MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN,
@@ -989,6 +989,18 @@ fn parse_hotkey_vks(combo: &str) -> Result<Vec<VIRTUAL_KEY>> {
     let parts = split_combo(combo)?;
     let mut vks = Vec::with_capacity(parts.len());
     for part in &parts {
+        // Characters such as ">" sit on other keys on every keyboard.
+        let mut one = part.encode_utf16();
+        if let (Some(c), None, None) = (one.next(), one.next(), parse_vk(part)) {
+            let found = unsafe { VkKeyScanW(c) };
+            if found != -1 {
+                for (bit, held) in [(1, VK_SHIFT), (2, VK_CONTROL), (4, VK_MENU)] {
+                    if (found >> 8) & bit != 0 && !vks.contains(&held) { vks.push(held); }
+                }
+                vks.push(VIRTUAL_KEY((found & 0xff) as u16));
+                continue;
+            }
+        }
         let vk = parse_vk(part).ok_or_else(|| anyhow!("unknown key '{}'", part))?;
         vks.push(vk);
     }

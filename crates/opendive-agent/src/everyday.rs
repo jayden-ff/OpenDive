@@ -34,7 +34,7 @@ fn after(raw: &str, start: &str) -> Option<String> {
 pub(crate) fn action(raw: &str) -> Option<Action> {
     let text = plain(raw);
     let text = text.as_str();
-    keys(text).or_else(|| SYSTEM.then(|| system(text)).flatten()).or_else(|| web(raw)).or_else(|| answer(text))
+    keys(text).or_else(|| SYSTEM.then(|| system(text)).flatten()).or_else(|| crate::phrases::action(raw)).or_else(|| web(raw)).or_else(|| answer(text))
 }
 
 
@@ -124,10 +124,10 @@ fn system(text: &str) -> Option<Action> {
         | "timer stoppen" | "cancel the timer" | "stop the timer" => return run(json!({"action": "timer", "cancel": true})),
         _ => {}
     }
-    level(text).or_else(|| timer(text)).and_then(run)
+    level(text).or_else(|| timer(text)).or_else(|| alarm(text, Local::now().time())).and_then(run)
 }
 
-fn number(word: &str) -> Option<f64> {
+pub(crate) fn number(word: &str) -> Option<f64> {
     let digits = word.trim_end_matches('%').replace(',', ".");
     if digits.starts_with(|c: char| c.is_ascii_digit()) {
         return digits.parse().ok();
@@ -154,7 +154,7 @@ fn level(text: &str) -> Option<Value> {
     ].iter().find_map(|(what, p)| text.strip_prefix(p).map(|r| (*what, r)))?;
     let rest = rest.trim_end_matches(" prozent").trim_end_matches(" percent").trim_end_matches(" %");
     let level = match rest {
-        "maximum" | "max" | "voll" | "full" => 100.,
+        "maximum" | "max" | "voll" | "full" | "ganz hoch" | "ganz laut" => 100.,
         "die halfte" | "halb" | "half" => 50.,
         n => number(n)?,
     };
@@ -192,11 +192,31 @@ fn timer(text: &str) -> Option<Value> {
             String::new()
         }
         "erinner mich in" | "erinnere mich in" | "remind me in" => {
-            ["an die ", "an das ", "an den ", "an ", "about the ", "about ", "to "].iter().find_map(|p| rest.strip_prefix(p))?.to_string()
+            ["ans ", "an die ", "an das ", "an den ", "an ", "about the ", "about ", "to "].iter().find_map(|p| rest.strip_prefix(p))?.to_string()
         }
         _ => return None,
     };
     (1. ..=86_400.).contains(&seconds).then(|| json!({"action": "timer", "seconds": seconds.round() as u64, "label": label}))
+}
+
+/// "Stell einen Wecker auf 7 Uhr 30". It rings within the next 24 hours, as long as OpenDive runs.
+fn alarm(text: &str, now: chrono::NaiveTime) -> Option<Value> {
+    let rest = ["stell einen wecker auf ", "stelle einen wecker auf ", "stell mir einen wecker auf ", "stell den wecker auf ", "stell mir den wecker auf ", "stell einen wecker fur ", "stell mir einen wecker fur ", "wecker auf ", "wecker fur ", "weck mich um ", "wecke mich um ",
+        "set an alarm for ", "set alarm for ", "wake me at ", "wake me up at "].iter().find_map(|p| text.strip_prefix(p))?;
+    let words: Vec<&str> = rest.split(' ').filter(|w| !matches!(*w, "uhr" | "o'clock" | "oclock")).collect();
+    let clock = |w: &str| w.split_once([':', '.']).map_or_else(|| number(w).map(|h| (h, 0.)), |(h, m)| Some((h.parse().ok()?, m.parse().ok()?)));
+    let (mut hour, minute) = match words.as_slice() {
+        ["halb", h] => (number(h)? - 1., 30.),
+        [t] | [t, "am" | "morgens" | "fruh"] => clock(t)?,
+        [t, "pm" | "abends"] => { let (h, m) = clock(t)?; (if h < 12. { h + 12. } else { h }, m) }
+        [h, m] => (number(h)?, number(m)?),
+        _ => return None,
+    };
+    if hour < 0. { hour = 23.; }
+    if hour == 24. { hour = 0.; }
+    let at = chrono::NaiveTime::from_hms_opt(hour as u32, minute as u32, 0).filter(|_| hour.fract() == 0. && minute.fract() == 0.)?;
+    let left = (at - now).num_seconds().rem_euclid(86_400);
+    (left > 0).then(|| json!({"action": "timer", "seconds": left, "label": at.format("%H:%M").to_string()}))
 }
 
 fn languages(name: &str) -> Option<&'static str> {
@@ -232,6 +252,33 @@ fn web(raw: &str) -> Option<Action> {
             return page(format!("https://www.google.com/search?q={word}+{}", encode(&rest)));
         }
     }
+    if matches!(text.as_str(), "zeig mir die nachrichten" | "zeig die nachrichten" | "nachrichten" | "was gibt es neues" | "was gibts neues" | "was ist heute passiert" | "was ist in der welt los"
+        | "show me the news" | "news" | "what's in the news" | "whats the news" | "what's the news")
+    {
+        return page(if text.contains("new") && !text.contains("neu") { "https://news.google.com/?hl=en" } else { "https://news.google.com/?hl=de" }.into());
+    }
+    if let Some(query) = looked_up(raw, &text) { return page(format!("https://www.google.com/search?q={}", encode(&query))); }
+    if let Some(query) = pictures(raw) { return page(format!("https://www.google.com/search?udm=2&q={}", encode(&query))); }
+    if let Some(topic) = videos_about(raw) { return page(format!("https://www.youtube.com/results?search_query={}", encode(&topic))); }
+    if let Some(place) = on_the_map(raw) { return page(format!("https://www.google.com/maps/search/{}", encode(&place))); }
+    if let Some((what, code)) = meaning(raw) { return page(format!("https://translate.google.com/?sl=auto&tl={code}&op=translate&text={}", encode(&what))); }
+    for (start, base) in [("neue notiz", "https://keep.new"), ("mach eine neue notiz", "https://keep.new"), ("neuer termin", "https://cal.new"), ("neuen termin", "https://cal.new"),
+        ("mach einen neuen termin", "https://cal.new"), ("offne einen neuen termin", "https://cal.new"), ("neuer termin im kalender", "https://cal.new"), ("neues formular", "https://forms.new"),
+        ("neues google formular", "https://forms.new"), ("neues meeting", "https://meet.new"), ("starte ein meeting", "https://meet.new"), ("erstelle eine neue prasentation", "https://slides.new"),
+        ("mach eine neue prasentation", "https://slides.new"), ("mach eine neue tabelle", "https://sheets.new"), ("erstelle eine neue tabelle", "https://sheets.new"),
+        ("mach ein neues google dokument", "https://docs.new"), ("erstelle ein neues google dokument", "https://docs.new"), ("new note", "https://keep.new"), ("new meeting", "https://meet.new"),
+        ("new event", "https://cal.new"), ("new form", "https://forms.new")] {
+        if text == start { return page(base.into()); }
+    }
+    // "Zeig mir den Weg von Berlin nach Hamburg"
+    for start in ["route von", "zeig mir den weg von", "zeig mir die route von", "zeig die route von", "weg von", "wie komme ich von", "directions from", "show me the way from", "route from"] {
+        let Some(rest) = after(raw, start) else { continue };
+        let words: Vec<&str> = rest.split_whitespace().collect();
+        let Some(to) = words.iter().position(|w| matches!(fold(w).as_str(), "nach" | "to" | "bis")).filter(|at| *at > 0 && at + 1 < words.len()) else { continue };
+        let (from, goal) = (words[..to].join(" "), words[to + 1..].join(" "));
+        if ["hier", "here", "zuhause", "home", "da", "dort"].contains(&fold(&from).as_str()) { continue; }
+        return page(format!("https://www.google.com/maps/dir/?api=1&origin={}&destination={}", encode(&from), encode(&goal)));
+    }
     for start in ["route nach", "zeig mir den weg nach", "zeig mir die route nach", "zeig die route nach", "navigiere nach", "navigier nach",
         "wie komme ich nach", "directions to", "show me the way to", "navigate to"]
     {
@@ -244,10 +291,22 @@ fn web(raw: &str) -> Option<Action> {
         let words: Vec<&str> = rest.split_whitespace().collect();
         let [text @ .., link, language] = words.as_slice() else { continue };
         if text.is_empty() || !matches!(fold(link).as_str(), "auf" | "ins" | "in" | "to" | "into") { continue; }
+        // "ins Spanische"
+        let language = &fold(language); let language = &language.strip_suffix("sche").map_or(language.clone(), |stem| format!("{stem}sch"));
         // "Übersetze das …" means something on the screen.
         if matches!(fold(text[0]).as_str(), "das" | "die" | "den" | "diesen" | "diese" | "dieses" | "this" | "that" | "the" | "it") { continue; }
         let Some(code) = languages(&fold(language)) else { continue };
         return page(format!("https://translate.google.com/?sl=auto&tl={code}&op=translate&text={}", encode(&text.join(" "))));
+    }
+    for start in ["spiel mir", "spiele mir", "spiel", "spiele", "play", "such", "suche"] {
+        let Some(rest) = after(raw, start) else { continue };
+        let folded = fold(&rest);
+        let Some(end) = [" auf spotify ab", " auf spotify", " bei spotify", " on spotify", " in spotify"].iter().find(|end| folded.ends_with(**end)) else { continue };
+        let title: String = rest.chars().take(rest.chars().count() - end.chars().count()).collect();
+        let mut words: Vec<&str> = title.split_whitespace().collect();
+        while words.len() > 1 && matches!(fold(words[0]).as_str(), "musik" | "music" | "etwas" | "was" | "von" | "by" | "das" | "lied" | "song" | "nach" | "some" | "mal" | "the" | "den" | "ein") { words.remove(0); }
+        let title = words.join(" ");
+        if title.chars().count() >= 2 && !matches!(fold(&title).as_str(), "musik" | "music" | "etwas" | "was" | "es" | "it") { return Some(("music", json!({"query": title}))); }
     }
     for start in ["spiel mir", "spiele mir", "spiel", "spiele", "play"] {
         let Some(rest) = after(raw, start) else { continue };
@@ -268,6 +327,75 @@ fn web(raw: &str) -> Option<Action> {
         }
     }
     None
+}
+
+/// Questions Google answers at the top of its page: "Wie warm ist es heute", "100 Euro in Dollar".
+fn looked_up(raw: &str, text: &str) -> Option<String> {
+    let clean = raw.trim().trim_end_matches(['.', '!', '?']).to_string();
+    let asks = matches!(text, "wie warm ist es" | "wie warm ist es heute" | "wie kalt ist es" | "wie kalt ist es heute" | "wie warm wird es heute" | "wie warm wird es morgen" | "regnet es" | "regnet es heute"
+        | "regnet es morgen" | "wird es heute regnen" | "wird es morgen regnen" | "brauche ich heute einen regenschirm" | "brauche ich einen regenschirm" | "wie wird das wetter am wochenende"
+        | "how warm is it" | "how cold is it" | "is it going to rain" | "will it rain today" | "will it rain tomorrow");
+    if asks { return Some(format!("wetter {}", if text.contains("morgen") || text.contains("tomorrow") { "morgen" } else if text.contains("wochenende") { "wochenende" } else { "heute" })); }
+    if let Some(rest) = ["what's the weather ", "whats the weather ", "how's the weather "].iter().find_map(|p| text.strip_prefix(p)) { return Some(format!("weather {rest}")); }
+    const MONEY: &[&str] = &["euro", "euros", "dollar", "dollars", "pfund", "pounds", "franken", "yen", "zloty", "lira", "kronen", "rubel", "rupien", "bitcoin", "bitcoins", "yuan"];
+    let words: Vec<&str> = text.split(' ').collect();
+    let sums = words.iter().filter(|w| MONEY.contains(w)).count() == 2 && words.iter().any(|w| number(w).is_some())
+        && words.iter().all(|w| MONEY.contains(w) || number(w).is_some() || matches!(*w, "wie" | "viel" | "wieviel" | "sind" | "ist" | "in" | "how" | "many" | "much" | "is" | "are" | "rechne" | "um" | "convert" | "to" | "wechselkurs"));
+    sums.then_some(clean)
+}
+
+/// "Zeig mir Bilder vom Eiffelturm"
+fn pictures(raw: &str) -> Option<String> {
+    for start in ["zeig mir", "zeige mir", "zeig", "such", "suche", "such mir", "suche nach", "such nach", "show me", "show", "find", "search for"] {
+        let Some(rest) = after(raw, start) else { continue };
+        for kind in ["bilder", "ein paar bilder", "bild", "fotos", "ein paar fotos", "ein bild", "ein foto", "pictures", "photos", "images", "some pictures", "a picture"] {
+            let Some(what) = ["von", "vom", "von einem", "von einer", "of", "of a"].iter().rev().find_map(|link| after(&rest, &format!("{kind} {link}"))) else { continue };
+            // "Bilder von gestern" are the user's own.
+            let own = what.split_whitespace().any(|w| matches!(fold(w).as_str(), "gestern" | "heute" | "mir" | "meinem" | "meiner" | "meinen" | "uns" | "unserem" | "letzten" | "letzter" | "letztem" | "ihm" | "ihr"
+                | "me" | "my" | "us" | "our" | "yesterday" | "last" | "und" | "and" | "auf" | "aus" | "in" | "davon" | "it" | "them" | "him" | "her" | "dem" | "der"));
+            return (!own && what.split_whitespace().count() <= 6).then_some(what);
+        }
+    }
+    None
+}
+
+/// "Such ein Video über Quantenphysik", "zeig mir Videos von Katzen"
+fn videos_about(raw: &str) -> Option<String> {
+    for start in ["zeig mir", "zeige mir", "zeig", "such mir", "suche mir", "such", "suche", "such nach", "suche nach", "finde", "show me", "find", "search for", "find me"] {
+        let Some(rest) = after(raw, start) else { continue };
+        for kind in ["videos", "ein video", "ein paar videos", "einen film", "a video", "some videos"] {
+            let Some(what) = ["uber", "zu", "zum", "zum thema", "zur", "von", "about", "of", "on"].iter().rev().find_map(|link| after(&rest, &format!("{kind} {link}"))) else { continue };
+            let unclear = what.split_whitespace().any(|w| matches!(fold(w).as_str(), "gestern" | "vorhin" | "ihm" | "ihr" | "dem" | "das" | "davon" | "meinem" | "meinen" | "meiner" | "mir" | "me" | "my" | "it" | "him" | "her" | "them" | "und" | "and"
+                | "auf" | "letzten" | "yesterday" | "last"));
+            return (!unclear && what.split_whitespace().count() <= 6).then_some(what);
+        }
+    }
+    None
+}
+
+/// "Zeig mir Berlin auf der Karte", "Tankstellen in der Nähe"
+fn on_the_map(raw: &str) -> Option<String> {
+    let clean = raw.trim().trim_end_matches(['.', '!', '?']);
+    let folded = fold(clean);
+    let map = [" auf der karte", " auf google maps", " auf maps", " on the map", " on google maps", " in google maps"].iter().find(|end| folded.ends_with(**end));
+    let near = [" in der nahe", " in meiner nahe", " hier in der nahe", " near me", " nearby", " hier in der gegend"].iter().find(|end| folded.ends_with(**end));
+    let end = map.or(near)?;
+    let head: String = clean.chars().take(folded.chars().count() - end.chars().count()).collect();
+    let mut words: Vec<&str> = head.split_whitespace().collect();
+    while words.first().is_some_and(|w| matches!(fold(w).as_str(), "zeig" | "zeige" | "mir" | "mal" | "bitte" | "wo" | "ist" | "sind" | "liegt" | "gibt" | "es" | "finde" | "such" | "suche" | "nach" | "ein" | "eine" | "einen"
+        | "show" | "me" | "where" | "is" | "find" | "are" | "there" | "the" | "a" | "das" | "der" | "die" | "den" | "welche" | "hier")) { words.remove(0); }
+    let vague = words.iter().any(|w| matches!(fold(w).as_str(), "das" | "es" | "und" | "and" | "dort" | "da" | "it" | "that" | "wohnung" | "geh" | "gehe" | "offne" | "open" | "go" | "mein" | "meine" | "ich" | "freunde"));
+    (!words.is_empty() && words.len() <= 5 && !vague).then(|| if near.is_some() && map.is_none() { format!("{} in der Nähe", words.join(" ")) } else { words.join(" ") })
+}
+
+/// "Was heißt Hund auf Englisch", "wie sagt man Danke auf Französisch"
+fn meaning(raw: &str) -> Option<(String, &'static str)> {
+    let rest = ["was heist", "was bedeutet", "wie heist", "wie sagt man", "how do you say", "what is"].iter().find_map(|start| after(raw, start))?;
+    let words: Vec<&str> = rest.split_whitespace().collect();
+    let [text @ .., link, language] = words.as_slice() else { return None };
+    let pointed = text.first().is_some_and(|w| text.len() <= 2 && matches!(fold(w).as_str(), "das" | "dieses" | "diese" | "dieser" | "this" | "that" | "it" | "es"));
+    (!text.is_empty() && !pointed && matches!(fold(link).as_str(), "auf" | "in")).then_some(())?;
+    Some((text.join(" ").trim_matches(['"', '„', '“']).to_string(), languages(&fold(language))?))
 }
 
 fn is_host(raw: &str) -> bool {
@@ -293,12 +421,54 @@ fn answer(text: &str) -> Option<Action> {
         "what day is it" | "what's the date" | "what is the date" | "what day is it today" => return reply(format!("Today is {}.", now.format("%A, %B %-d, %Y"))),
         _ => {}
     }
+    if let Some(said) = small_talk(text, now) { return reply(said); }
     let (sum, german) = [("was ist ", true), ("was sind ", true), ("wie viel ist ", true), ("wieviel ist ", true), ("was macht ", true), ("rechne ", true), ("berechne ", true), ("calculate ", false),
         ("what is ", false), ("what's ", false), ("how much is ", false)].iter().find_map(|(p, g)| text.strip_prefix(p).map(|r| (r, *g)))?;
     let value = calculate(sum)?;
     let mut shown = format!("{}", (value * 1e6).round() / 1e6);
     if german { shown = shown.replace('.', ","); }
     reply(format!("{shown}"))
+}
+
+/// Weeks, days until a date, coins, dice and units.
+fn small_talk(text: &str, now: chrono::DateTime<Local>) -> Option<String> {
+    let comma = |n: f64| format!("{}", (n * 100.).round() / 100.).replace('.', ",");
+    let random = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos() / 97);
+    match text {
+        "welche kalenderwoche haben wir" | "welche kalenderwoche ist heute" | "welche woche haben wir" | "kalenderwoche" | "welche kw haben wir" => return Some(format!("Kalenderwoche {}.", now.iso_week().week())),
+        "which week is it" | "what week is it" => return Some(format!("Week {}.", now.iso_week().week())),
+        "wirf eine munze" | "wirf ne munze" | "munze werfen" | "kopf oder zahl" => return Some(if random() % 2 == 0 { "Kopf." } else { "Zahl." }.into()),
+        "flip a coin" => return Some(if random() % 2 == 0 { "Heads." } else { "Tails." }.into()),
+        "wurfel" | "wurfel mal" | "wurfle" | "wurfle mal" | "wirf einen wurfel" | "roll a dice" | "roll a die" => return Some(format!("{}.", random() % 6 + 1)),
+        _ => {}
+    }
+    if let Some(day) = ["wie viele tage sind es noch bis ", "wie viele tage noch bis ", "wie viele tage bis ", "wie lange noch bis ", "wie lange ist es noch bis ", "wie viele tage sind es bis "].iter().find_map(|p| text.strip_prefix(p)) {
+        let (month, date) = match day.trim_start_matches("zu ").trim_start_matches("zum ") {
+            "weihnachten" | "heiligabend" => (12, 24), "silvester" => (12, 31), "neujahr" => (1, 1), "halloween" => (10, 31), "nikolaus" => (12, 6), "valentinstag" => (2, 14),
+            "tag der deutschen einheit" => (10, 3), _ => return None,
+        };
+        let today = now.date_naive();
+        let next = [now.year(), now.year() + 1].iter().filter_map(|y| chrono::NaiveDate::from_ymd_opt(*y, month, date)).find(|d| *d >= today)?;
+        return Some(match (next - today).num_days() { 0 => "Das ist heute.".into(), 1 => "Noch ein Tag.".into(), n => format!("Noch {n} Tage.") });
+    }
+    // "Wie viel sind 5 Meilen in Kilometer"
+    let rest = ["wie viel sind ", "wie viel ist ", "wieviel sind ", "was sind ", "rechne ", "convert ", "how much is ", "what is "].iter().find_map(|p| text.strip_prefix(p)).unwrap_or(text);
+    let words: Vec<&str> = rest.split(' ').collect();
+    let &[amount, from, "in" | "to", to] = words.as_slice() else { return None };
+    let amount = number(amount)?;
+    const UNITS: &[(&str, u8, f64)] = &[
+        ("kilometer", 0, 1000.), ("kilometern", 0, 1000.), ("km", 0, 1000.), ("meter", 0, 1.), ("metern", 0, 1.), ("m", 0, 1.), ("zentimeter", 0, 0.01), ("zentimetern", 0, 0.01), ("cm", 0, 0.01),
+        ("millimeter", 0, 0.001), ("mm", 0, 0.001), ("meilen", 0, 1609.344), ("meile", 0, 1609.344), ("miles", 0, 1609.344), ("zoll", 0, 0.0254), ("inch", 0, 0.0254), ("inches", 0, 0.0254),
+        ("fus", 0, 0.3048), ("feet", 0, 0.3048), ("yards", 0, 0.9144), ("kilogramm", 1, 1000.), ("kilo", 1, 1000.), ("kg", 1, 1000.), ("gramm", 1, 1.), ("g", 1, 1.), ("tonnen", 1, 1e6),
+        ("pounds", 1, 453.592_37), ("pfund", 1, 500.), ("unzen", 1, 28.349_523), ("ounces", 1, 28.349_523), ("liter", 2, 1.), ("litern", 2, 1.), ("milliliter", 2, 0.001), ("ml", 2, 0.001),
+        ("gallonen", 2, 3.785_412), ("gallons", 2, 3.785_412), ("stunden", 3, 3600.), ("minuten", 3, 60.), ("sekunden", 3, 1.), ("tage", 3, 86400.), ("tagen", 3, 86400.), ("wochen", 3, 604_800.),
+        ("hours", 3, 3600.), ("minutes", 3, 60.), ("seconds", 3, 1.), ("days", 3, 86400.), ("weeks", 3, 604_800.),
+    ];
+    if from.starts_with("grad") || from == "celsius" && to == "fahrenheit" { return (from == "celsius").then(|| format!("{} °F", comma(amount * 1.8 + 32.))); }
+    if from == "fahrenheit" && to == "celsius" { return Some(format!("{} °C", comma((amount - 32.) / 1.8))); }
+    let unit = |name: &str| UNITS.iter().find(|u| u.0 == name);
+    let (a, b) = (unit(from)?, unit(to)?);
+    (a.1 == b.1).then(|| format!("{} {}", { let n = amount * a.2 / b.2; if n.abs() < 0.01 { format!("{n}").replace('.', ",") } else { comma(n) } }, to))
 }
 
 /// Numbers with plus, minus, times and divided by, and "15 Prozent von 80".
@@ -338,9 +508,24 @@ fn calculate(text: &str) -> Option<f64> {
 }
 
 fn factor(words: &[&str], at: &mut usize, operations: &mut usize) -> Option<f64> {
+    if matches!(words.get(*at), Some(&("die" | "der" | "the"))) { *at += 1; }
     let word = *words.get(*at)?;
-    let value = number(word)?;
+    // "die Wurzel aus 144"
+    if matches!(word, "wurzel" | "quadratwurzel") || word == "square" && words.get(*at + 1) == Some(&"root") {
+        *at += if word == "square" { 2 } else { 1 };
+        if matches!(words.get(*at), Some(&("aus" | "von" | "of"))) { *at += 1; }
+        let value = number(words.get(*at)?)?;
+        *at += 1;
+        *operations += 1;
+        return Some(value.sqrt());
+    }
+    let mut value = number(word)?;
     *at += 1;
+    match words.get(*at) {
+        Some(&"hoch") => { value = value.powf(number(words.get(*at + 1)?)?); *at += 2; *operations += 1; }
+        Some(&("quadrat" | "squared")) => { value *= value; *at += 1; *operations += 1; }
+        _ => {}
+    }
     let percent = word.ends_with('%') || matches!(words.get(*at), Some(&("prozent" | "percent" | "%")));
     if !percent { return Some(value); }
     if !word.ends_with('%') { *at += 1; }
@@ -361,7 +546,7 @@ mod tests {
     #[test]
     fn sound_windows_and_settings() {
         assert_eq!(run("Mach den Ton aus."), r#"system {"action":"mute","on":true}"#);
-        assert_eq!(run("Kannst du bitte mal den Ton ausmachen"), "model");
+        assert_eq!(run("Kannst du bitte mal den Ton ausmachen"), run("Ton aus"));
         assert_eq!(run("Pause"), r#"hotkey {"keys":"media_play_pause"}"#);
         assert_eq!(run("Schieb das Fenster nach links"), r#"hotkey {"keys":"win+left"}"#);
         assert_eq!(run("Snap window right"), r#"hotkey {"keys":"win+right"}"#);
@@ -389,6 +574,7 @@ mod tests {
         assert_eq!(run("Öffne spiegel.de"), r#"open_url {"url":"https://spiegel.de"}"#);
         assert_eq!(run("Öffne notizen.txt"), "model");
         assert_eq!(run("Wie wird das Wetter morgen in Köln?"), r#"open_url {"url":"https://www.google.com/search?q=wetter+morgen+in+K%C3%B6ln"}"#);
+        assert_eq!(run("Zeig mir den Weg von Berlin nach Hamburg"), r#"open_url {"url":"https://www.google.com/maps/dir/?api=1&origin=Berlin&destination=Hamburg"}"#);
         assert_eq!(run("Route nach Hamburg"), r#"open_url {"url":"https://www.google.com/maps/dir/?api=1&destination=Hamburg"}"#);
         assert_eq!(run("Übersetze Guten Morgen auf Spanisch"),
             r#"open_url {"url":"https://translate.google.com/?sl=auto&tl=es&op=translate&text=Guten+Morgen"}"#);
@@ -396,6 +582,41 @@ mod tests {
         assert_eq!(run("Spiel Bohemian Rhapsody auf YouTube"), r#"play_video {"query":"Bohemian Rhapsody"}"#);
         assert_eq!(run("Spiel Queen"), "model");
         assert_eq!(run("Schreib eine Mail an Tom"), "model");
+    }
+
+    #[test]
+    fn alarms_find_the_next_time() {
+        let at = |text: &str| alarm(text, chrono::NaiveTime::from_hms_opt(22, 0, 0).unwrap()).map(|a| (a["seconds"].as_u64().unwrap(), a["label"].as_str().unwrap().to_string()));
+        assert_eq!(at("stell einen wecker auf 7 uhr"), Some((9 * 3600, "07:00".into())));
+        assert_eq!(at("weck mich um halb acht"), Some((9 * 3600 + 1800, "07:30".into())));
+        assert_eq!(at("weck mich um 6 uhr 45"), Some((8 * 3600 + 2700, "06:45".into())));
+        assert_eq!(at("wake me at 11 pm"), Some((3600, "23:00".into())));
+        assert_eq!(at("weck mich um 25"), None);
+        assert_eq!(at("weck mich um acht wenn es regnet"), None);
+    }
+
+    #[test]
+    fn questions_and_places() {
+        for (text, wants) in [
+            ("Zeig mir Bilder vom Eiffelturm", "https://www.google.com/search?udm=2&q=Eiffelturm"), ("Such Bilder von Katzen", "https://www.google.com/search?udm=2&q=Katzen"),
+            ("Zeig mir Berlin auf der Karte", "https://www.google.com/maps/search/Berlin"), ("Wo ist Köln auf der Karte?", "https://www.google.com/maps/search/K%C3%B6ln"),
+            ("Tankstellen in der Nähe", "https://www.google.com/maps/search/Tankstellen+in+der+N%C3%A4he"), ("100 Euro in Dollar", "https://www.google.com/search?q=100+Euro+in+Dollar"),
+            ("Was heißt Hund auf Englisch?", "https://translate.google.com/?sl=auto&tl=en&op=translate&text=Hund"),
+            ("Übersetze Guten Morgen ins Spanische", "https://translate.google.com/?sl=auto&tl=es&op=translate&text=Guten+Morgen"),
+        ] {
+            assert_eq!(run(text), format!(r#"open_url {{"url":"{wants}"}}"#), "{text}");
+        }
+        assert_eq!(run("Spiel Coldplay auf Spotify"), r#"music {"query":"Coldplay"}"#);
+        assert_eq!(run("Spiel mir mal das Lied Yellow auf Spotify ab"), r#"music {"query":"Yellow"}"#);
+        for text in ["Zeig mir Bilder von gestern", "Was heißt das auf Deutsch", "Zeig mir das auf der Karte", "Wo ist meine Wohnung auf der Karte", "Was ist neu auf Netflix", "Spiel Musik auf Spotify"] {
+            assert_eq!(run(text), "model", "{text}");
+        }
+        assert_eq!(run("Wie viel sind 5 Meilen in Kilometer"), r#"answer {"text":"8,05 kilometer"}"#);
+        assert_eq!(run("Was ist die Wurzel aus 144"), r#"answer {"text":"12"}"#);
+        assert_eq!(run("Was ist 12 hoch 2"), r#"answer {"text":"144"}"#);
+        assert_eq!(run("Was ist die Wurzel allen Übels"), "model");
+        assert!(run("Wie viele Tage sind es noch bis Weihnachten").contains("ag"));
+        assert!(run("Welche Kalenderwoche haben wir?").contains("Kalenderwoche"));
     }
 
     #[test]

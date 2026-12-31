@@ -597,6 +597,10 @@ pub fn is_allowed_tool(tool: &str) -> bool {
             | "undo"
             | "app_control"
             | "system"
+            | "document"
+            | "file"
+            | "video"
+            | "music"
             | "wait"
             | "watch_dom"
             | "inspect"
@@ -627,6 +631,8 @@ pub fn validate_tool_schema(tool: &str, args: &Value) -> Result<(), String> {
             }
         }
         "whiteboard" if !args["cards"].is_array() => return Err("whiteboard requires 'cards'".into()),
+        "document" if !args["sections"].is_array() => return Err("document requires 'sections'".into()),
+        "file" | "video" if !args["action"].is_string() => return Err(format!("{tool} requires 'action'")),
         "picture" if !args["svg"].is_string() => return Err("picture requires 'svg'".into()),
         "switch_tab" | "close_tab" => {
             let target = args

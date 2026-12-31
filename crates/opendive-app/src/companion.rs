@@ -219,6 +219,7 @@ pub struct CompanionState {
     freebuff_key_edit: TextEdit,
     gemini_url_edit: TextEdit,
     request_options_edit: TextEdit,
+    own_words_edit: TextEdit,
     #[cfg(target_os = "linux")]
     jev_key: jev::KeyForm,
 
@@ -302,6 +303,7 @@ impl CompanionState {
             freebuff_key_edit: TextEdit::new(&cfg.api().freebuff_api_key),
             gemini_url_edit: TextEdit::new(&cfg.api().gemini_base_url),
             request_options_edit: TextEdit::new(&cfg.api().request_options),
+            own_words_edit: TextEdit::new(&cfg.voice.own_words),
             #[cfg(target_os = "linux")]
             jev_key: jev::KeyForm::new(),
             recording_hotkey: false,
@@ -465,6 +467,7 @@ impl CompanionState {
             freebuff_key_edit: TextEdit::new(""),
             gemini_url_edit: TextEdit::new(""),
             request_options_edit: TextEdit::new(""),
+            own_words_edit: TextEdit::new(&cfg.voice.own_words),
             #[cfg(target_os = "linux")]
             jev_key: jev::KeyForm::new(),
             recording_hotkey: false,
@@ -1290,7 +1293,10 @@ impl CompanionState {
         api.gemini_base_url = self.gemini_url_edit.text.trim().to_string();
         api.request_options = self.request_options_edit.text.trim().to_string();
 
+        self.cfg_snapshot.voice.own_words = self.own_words_edit.text.trim().to_string();
+
         if let Some(ref deps) = self.deps {
+            deps.voice.corrector().set_own_words(&self.cfg_snapshot.voice.own_words);
             let account = self.cfg_snapshot.account_id(&self.cfg_snapshot.provider);
             deps.harness
                 .providers

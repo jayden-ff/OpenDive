@@ -35,7 +35,7 @@ pub fn types_blindly(tool: &str, args: &Value) -> bool {
 
 /// Whether the step is meant to bring another program to the front.
 pub fn switches_window(tool: &str, args: &Value) -> bool {
-    matches!(tool, "open_app" | "open_url" | "open_path" | "switch_tab" | "close_tab" | "window_control" | "focus_window" | "app_control")
+    matches!(tool, "open_app" | "open_url" | "open_path" | "switch_tab" | "close_tab" | "window_control" | "focus_window" | "app_control" | "document" | "video" | "music" | "file")
         || keys(tool, args).is_some_and(|k| {
             k.split('+').any(|p| matches!(p, "win" | "super" | "meta" | "cmd" | "command")) || k.starts_with("alt+")
         })

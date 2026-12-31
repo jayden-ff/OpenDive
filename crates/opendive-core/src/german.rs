@@ -18,7 +18,7 @@ const PHRASES: &[(&str, &[&str])] = &[
     ("yes", &["ja", "jawohl"]),
     ("no", &["nein", "ne", "nee"]),
     ("okay", &["in ordnung", "alles klar", "passt"]),
-    ("go back", &["zuruck", "geh zuruck", "gehe zuruck", "eine seite zuruck", "vorherige seite"]),
+    ("go back", &["zuruck", "geh zuruck", "gehe zuruck", "eine seite zuruck", "geh eine seite zuruck", "gehe eine seite zuruck", "seite zuruck", "vorherige seite", "zur vorherigen seite", "geh zur vorherigen seite"]),
     ("go forward", &["vorwarts", "geh vor", "eine seite vor", "geh vorwarts"]),
     ("refresh page", &["neu laden", "seite neu laden", "lade die seite neu", "lad die seite neu", "aktualisieren", "seite aktualisieren", "aktualisiere die seite"]),
     ("close tab", &["tab schliesen", "schliese den tab", "schlies den tab", "schliese tab", "mach den tab zu", "tab zu"]),
@@ -49,7 +49,7 @@ const PHRASES: &[(&str, &[&str])] = &[
     ("maximize window", &["fenster maximieren", "maximiere das fenster", "maximier das fenster", "maximieren"]),
     ("page down", &["eine seite runter", "eine seite nach unten"]),
     ("page up", &["eine seite hoch", "eine seite nach oben"]),
-    ("scroll down", &["runter", "nach unten", "weiter runter", "weiter nach unten"]),
+    ("scroll down", &["runter", "nach unten", "weiter runter", "weiter nach unten", "scroll weiter", "scrolle weiter", "scroll ein bisschen weiter"]),
     ("scroll up", &["hoch", "nach oben", "weiter hoch", "weiter nach oben"]),
 ];
 
@@ -111,7 +111,7 @@ const TARGETS: &[(&str, &[&str])] = &[
     ("google sheets", &["google sheets", "google tabellen"]),
     ("google slides", &["google slides", "google prasentationen"]),
     ("google drive", &["google drive"]),
-    ("google calendar", &["google kalender", "google calendar"]),
+    ("google calendar", &["google kalender", "google calendar", "kalender"]),
     ("google maps", &["google maps"]),
     ("gmail", &["gmail"]),
     ("github", &["github"]),
@@ -244,7 +244,7 @@ fn target(text: &str) -> Option<&'static str> {
         text = rest;
     }
     let text = ["app ", "programm ", "ordner "].iter().find_map(|p| text.strip_prefix(p)).unwrap_or(text);
-    lookup(TARGETS, text)
+    lookup(TARGETS, text).or_else(|| crate::names::page(text).map(|(name, _)| name))
 }
 
 /// "heise.de" keeps its dots. Leave full URLs alone: their case matters.

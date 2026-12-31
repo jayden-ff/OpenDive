@@ -4,6 +4,7 @@ pub mod config;
 pub mod german;
 pub mod indonesian;
 pub mod memory;
+pub mod names;
 pub mod network;
 pub mod paths;
 pub mod arabic;

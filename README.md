@@ -18,6 +18,7 @@ A free, open-source alternative to OpenAI Skydive that works with the AI you alr
 
 - **It does not wait for you to finish.** Each part of a sentence starts as soon as it is clear, with or without Claude, with filler words, pauses and German word order. [How that works, with measured times](docs/speed.md)
 - **Everyday requests need no model.** Opening, closing, searching, sound, windows, timers and music run directly on your computer.
+- **It learns what worked.** The same words run at once the next time, without the model.
 - **Claude without an API key.** It uses the Claude Code you are signed in to. Or choose OpenAI, Gemini, a local model or any compatible address.
 - **You can always step in.** Speak again to correct it, say “undo that”, or press **Esc**.
 

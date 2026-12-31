@@ -182,14 +182,23 @@ impl AppCatalog {
         let trimmed = raw.trim().trim_matches('"');
         let userprofile = home();
         let lower = trimmed.to_ascii_lowercase();
+        // OneDrive may have taken these folders over, under their German names too.
+        let personal = |names: [&str; 2]| {
+            let usual = home().join(names[0]);
+            std::env::var("OneDrive").ok().filter(|root| !root.is_empty())
+                .and_then(|root| names.iter().map(|name| PathBuf::from(&root).join(name)).find(|p| p.is_dir()))
+                .filter(|moved| !usual.is_dir() || std::fs::read_dir(moved).is_ok_and(|mut d| d.next().is_some()) && std::fs::read_dir(&usual).is_ok_and(|mut d| d.next().is_none()))
+                .unwrap_or(usual)
+        };
         match lower.as_str() {
             "" | "~" | "home" | "user" => return userprofile.clone(),
-            "desktop" => return userprofile.clone().join("Desktop"),
-            "downloads" => return userprofile.clone().join("Downloads"),
-            "documents" | "docs" => return userprofile.clone().join("Documents"),
-            "pictures" | "photos" => return userprofile.clone().join("Pictures"),
-            "videos" => return userprofile.clone().join("Videos"),
-            "music" => return userprofile.clone().join("Music"),
+            "desktop" => return personal(["Desktop", "Schreibtisch"]),
+            "downloads" => return personal(["Downloads", "Downloads"]),
+            "documents" | "docs" => return personal(["Documents", "Dokumente"]),
+            "pictures" | "photos" => return personal(["Pictures", "Bilder"]),
+            "videos" => return personal(["Videos", "Videos"]),
+            "music" => return personal(["Music", "Musik"]),
+            "pictures/screenshots" => return personal(["Pictures", "Bilder"]).join("Screenshots"),
             _ => {}
         }
         if let Some(rest) = trimmed.strip_prefix("~/").or_else(|| trimmed.strip_prefix(r"~\")) {
