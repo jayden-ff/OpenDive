@@ -30,8 +30,8 @@ struct Task {
     used: Vec<String>,
     #[serde(default)]
     worked: bool,
-    /// How often the model may be asked at most.
-    model: Option<usize>,
+    /// Needs no model, so it is done this many seconds after the last word.
+    within: Option<f64>,
 }
 
 fn list(path: Option<&str>) -> Result<Vec<Task>> {
@@ -48,7 +48,8 @@ struct Seen {
     windows: Vec<String>,
     front: String,
     tools: Vec<String>,
-    asked: usize,
+    /// Seconds from the last word to the end.
+    after: f64,
 }
 
 fn has(text: &str, any: &[String]) -> bool {
@@ -68,7 +69,7 @@ fn missing(task: &Task, seen: &Seen) -> Vec<String> {
     check(task.says.is_empty() || has(&seen.answer, &task.says), format!("the answer lacks {}", task.says.join(" or ")));
     check(task.either.is_empty() || has(&format!("{titles}\n{}\n{}", seen.front, seen.answer), &task.either), format!("nothing shows {}", task.either.join(" or ")));
     check(task.used.is_empty() || seen.tools.iter().any(|t| task.used.contains(t)), format!("none of {} was used", task.used.join(", ")));
-    check(task.model.is_none_or(|most| seen.asked <= most), format!("the model was asked {} times", seen.asked));
+    check(task.within.is_none_or(|most| seen.after <= most), format!("took {:.1} s", seen.after));
     wrong
 }
 
@@ -105,14 +106,15 @@ pub(super) async fn run(file: Option<String>, only: Option<String>, words_per_mi
         let mut wrong = Vec::new();
         let origin = chrono::Utc::now() - chrono::Duration::from_std(started.elapsed()).unwrap_or_default();
         let mut seen = Seen { success: runs.last().is_some_and(|r| r.success), answer: runs.iter().map(|r| r.summary.as_str()).collect::<Vec<_>>().join(" "),
-            windows: Vec::new(), front: String::new(), tools: Vec::new(), asked: 0 };
+            windows: Vec::new(), front: String::new(), tools: Vec::new(), after: total.as_secs_f64() - spoken.as_secs_f64() };
+        let mut asked = 0;
         let (mut first, mut ids): (Option<i64>, Vec<&str>) = (None, Vec::new());
         for run in &runs {
             if ids.contains(&run.run_id.as_str()) { continue; }
             ids.push(&run.run_id);
             let Some(run) = desk.traces.get_run(&run.run_id) else { continue };
             let before = asked_before.insert(run.run_id.clone(), run.metrics.model_calls).unwrap_or(0);
-            seen.asked += run.metrics.model_calls.saturating_sub(before);
+            asked += run.metrics.model_calls.saturating_sub(before);
             for call in run.events.iter().filter(|e| matches!(e.kind, opendive_core::TraceEventKind::ToolCall | opendive_core::TraceEventKind::StreamAction)) {
                 let at = (call.timestamp - origin).num_milliseconds();
                 if at < 0 { continue; }
@@ -129,12 +131,12 @@ pub(super) async fn run(file: Option<String>, only: Option<String>, words_per_mi
             if wrong.is_empty() { break; }
             tokio::time::sleep(Duration::from_millis(500)).await;
         }
-        let since_end = total.as_secs_f64() - spoken.as_secs_f64();
+        let since_end = seen.after;
         good += usize::from(wrong.is_empty());
         if let Some(first) = first { firsts.push(first as f64 / 1000.0 - spoken.as_secs_f64()); }
         totals.push(since_end);
         println!("{n:>3}  {:<4}  {:>9}  {since_end:>+9.1}  {:>6}  {}{}", if wrong.is_empty() { "yes" } else { "no" },
-            first.map_or("-".into(), |f| format!("{:+.1}", f as f64 / 1000.0 - spoken.as_secs_f64())), seen.asked, task.say,
+            first.map_or("-".into(), |f| format!("{:+.1}", f as f64 / 1000.0 - spoken.as_secs_f64())), asked, task.say,
             if wrong.is_empty() { String::new() } else { format!("\n     {}", wrong.join(", ")) });
         last = runs.into_iter().last();
         tokio::time::sleep(Duration::from_millis(1200)).await;
@@ -153,11 +155,11 @@ mod tests {
     fn the_list_is_valid_and_every_task_can_be_checked() {
         let tasks = list(None).unwrap();
         assert_eq!(tasks.len(), 30);
-        let nothing = Seen { success: false, answer: String::new(), windows: vec!["Rechner".into()], front: String::new(), tools: Vec::new(), asked: 99 };
-        for task in tasks.iter().filter(|t| t.window != ["Rechner", "Calculator"] || t.model.is_some()) {
+        let nothing = Seen { success: false, answer: String::new(), windows: vec!["Rechner".into()], front: String::new(), tools: Vec::new(), after: 99.0 };
+        for task in tasks.iter().filter(|t| t.window != ["Rechner", "Calculator"] || t.within.is_some()) {
             assert!(!missing(task, &nothing).is_empty(), "{} is always done", task.say);
         }
-        let done = Seen { success: true, answer: String::new(), windows: vec!["Albert Einstein – Wikipedia".into()], front: String::new(), tools: Vec::new(), asked: 0 };
+        let done = Seen { success: true, answer: String::new(), windows: vec!["Albert Einstein – Wikipedia".into()], front: String::new(), tools: Vec::new(), after: 0.4 };
         assert!(missing(&tasks[5], &done).is_empty());
     }
 }
