@@ -34,7 +34,6 @@ def watch():
     while True:
         time.sleep(0.05); since = state["since"]
         if since and time.perf_counter() - since > 1.5:
-            a = time.perf_counter(); spare.run(pcm, timestamps="none"); print(f"stall second session: {(time.perf_counter() - a) * 1000:.0f} ms while the first one was stuck: {state['since'] == since}", flush=True)
             if cdb and state["dumped"] < 3 and state["since"] == since:
                 state["dumped"] += 1
                 out = subprocess.run([cdb[0], "-pv", "-y", "srv*C:\\sym*https://msdl.microsoft.com/download/symbols", "-p", str(os.getpid()), "-c", "!runaway 7;~*k 30;q"], capture_output=True, text=True, errors="replace", creationflags=HIGH, timeout=120).stdout
@@ -42,7 +41,7 @@ def watch():
             while state["since"] == since: time.sleep(0.05)
 threading.Thread(target=watch, daemon=True).start()
 burn = burn.replace("+8", "+20" )
-for t in (1, 2, 1, 2, 1, 2, 1, 2):
+for t in (1, 2, 1, 2, 1, 2, 1, 2, 1, 2):
     busy = [subprocess.Popen([sys.executable, "-c", burn], creationflags=NORMAL) for _ in range(os.cpu_count() * 2)]
     end = time.time() + 9; v = []
     while time.time() < end:
