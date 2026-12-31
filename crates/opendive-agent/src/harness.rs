@@ -6474,6 +6474,8 @@ fn build_turn_system_prompt(cfg: &AppConfig, model: &str, effort: opendive_core:
     let model = if cfg.picks_model() && model == opendive_core::AUTO_MODEL { opendive_core::CLAUDE_MODELS[0] } else { model };
     let base = crate::model_profile::ModelPromptProfile::for_model(&cfg.provider, model, effort)
         .build_system_prompt(crate::prompt::core_system_prompt());
+    let own: String = cfg.voice.own_words.trim().chars().filter(|c| !c.is_control()).take(600).collect();
+    let base = if own.is_empty() { base } else { format!("{base}\nNAMES THE USER OFTEN SAYS (speech recognition may misspell them): {own}\n") };
     if cfg.shows_answers_on_screen() {
         base + crate::prompt::ON_SCREEN_ANSWERS
     } else {
