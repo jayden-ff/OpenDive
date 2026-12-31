@@ -4,7 +4,7 @@ FILES = {
  "api.whl": ("https://files.pythonhosted.org/packages/a0/92/2350316ca99dde116d9e596161ad06df46899e982db027a5da379b22cb34/transcribe_cpp-0.6.0-py3-none-any.whl", "332a5bd73a62b6d63d6b2f06e4b52d9b3c2322de3674ba34609e75947cfae6b1"),
  "native.whl": ("https://files.pythonhosted.org/packages/c1/f5/ec28c26e2b922bf108620beff7526b222820f6ed9608ab3216de38f7cb8f/transcribe_cpp_native-0.6.0-py3-none-win_amd64.whl", "962831b15077339d2b2fbf3a70d8ade163e67941577f5ffbee3797e5a7d20d4f"),
  "cohere.gguf": ("https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11/cohere-transcribe-2.0-nano-Q4_K_M.gguf", "96685bb54510d43e6cd7c729d02931a232466721cc4de3cec5d5d4f3438bcf81"),
- "web.wav": ("https://raw.githubusercontent.com/jayden-ff/OpenDive/desktop-results/work/web.wav", None),
+ "web.wav": ("https://raw.githubusercontent.com/jayden-ff/OpenDive/desktop-results/desktop-3/work/web.wav", None),
 }
 def prepare(d):
     os.makedirs(d, exist_ok=True)
