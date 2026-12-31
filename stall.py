@@ -36,7 +36,8 @@ def watch():
         if since and time.perf_counter() - since > 1.5:
             if cdb and state["dumped"] < 3 and state["since"] == since:
                 state["dumped"] += 1
-                out = subprocess.run([cdb[0], "-pv", "-y", "srv*C:\\sym*https://msdl.microsoft.com/download/symbols", "-p", str(os.getpid()), "-c", "!runaway 7;~*k 30;q"], capture_output=True, text=True, errors="replace", creationflags=HIGH, timeout=120).stdout
+                subprocess.run([cdb[0], "-pv", "-logo", "dump.txt", "-y", "srv*C:\\sym*https://msdl.microsoft.com/download/symbols", "-p", str(os.getpid()), "-c", "!runaway 7;~*k 30;q"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=HIGH)
+                out = open("dump.txt", errors="replace").read()
                 print("\n".join("stall dump " + l for l in out.splitlines()[-260:]), flush=True)
             while state["since"] == since: time.sleep(0.05)
 threading.Thread(target=watch, daemon=True).start()
