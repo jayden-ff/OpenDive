@@ -26,15 +26,26 @@ def cpu():
     while time.thread_time() < e: pass
 def nothing(): time.sleep(0.05)
 k.SetPriorityClass(ctypes.c_void_p(k.GetCurrentProcess()), ABOVE)
-for label, work in (("cpu", cpu), ("sleep", nothing), ("alloc", alloc), ("run 1t", lambda: ses[1].run(pcm, timestamps="none")), ("run 2t", lambda: ses[2].run(pcm, timestamps="none")), ("run 1t after 1 s", lambda: ses[1].run(pcm, timestamps="none"))):
-    for i in range(3):
-        t0 = time.perf_counter()
-        busy = [subprocess.Popen([sys.executable, "-c", burn], creationflags=NORMAL) for _ in range(os.cpu_count() * 2)]
-        spawned = time.perf_counter() - t0
-        if "after" in label: time.sleep(1)
-        end = time.time() + 6; v = []
-        while time.time() < end and len(v) < 12:
-            a, b, f = time.perf_counter(), time.thread_time(), faults()[0]; work()
-            v.append(f"{(time.perf_counter() - a) * 1000:.0f}/{(time.thread_time() - b) * 1000:.0f}/{faults()[0] - f}")
-        for p in busy: p.kill(); p.wait()
-        print(f"stall {label}: spawned in {spawned:.2f} s, wall/cpu/faults {v} working set {faults()[1]} MB", flush=True)
+import glob, threading
+spare = m.session(n_threads=1); spare.run(pcm, timestamps="none")
+cdb = glob.glob(r"C:\Program Files*\Windows Kits\10\Debuggers\x64\cdb.exe"); print("stall debugger", cdb, flush=True)
+state = dict(since=None, dumped=0)
+def watch():
+    while True:
+        time.sleep(0.05); since = state["since"]
+        if since and time.perf_counter() - since > 1.5:
+            a = time.perf_counter(); spare.run(pcm, timestamps="none"); print(f"stall second session: {(time.perf_counter() - a) * 1000:.0f} ms while the first one was stuck: {state['since'] == since}", flush=True)
+            if cdb and state["dumped"] < 3 and state["since"] == since:
+                state["dumped"] += 1
+                out = subprocess.run([cdb[0], "-pv", "-y", "srv*C:\\sym*https://msdl.microsoft.com/download/symbols", "-p", str(os.getpid()), "-c", "!runaway 7;~*k 30;q"], capture_output=True, text=True, errors="replace", creationflags=HIGH, timeout=120).stdout
+                print("\n".join("stall dump " + l for l in out.splitlines()[-260:]), flush=True)
+            while state["since"] == since: time.sleep(0.05)
+threading.Thread(target=watch, daemon=True).start()
+burn = burn.replace("+8", "+20" )
+for t in (1, 2, 1, 2, 1, 2, 1, 2):
+    busy = [subprocess.Popen([sys.executable, "-c", burn], creationflags=NORMAL) for _ in range(os.cpu_count() * 2)]
+    end = time.time() + 9; v = []
+    while time.time() < end:
+        a = time.perf_counter(); state["since"] = a; ses[t].run(pcm, timestamps="none"); state["since"] = None; v.append(round((time.perf_counter() - a) * 1000))
+    for p in busy: p.kill(); p.wait()
+    print(f"stall {t}t: {v}", flush=True)
