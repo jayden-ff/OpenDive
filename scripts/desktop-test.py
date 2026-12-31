@@ -517,7 +517,9 @@ def tools(c):
                                                                 {"heading": "Geschichte", "text": "Gebaut für die Weltausstellung.", "bullets": ["1889 fertig"]}]}), title="document")
     time.sleep(3)
     text = c.look("document")
-    assert "330 m" in text and "Weltausstellung" in text, text[:900]
+    assert "Eiffelturm Steckbrief" in text, text[:900]
+    written = read(os.path.join(home, "Documents", "OpenDive", "Eiffelturm Steckbrief.html"))
+    assert "330 m" in written and "Weltausstellung" in written, written
     folder = os.path.join(home, "Downloads", "Rechnungen Test")
     out = speak("Erstell in Downloads einen Ordner namens Rechnungen Test")
     assert os.path.isdir(folder), (out, os.listdir(os.path.join(home, "Downloads")))
@@ -554,6 +556,8 @@ def redirected(c):
 
 def everyday_list(c):
     """The part of the 30 everyday requests that needs no model."""
+    for program in ("CalculatorApp.exe", "win32calc.exe"):
+        subprocess.run(["taskkill", "/F", "/IM", program], capture_output=True)
     done = subprocess.run([sys.argv[1], "tasks", "--only", "1-4,6,8,11,15-17,19,20,30"], capture_output=True, text=True, encoding="utf-8", timeout=600)
     say(done.stdout, done.stderr[-900:])
     c.look("everyday-list")

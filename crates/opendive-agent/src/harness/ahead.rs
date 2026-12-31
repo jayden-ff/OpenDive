@@ -138,6 +138,11 @@ impl AgentHarness {
         run
     }
 
+    /// Whether these words have worked before, or may become words that have.
+    pub(super) fn is_known(&self, cfg: &AppConfig, input: &SteerEvent) -> bool {
+        cfg.learn_routines && if input.is_final { self.habits.steps(&input.text).is_some() } else { self.habits.may_become(&input.text) }
+    }
+
     /// Repeats what has worked for these words before. If something is different this time, the model goes on.
     #[allow(clippy::too_many_arguments)]
     async fn run_habit(
@@ -379,7 +384,8 @@ impl AgentHarness {
                     plans.changed = Instant::now();
                     // The words may turn out to need no model at all.
                     if run.log.is_empty() && done_before.is_empty()
-                        && (crate::chain::begins(&input.text, input.is_final, Some(&self.executor.apps))
+                        && (self.is_known(cfg, input)
+                            || crate::chain::begins(&input.text, input.is_final, Some(&self.executor.apps))
                             || crate::local::early_launch(input, Some(&self.executor.apps)).is_some())
                     {
                         break 'speech ChainEnd::Finished;

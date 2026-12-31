@@ -1366,9 +1366,8 @@ impl AgentHarness {
             // as long as nothing but this sentence has acted.
             let by_voice = matches!(input.source, SteerSource::VoiceFinal | SteerSource::VoicePartial);
             let only_chain = streamed_actions_count == streamed_before && total_actions_count == actions_before + chain_done.len();
-            let known = cfg.learn_routines && if input.is_final { self.habits.steps(&input.text).is_some() } else { self.habits.may_become(&input.text) };
             let starts = (round == 1 || by_voice) && only_chain && chain_done.is_empty() && last_action_report.is_empty()
-                && (known || crate::chain::begins(&input.text, input.is_final, Some(&self.executor.apps)));
+                && (self.is_known(&cfg, &input) || crate::chain::begins(&input.text, input.is_final, Some(&self.executor.apps)));
             let resumes = by_voice && only_chain
                 && crate::chain::resumes(&input.text, input.is_final, &chain_done, Some(&self.executor.apps));
             if (starts || resumes) && pinned_hwnd.is_none() && !cfg.controller_observation_mode
@@ -6109,8 +6108,11 @@ impl AgentHarness {
             };
         }
 
-        if final_success && used_provider && cfg.learn_routines && straight && committed_prefix.is_empty() && input.is_final && pinned_hwnd.is_none() {
-            self.habits.learn(&input.text, &self.executor.undo_log.current());
+        // What runs without a model anyway need not be remembered.
+        if final_success && cfg.learn_routines && pinned_hwnd.is_none() && !crate::chain::is_complete(&input.text) {
+            let whole = straight && committed_prefix.is_empty() && input.is_final;
+            let learned = whole && self.habits.learn(&input.text, &self.executor.undo_log.current());
+            tracing::debug!(learned, straight, whole, "Request that may run without the model next time");
         }
 
         // Persist a compact turn record to session-log.md for 1M+ token recall via memory_search!

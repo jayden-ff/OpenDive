@@ -84,6 +84,8 @@ pub(super) async fn run(file: Option<String>, only: Option<String>, words_per_mi
     };
     let desk = Desk::set_up(true, provider, model).await?;
     let mut last: Option<opendive_agent::AgentRunOutcome> = None;
+    // A run that goes on keeps its earlier events and counts.
+    let mut asked_before: std::collections::HashMap<String, usize> = Default::default();
     let (mut good, mut firsts, mut totals) = (0, Vec::new(), Vec::new());
     println!(" No  done   first step   finished   model  request");
     for n in &chosen {
@@ -109,9 +111,11 @@ pub(super) async fn run(file: Option<String>, only: Option<String>, words_per_mi
             if ids.contains(&run.run_id.as_str()) { continue; }
             ids.push(&run.run_id);
             let Some(run) = desk.traces.get_run(&run.run_id) else { continue };
-            seen.asked += run.metrics.model_calls;
+            let before = asked_before.insert(run.run_id.clone(), run.metrics.model_calls).unwrap_or(0);
+            seen.asked += run.metrics.model_calls.saturating_sub(before);
             for call in run.events.iter().filter(|e| matches!(e.kind, opendive_core::TraceEventKind::ToolCall | opendive_core::TraceEventKind::StreamAction)) {
                 let at = (call.timestamp - origin).num_milliseconds();
+                if at < 0 { continue; }
                 first = Some(first.map_or(at, |f| f.min(at)));
                 if let Some(tool) = &call.tool_name { seen.tools.push(tool.clone()); }
             }
